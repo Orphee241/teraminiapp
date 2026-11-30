@@ -1,6 +1,13 @@
 import { ensureSchema, query, ownedLogoKey, signedLogoUrl } from '../../../lib/storage'
 import { findCountry } from '../country-catalog'
 
+export async function upsertProfile(profile: Record<string, string>) {
+  await ensureSchema()
+  const now = new Date().toISOString()
+  await query("INSERT INTO miniapp_profiles (telegram_id,username,first_name,last_name,language_code,photo_url,last_app_visit_at,is_online,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,1,?7,?7) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username,first_name=excluded.first_name,last_name=excluded.last_name,language_code=excluded.language_code,photo_url=excluded.photo_url,last_app_visit_at=excluded.last_app_visit_at,is_online=1,updated_at=excluded.updated_at", [profile.telegram_id, profile.username, profile.first_name, profile.last_name, profile.language_code, profile.photo_url, now])
+  return profile
+}
+
 export async function getProfile(telegramId: string) {
   await ensureSchema()
   const rows = await query('SELECT telegram_id,username,first_name,last_name,language_code,photo_url,email,phone,address,company_name,nif,rccm,logo_url,brand_color,country_code,country_name,phone_country_code,currency_code FROM miniapp_profiles WHERE telegram_id=?1 LIMIT 1', [telegramId])

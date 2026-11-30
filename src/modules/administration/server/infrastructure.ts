@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query, upsertProfile } from '../../../lib/storage'
+import { ensureSchema, query } from '../../../lib/storage'
+import { upsertProfile } from '../../profiles/server/repository'
 import { requestTimeout } from '../../../lib/external-service'
 
 export async function adminProfiles() { await ensureSchema(); return query("SELECT p.telegram_id,p.username,p.first_name,p.last_name,p.language_code,p.photo_url,p.email,p.phone,p.address,p.company_name,p.nif,p.rccm,p.created_at,p.updated_at,p.last_app_visit_at,a.role,CASE WHEN p.last_app_visit_at != '' AND (strftime('%s','now') - strftime('%s',p.last_app_visit_at)) >= 0 AND (strftime('%s','now') - strftime('%s',p.last_app_visit_at)) < 180 THEN 1 ELSE 0 END AS is_online, COUNT(DISTINCT c.id) AS conversation_count FROM miniapp_profiles p LEFT JOIN miniapp_conversations c ON c.external_user_id=p.telegram_id AND c.application='terainterface-miniapp' AND c.tenant='terainterface' LEFT JOIN miniapp_admins a ON a.telegram_id=p.telegram_id GROUP BY p.telegram_id ORDER BY COALESCE(p.last_app_visit_at,p.updated_at) DESC LIMIT 500") }

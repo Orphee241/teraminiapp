@@ -37,4 +37,11 @@ describe('modular monolith boundaries', () => {
     expect(read('modules/shared/server/rate-limit-infrastructure.ts')).toContain('consumePersistentRateLimit')
     expect(read('lib/storage.ts')).not.toMatch(/export async function (consumePersistentRateLimit|resetPersistentRateLimit)/)
   })
+
+  it('keeps profile identity persistence inside the profile module', () => {
+    expect(read('modules/profiles/server/infrastructure.ts')).toMatch(/export async function upsertProfile/)
+    expect(read('modules/profiles/server/repository.ts')).toContain('profiles.upsertProfile')
+    expect(read('lib/storage.ts')).not.toMatch(/export async function upsertProfile/)
+    expect(read('modules/administration/server/infrastructure.ts')).not.toMatch(/import \{[^}]*upsertProfile[^}]*\} from ['\"]\.\.\/\.\.\/\.\.\/lib\/storage['\"]/)
+  })
 })
