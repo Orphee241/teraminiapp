@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { sanitizeTeraDocCv } from '../../modules/teradoc/cv-schema'
+import { validateTeraDocForm } from '../../lib/teradoc-form-validation'
+
+describe('TeraDoc editor payload contract', () => {
+  it('accepts and sanitizes the editor payload with optional sections empty', () => {
+    const editorPayload = {
+      templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable administrative', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil professionnel.',
+      experience: [{ role: 'Responsable', company: 'Entreprise Test', startDate: '2021-01', endDate: '', description: 'Coordination.' }],
+      education: [{ degree: 'Licence', institution: 'Université Test' }], skills: ['Excel'], languages: [], certifications: [],
+    }
+    expect(sanitizeTeraDocCv(editorPayload)).toMatchObject({
+      fullName: 'Aline Mba', summary: 'Profil professionnel.', skills: ['Excel'], languages: [],
+      experience: [{ role: 'Responsable', company: 'Entreprise Test', startDate: '2021-01', description: 'Coordination.' }],
+    })
+  })
+
+  it('keeps form validation and the sanitized CV payload aligned for filled required fields', () => {
+    const formValues = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', endDate: '', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: ' Organisation, Excel ' }
+    expect(validateTeraDocForm(formValues)).toEqual({})
+    expect(sanitizeTeraDocCv({
+      templateId: 'essential', fullName: formValues.fullName, headline: formValues.headline, email: formValues.email,
+      phone: formValues.phone, location: formValues.location, summary: formValues.summary,
+      experience: [{ role: formValues.role, company: formValues.company, startDate: formValues.startDate, endDate: formValues.endDate, description: formValues.description }],
+      education: [{ degree: formValues.degree, institution: formValues.institution }],
+      skills: formValues.skills.split(',').map(skill => skill.trim()).filter(Boolean), languages: [], certifications: [],
+    }).skills).toEqual(['Organisation', 'Excel'])
+  })
+
+  it('ignores blank split items when normalizing a non-empty skills field', () => {
+    const values = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', endDate: '', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: 'Excel, ,' }
+    expect(validateTeraDocForm(values)).toEqual({})
+    expect(sanitizeTeraDocCv({
+      templateId: 'essential', fullName: values.fullName, headline: values.headline, email: values.email,
+      phone: values.phone, location: values.location, summary: values.summary,
+      experience: [{ role: values.role, company: values.company, startDate: values.startDate, endDate: values.endDate, description: values.description }],
+      education: [{ degree: values.degree, institution: values.institution }],
+      skills: values.skills.split(',').map(skill => skill.trim()), languages: [], certifications: [],
+    }).skills).toEqual(['Excel'])
+  })
+})

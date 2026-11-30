@@ -27,6 +27,7 @@ describe('TeraDoc CV draft lifecycle', () => {
     const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 993311 }))}&hash=form-session`
     vi.stubGlobal('fetch', vi.fn())
     const first = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    await waitFor(() => expect(window.sessionStorage.length).toBeGreaterThan(0))
     for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil professionnel.']]) {
       fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
     }
@@ -36,7 +37,18 @@ describe('TeraDoc CV draft lifecycle', () => {
     first.unmount()
     render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
     expect(await screen.findByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
-    expect(screen.getByDisplayValue('Aline Mba')).toBeInTheDocument()
+    const initial = screen.getByLabelText(/^Poste$/)
+    expect(initial).toHaveValue('')
+    fireEvent.change(initial, { target: { value: 'Chef de projet' } })
+    fireEvent.change(screen.getByLabelText(/^Entreprise$/), { target: { value: 'Société Exemple' } })
+
+    first.unmount()
+    const second = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    await waitFor(() => expect(second.container.querySelector('[data-teradoc-step="1"] input')).toHaveValue('Chef de projet'))
+    expect(second.container.querySelector('[aria-current="step"]')).toHaveTextContent('Expérience principale')
+    expect(second.container.querySelectorAll('[data-teradoc-step="1"] input')[1]).toHaveValue('Société Exemple')
+    expect(second.container.querySelectorAll('input[placeholder="Ex. Aline Mba"]')).toHaveLength(1)
+    expect(second.container.querySelector('input[placeholder="Ex. Aline Mba"]')).toHaveValue('Aline Mba')
   })
 
   it('offers an optional month-based end date and labels an ongoing role', () => {
@@ -134,5 +146,36 @@ describe('TeraDoc CV draft lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
     await waitFor(() => expect(onDocumentSaved).toHaveBeenCalledWith('cv-new'))
+  })
+
+  it('does not reject a draft when an optional experience has no end date', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ document: { id: 'cv-new' } }) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil'], ['Poste', 'Responsable'], ['Entreprise', 'Entreprise Test'], ['Description', 'Coordination'], ['Diplôme / formation', 'Licence'], ['Établissement', 'Université Test'], ['Compétences', 'Excel']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
+    }
+    fireEvent.change(screen.getByLabelText(/Date de début/), { target: { value: '2021-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
+    expect(await screen.findByText('Brouillon enregistré.')).toBeInTheDocument()
+  })
+
+  it('names the exact fields that must be completed when draft validation fails', async () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé professionnel', 'Profil']]) fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /Étape suivante/i }))
+    for (const [label, value] of [['Poste', 'Responsable'], ['Entreprise', 'Entreprise Test'], ['Date de début', '2021-01'], ['Description', 'Coordination']]) fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label)), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /Étape suivante/i }))
+    fireEvent.change(screen.getByLabelText(/Diplôme \/ formation/), { target: { value: 'Licence' } })
+    fireEvent.change(screen.getByLabelText(/Établissement/), { target: { value: 'Université Test' } })
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
+
+    expect(await screen.findByText(/Vérifiez ces champs/)).toHaveTextContent(/Compétences/)
+    expect(screen.getByPlaceholderText('Organisation, Excel, Gestion de projet')).toHaveAttribute('aria-invalid', 'true')
   })
 })

@@ -70,6 +70,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
     return { degree: text(item.degree, MAX.short, true), institution: text(item.institution, MAX.short, true), location: text(item.location ?? '', MAX.short), startDate: date(item.startDate, true) || undefined, endDate: date(item.endDate, true) || undefined, description: text(item.description ?? '', MAX.long) || undefined }
   }) : (() => { throw new Error('teradoc_cv_invalid') })()
   const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); return { language: text(item.language, MAX.short, true), level: text(item.level, MAX.short, true) } }) : (() => { throw new Error('teradoc_cv_invalid') })()
+  const skills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_invalid') })()
   return {
     templateId: template.id,
     fullName: text(source.fullName, MAX.name, true),
@@ -82,7 +83,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
     summary: text(source.summary, MAX.long, true),
     experience,
     education,
-    skills: list(source.skills, MAX.skills, MAX.short, true),
+    skills: list(skills, MAX.skills, MAX.short, true),
     languages,
     certifications: list(source.certifications, MAX.items, MAX.short),
     photoUrl: optionalUrl(source.photoUrl),
