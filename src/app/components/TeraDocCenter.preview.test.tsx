@@ -7,7 +7,7 @@ vi.mock('./PdfViewer', () => ({ default: ({ title, pdfData, hideDownload, mobile
 vi.mock('../../lib/document-download', () => ({ pickPdfFile: vi.fn(async () => null), savePdf: vi.fn(async () => 'download') }))
 
 const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52])
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { delete (window as Window & { Telegram?: unknown }).Telegram; vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 describe('TeraDoc A4 live preview and download', () => {
   it('downloads the exact server-rendered PDF from the preview, not a separate form action', async () => {
@@ -42,22 +42,51 @@ describe('TeraDoc A4 live preview and download', () => {
     expect(savePdf).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'teradoc-cv.pdf', null)
   })
 
-  it('places the download action below the Telegram mobile preview action', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
+  it('uses Telegram native download after saving the exact current CV and obtaining a signed URL', async () => {
+    const downloadFile = vi.fn()
+    Object.defineProperty(window, 'Telegram', { configurable: true, value: { WebApp: { downloadFile } } })
+    const documentId = '11111111-1111-4111-8111-111111111111'
+    const fetchMock = vi.fn((input: RequestInfo | URL, options?: RequestInit) => {
+      if (String(input) === '/api/teradoc/cv/preview') return Promise.resolve(new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } }))
+      if (String(input) === '/api/teradoc/cv' && options?.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ document: { id: documentId } }), { status: 201 }))
+      if (String(input) === `/api/teradoc/cv/${documentId}/pdf` && options?.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ url: `${window.location.origin}/api/teradoc/cv/${documentId}/pdf?owner_telegram_id=123456789&download_ticket=1234567890.${'a'.repeat(64)}` }), { status: 200 }))
+      throw new Error(`unexpected request: ${String(input)}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
     render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
-
-    const preview = screen.getByLabelText('Prévisualisation du CV')
-    const stage = preview.querySelector('.teradoc-preview-stage')
-    const download = screen.getByRole('button', { name: 'Télécharger le CV' })
 
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
     fill('Titre professionnel', 'Responsable administrative'); fill('Email', 'aline@example.com'); fill('Téléphone', '+241 06000000'); fill('Ville / pays', 'Libreville'); fill('Résumé professionnel', 'Professionnelle expérimentée.')
     fill('Poste', 'Responsable'); fill('Entreprise', 'Entreprise Test'); fill('Date de début', '2021-01'); fill('Description', 'Coordination des opérations.'); fill('Diplôme / formation', 'Licence'); fill('Établissement', 'Université Test'); fill('Compétences', 'Organisation, Excel')
-    await waitFor(() => expect(screen.getByTestId('pdf-preview')).toBeInTheDocument(), { timeout: 3000 })
-    const telegramDownload = screen.getByRole('button', { name: 'Télécharger le document' })
+    await waitFor(() => expect(screen.getByTestId('pdf-preview')).toHaveAttribute('data-byte-count', String(pdfBytes.byteLength)), { timeout: 3000 })
+    expect(screen.queryByRole('button', { name: 'Télécharger le document' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Télécharger le CV' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce())
+    expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/teradoc/cv/${documentId}/pdf`, expect.objectContaining({ method: 'POST' }))
+    expect(downloadFile.mock.calls[0][0].url).toContain(`/api/teradoc/cv/${documentId}/pdf?`)
+    expect(downloadFile.mock.calls[0][0].file_name).toBe('CV-Aline-Mba.pdf')
+    expect(savePdf).not.toHaveBeenCalled()
+  })
+
+  it('keeps one download action attached to the live PDF preview', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
+    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+
+    const preview = screen.getByLabelText('Prévisualisation du CV')
+    const stage = preview.querySelector('.teradoc-preview-stage')
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
+    fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
+    fill('Titre professionnel', 'Responsable administrative'); fill('Email', 'aline@example.com'); fill('Téléphone', '+241 06000000'); fill('Ville / pays', 'Libreville'); fill('Résumé professionnel', 'Professionnelle expérimentée.')
+    fill('Poste', 'Responsable'); fill('Entreprise', 'Entreprise Test'); fill('Date de début', '2021-01'); fill('Description', 'Coordination des opérations.'); fill('Diplôme / formation', 'Licence'); fill('Établissement', 'Université Test'); fill('Compétences', 'Organisation, Excel')
+    const previewPdf = await screen.findByTestId('pdf-preview', {}, { timeout: 3000 })
+    const telegramDownload = screen.getByRole('button', { name: 'Télécharger le CV' })
     expect(stage).toBeInTheDocument()
-    expect(stage!.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(download.compareDocumentPosition(telegramDownload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(previewPdf).toContainElement(telegramDownload)
+    expect(screen.queryByRole('button', { name: 'Télécharger le document' })).not.toBeInTheDocument()
   })
 })
