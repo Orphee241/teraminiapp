@@ -50,6 +50,9 @@ describe('TeraDoc CV draft lifecycle', () => {
     expect(endDate).toHaveAttribute('type', 'month')
     expect(endDate).not.toBeRequired()
     expect(screen.getByText(/laissez vide si vous occupez encore ce poste/i)).toBeInTheDocument()
+    const dateFields = endDate.closest('.teradoc-date-fields')
+    expect(dateFields).toBeInTheDocument()
+    expect(screen.getByLabelText(/Date de début/i).closest('.teradoc-date-fields')).toBe(dateFields)
   })
 
   it('adds and removes repeatable experience and education entries', () => {
