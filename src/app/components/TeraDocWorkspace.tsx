@@ -190,7 +190,7 @@ export default function TeraDocWorkspace({ initData, onClose }: Props) {
       <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos brouillons et versions enregistrées</small></span><ChevronRight size={17} /></button>
     </div>
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">
-      {documentsBusy ? <p className="teradoc-document-archive-loading teradoc-loading-center" role="status" aria-live="polite" aria-busy="true"><span className="inline-spinner" aria-hidden="true" /><span>Chargement des documents</span></p> : documents.length === 0 ? <p role="status">Aucun CV enregistré.</p> : <>
+      {documentsBusy ? <p className="teradoc-document-archive-loading teradoc-loading-center" role="status" aria-live="polite" aria-busy="true"><span className="inline-spinner" aria-hidden="true" /><span>Chargement des documents</span></p> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
         <div className="teradoc-archive-toolbar" aria-label="Sélection des documents">
           {selectionMode ? <>
             <span aria-live="polite">{selectedDocumentIds.size} sélectionné{selectedDocumentIds.size === 1 ? '' : 's'}</span>

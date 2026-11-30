@@ -109,14 +109,17 @@ describe('TeraDoc workspace catalogue', () => {
     expect(status).toHaveClass('teradoc-loading-center')
     expect(screen.queryByText(/Chargement de vos documents/i)).not.toBeInTheDocument()
     resolveRequest({ ok: true, json: async () => ({ documents: [] }) })
-    await waitFor(() => expect(screen.getByText('Aucun CV enregistré.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Aucun document enregistré.'))
+    const emptyStatus = screen.getByRole('status')
+    expect(emptyStatus).toHaveClass('teradoc-document-archive-empty')
   })
 
-  it('defines the archive loading layout as a centered flex container', async () => {
+  it('defines the archive loading and empty states as vertically and horizontally centered flex containers', async () => {
     const fs = await import('node:fs/promises')
     const css = await fs.readFile('src/app/globals.css', 'utf8')
     expect(css).toMatch(/\.teradoc-loading-center\s*\{[\s\S]*?display:\s*flex[\s\S]*?align-items:\s*center[\s\S]*?justify-content:\s*center/)
     expect(css).toMatch(/\.teradoc-document-archive-loading\s*\{[\s\S]*?min-height:\s*[^;]+/)
+    expect(css).toMatch(/\.teradoc-document-archive-empty\s*\{[^}]*display:\s*flex[^}]*align-items:\s*center[^}]*justify-content:\s*center[^}]*width:\s*100%[^}]*min-height:\s*[^;}]+[^}]*text-align:\s*center/)
   })
 
   it('caches documents for this mounted owner and shares one in-flight request', async () => {
@@ -210,7 +213,7 @@ describe('TeraDoc workspace catalogue', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true))
-    await waitFor(() => expect(screen.getByText('Aucun CV enregistré.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Aucun document enregistré.')).toBeInTheDocument())
     expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[1]?.body).toBe(JSON.stringify({ ids: documents.map(document => document.id) }))
   })
 
@@ -238,6 +241,6 @@ describe('TeraDoc workspace catalogue', () => {
     await waitFor(() => expect(screen.getByText(/Impossible de charger vos CV/i)).toBeInTheDocument())
     fireEvent.click(openArchive)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByText('Aucun CV enregistré.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Aucun document enregistré.')).toBeInTheDocument())
   })
 })

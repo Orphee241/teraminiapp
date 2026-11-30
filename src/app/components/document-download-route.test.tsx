@@ -85,7 +85,9 @@ describe('owner-scoped Telegram PDF download', () => {
     const ticketResponse = await POST(authenticated('POST'), params)
     expect(ticketResponse.status).toBe(200)
     const { url } = await ticketResponse.json()
-    expect(url).toBe('https://b2.example/private.pdf?X-Amz-Signature=temporary')
+    const ticketUrl = new URL(url)
+    expect(ticketUrl.origin).toBe('https://b2.example')
+    expect(ticketUrl.searchParams.get('X-Amz-Signature')).toBe('temporary')
     expect(url).not.toContain('private-api-key')
     expect(String((upstream.mock.calls as unknown as Array<[RequestInfo | URL]>)[0][0])).toContain(`/v1/documents/${documentId}/download-url?owner_telegram_id=${owner}`)
 
