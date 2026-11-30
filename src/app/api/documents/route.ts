@@ -21,15 +21,36 @@ async function proxy(request: NextRequest, path: string, owner: string, body?: u
   if (!base || !apiKey()) return NextResponse.json({ error: 'Service de documents non configuré.' }, { status: 503 })
   try {
     const bodyText = body === undefined ? '' : JSON.stringify(body)
-    const proof = invoiceOwnerHeaders(owner, request.method, path, bodyText)
-    const response = await fetch(`${base}${path}`, {
-      method: request.method,
-      headers: { 'content-type': 'application/json', 'x-api-key': apiKey(), ...proof },
-      body: body === undefined ? undefined : bodyText,
-      cache: 'no-store',
-      signal: requestTimeout(10_000),
-    })
+    const canRetry = request.method === 'POST' && path === '/v1/documents'
+    let response: Response | null = null
+    for (let attempt = 0; attempt < (canRetry ? 2 : 1); attempt += 1) {
+      const proof = invoiceOwnerHeaders(owner, request.method, path, bodyText)
+      try {
+        response = await fetch(`${base}${path}`, {
+          method: request.method,
+          headers: { 'content-type': 'application/json', 'x-api-key': apiKey(), ...proof },
+          body: body === undefined ? undefined : bodyText,
+          cache: 'no-store',
+          signal: requestTimeout(10_000),
+        })
+      } catch (error) {
+        if (canRetry && attempt === 0) {
+          await new Promise(resolve => setTimeout(resolve, 200))
+          continue
+        }
+        console.error('document_generation_upstream_connection_failed', { errorType: error instanceof Error ? error.name : 'unknown' })
+        return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 })
+      }
+      if (canRetry && attempt === 0 && [502, 503, 504].includes(response.status)) {
+        await response.body?.cancel().catch(() => undefined)
+        await new Promise(resolve => setTimeout(resolve, 200))
+        continue
+      }
+      break
+    }
+    if (!response) return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 })
     if (!response.ok) {
+      if (response.status >= 500 && request.method === 'POST') console.error('document_generation_upstream_rejected', { status: response.status })
       const message = request.method === 'POST'
         ? documentOperationError(response.status)
         : 'Impossible de charger vos documents. Réessayez dans quelques instants.'
@@ -39,7 +60,8 @@ async function proxy(request: NextRequest, path: string, owner: string, body?: u
     let payload: unknown
     try { payload = text ? JSON.parse(text) : {} } catch { payload = { error: 'Service de documents momentanément indisponible.' } }
     return NextResponse.json(payload, { status: response.status })
-  } catch {
+  } catch (error) {
+    console.error('document_proxy_failed', { method: request.method, errorType: error instanceof Error ? error.name : 'unknown' })
     return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 })
   }
 }
