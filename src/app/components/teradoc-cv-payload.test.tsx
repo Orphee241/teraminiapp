@@ -15,6 +15,16 @@ describe('TeraDoc editor payload contract', () => {
     })
   })
 
+  it('accepts an education without an institution because that field is optional', () => {
+    const payload = {
+      templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil',
+      experience: [{ role: 'Responsable', company: 'Entreprise', startDate: '2021-01', description: 'Coordination' }],
+      education: [{ degree: 'Licence' }], skills: ['Excel'], languages: [], certifications: [],
+    }
+    expect(validateTeraDocForm({ fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', description: 'Coordination', degree: 'Licence', institution: '', skills: 'Excel' })).toEqual({})
+    expect(sanitizeTeraDocCv(payload).education).toEqual([{ degree: 'Licence', institution: '', location: '', startDate: undefined, endDate: undefined, description: undefined }])
+  })
+
   it('keeps form validation and the sanitized CV payload aligned for filled required fields', () => {
     const formValues = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', endDate: '', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: ' Organisation, Excel ' }
     expect(validateTeraDocForm(formValues)).toEqual({})

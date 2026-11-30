@@ -194,4 +194,23 @@ describe('TeraDoc CV draft lifecycle', () => {
     expect(await screen.findByText(/Vérifiez ces champs/)).toHaveClass('error')
     expect(screen.getByPlaceholderText('Organisation, Excel, Gestion de projet')).toHaveAttribute('aria-invalid', 'true')
   })
+
+  it('shows a server save failure in the red error style rather than green success style', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => String(input) === '/api/teradoc/cv'
+      ? Promise.resolve(new Response(JSON.stringify({ error: 'Données du CV invalides.' }), { status: 400 }))
+      : Promise.resolve(new Response('{}', { status: 400 })))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil'], ['Poste', 'Responsable'], ['Entreprise', 'Entreprise'], ['Description', 'Coordination'], ['Diplôme / formation', 'Licence'], ['Compétences', 'Excel']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label)), { target: { value } })
+    }
+    fireEvent.change(screen.getByLabelText(/Date de début/), { target: { value: '2021-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
+
+    const errorNotice = await screen.findByText('Données du CV invalides.')
+    expect(errorNotice).toHaveClass('error')
+    expect(errorNotice).not.toHaveClass('success')
+  })
 })
