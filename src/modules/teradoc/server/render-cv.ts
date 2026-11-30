@@ -58,6 +58,47 @@ function wrapToWidth(value: string, width: number, size: number) {
   return lines
 }
 
+const HELVETICA_WIDTHS: Record<string, number> = {
+  ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278,
+  '0': 556, '1': 556, '2': 556, '3': 556, '4': 556, '5': 556, '6': 556, '7': 556, '8': 556, '9': 556, ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
+  A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611,
+  '[': 278, '\\': 278, ']': 278, '^': 469, _: 556, '`': 333, a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833, n: 556, o: 556, p: 556, q: 556, r: 333, s: 500, t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500,
+  '{': 334, '|': 260, '}': 334, '~': 584,
+  '•': 350, '–': 556, '—': 1000, '‘': 222, '’': 222, '“': 333, '”': 333, '…': 1000, '€': 556, '™': 980,
+  '·': 278, 'À': 667, 'Á': 667, 'Â': 667, 'Ã': 667, 'Ä': 667, 'Å': 667, 'Æ': 1000, 'Ç': 722, 'È': 667, 'É': 667, 'Ê': 667, 'Ë': 667,
+  'Ì': 278, 'Í': 278, 'Î': 278, 'Ï': 278, 'Ñ': 722, 'Ò': 778, 'Ó': 778, 'Ô': 778, 'Õ': 778, 'Ö': 778, 'Ø': 778, 'Ù': 722, 'Ú': 722, 'Û': 722, 'Ü': 722, 'Ý': 667, 'Ÿ': 667,
+  'à': 556, 'á': 556, 'â': 556, 'ã': 556, 'ä': 556, 'å': 556, 'æ': 889, 'ç': 500, 'è': 556, 'é': 556, 'ê': 556, 'ë': 556, 'ì': 222, 'í': 222, 'î': 222, 'ï': 222,
+  'ñ': 556, 'ò': 556, 'ó': 556, 'ô': 556, 'õ': 556, 'ö': 556, 'ø': 556, 'ù': 556, 'ú': 556, 'û': 556, 'ü': 556, 'ý': 500, 'ÿ': 500,
+  'Œ': 1000, 'œ': 833, 'Ð': 722, 'ð': 556, 'Þ': 667, 'þ': 611, 'ß': 611, 'Š': 667, 'š': 500, 'Ž': 611, 'ž': 500,
+}
+
+function helveticaWidthUnits(character: string) {
+  return HELVETICA_WIDTHS[character] ?? 556
+}
+
+function wrapToHelveticaWidth(value: string, width: number, size: number) {
+  const measure = (text: string) => Array.from(text).reduce((total, character) => total + helveticaWidthUnits(character), 0) * size / 1000
+  const lines: string[] = []
+  for (const paragraph of value.replace(/\r/g, '').split('\n')) {
+    const words = paragraph.trim().split(/\s+/).filter(Boolean)
+    if (!words.length) { lines.push(''); continue }
+    let line = ''
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word
+      if (measure(candidate) <= width) { line = candidate; continue }
+      if (line) { lines.push(line); line = '' }
+      let chunk = ''
+      for (const character of Array.from(word)) {
+        if (chunk && measure(chunk + character) > width) { lines.push(chunk); chunk = character }
+        else chunk += character
+      }
+      line = chunk
+    }
+    if (line) lines.push(line)
+  }
+  return lines
+}
+
 function rgb(hex: string) { const value = hex.replace('#', ''); return [0, 2, 4].map(index => (parseInt(value.slice(index, index + 2), 16) / 255).toFixed(3)).join(' ') }
 
 export function renderCvPdf(cv: TeraDocCv): Buffer {
@@ -202,7 +243,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, 12, '/F2'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
   const leftSection = (title: string) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, 14, '/F2', accent); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, accent); leftY -= 13 }
-  const leftLines = (value: string, size = BODY_SIZE, leading = 15) => { for (const lineText of wrapLines(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size); leftY -= leading } } }
+  const leftLines = (value: string, size = BODY_SIZE, leading = 15) => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size); leftY -= leading } } }
   leftSection('FORMATION')
   for (const item of cv.education.slice(0, 4)) { leftLines([item.startDate, item.endDate].filter(Boolean).join(' – ')); leftLines(item.degree); leftLines([item.institution, item.location].filter(Boolean).join(' · ')); leftY -= 6 }
   leftSection('COMPÉTENCES')

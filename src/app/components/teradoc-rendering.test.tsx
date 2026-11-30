@@ -139,4 +139,32 @@ describe('TeraDoc CV PDF renderer', () => {
       }
     }
   })
+
+  it('wraps sidebar education and skills to the real Helvetica text width', async () => {
+    const sidebarCv: TeraDocCv = {
+      ...cv,
+      education: [{
+        degree: 'Établissement de commerce', institution: 'Lycée d’État de Port-Gentil', location: '',
+        startDate: undefined, endDate: undefined, description: undefined,
+      }],
+      skills: ['v'.repeat(27), 'M'.repeat(20)],
+    }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(sidebarCv)), useSystemFonts: true }).promise
+    const content = await (await document.getPage(1)).getTextContent()
+    const textItems = content.items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const degree = textItems.find(item => item.str === 'Établissement de commerce')
+    const institution = textItems.find(item => item.str === 'Lycée d’État de Port-Gentil')
+    const longSkill = textItems.find(item => item.str === `• ${'v'.repeat(27)}`)
+    const wideSkillLines = textItems.filter(item => /^(?:• )?M+$/.test(item.str))
+    const sidebarText = textItems.filter(item => Math.abs(item.transform[4] - 14.17) < 0.01)
+
+    expect(degree).toBeDefined()
+    expect(institution).toBeDefined()
+    expect(longSkill).toBeDefined()
+    expect(longSkill!.transform[4] + longSkill!.width).toBeGreaterThan(190)
+    expect(wideSkillLines.length).toBeGreaterThan(1)
+    expect(wideSkillLines.every(item => item.transform[4] + item.width <= 204.1)).toBe(true)
+    expect(sidebarText.every(item => item.transform[4] + item.width <= 204.1)).toBe(true)
+  })
 })
