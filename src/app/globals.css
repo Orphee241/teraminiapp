@@ -565,6 +565,19 @@ button { cursor:pointer; }
 .teradoc-document-card { display:flex; align-items:flex-start; gap:10px; min-width:0; min-height:112px; padding:14px; color:#f7f8fa; border:1px solid var(--line); border-radius:16px; background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025)); text-align:left; }
 .teradoc-document-card:not(.is-disabled):hover { border-color:rgba(240,106,139,.8); transform:translateY(-1px); }
 .teradoc-document-card.is-disabled { cursor:not-allowed; opacity:.62; }
+.teradoc-archive-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:0 0 10px; color:var(--muted); font-size:12px; }
+.teradoc-archive-toolbar > span { margin-right:auto; }
+.teradoc-archive-toolbar button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:7px 10px; color:#e9edf3; border:1px solid var(--line); border-radius:9px; background:var(--surface); font:inherit; cursor:pointer; }
+.teradoc-archive-toolbar button:disabled { cursor:not-allowed; opacity:.5; }
+.teradoc-archive-toolbar button.teradoc-delete-button { color:#fff; border-color:rgba(255,100,130,.42); background:#a8234a; }
+.teradoc-document-row-selectable { cursor:pointer; }
+.teradoc-document-row-selectable.selected { background:rgba(212,46,91,.11); }
+.teradoc-document-row-selectable input[type="checkbox"] { width:18px; height:18px; flex:none; accent-color:var(--pink); }
+.teradoc-delete-close { position:absolute; top:12px; right:12px; display:grid; place-items:center; width:32px; height:32px; color:#c8ced9; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+.teradoc-delete-preview { display:grid; gap:4px; max-height:132px; overflow:auto; margin:12px 0 0; padding-left:20px; color:#d5dae3; font-size:12px; }
+.confirm-sheet.confirm-sheet-compact:has(#teradoc-delete-title) { position:relative; padding-top:25px; }
+@media (max-width:620px) { .teradoc-archive-toolbar { justify-content:flex-start; }.teradoc-archive-toolbar button { flex:1; }.teradoc-archive-toolbar > span { flex:1 0 100%; } }
+
 .teradoc-document-icon { display:grid; flex:none; place-items:center; width:34px; height:34px; color:var(--pink-soft); border-radius:10px; background:rgba(212,46,91,.13); }
 .teradoc-document-copy { display:grid; gap:5px; min-width:0; flex:1; }
 .teradoc-document-copy strong { font-size:14px; line-height:1.2; }

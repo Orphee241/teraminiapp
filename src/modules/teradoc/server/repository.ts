@@ -56,6 +56,14 @@ export async function listCvDocuments(ownerId: string) {
   return query('SELECT id,document_type,template_id,title,status,created_at,updated_at FROM teradoc_documents WHERE owner_telegram_id=? AND document_type=? ORDER BY updated_at DESC LIMIT 100', [ownerId, 'cv'])
 }
 
+export async function deleteCvDocuments(ownerId: string, ids: string[]) {
+  await ensureTeraDocSchema()
+  if (!ids.length) return []
+  const placeholders = ids.map(() => '?').join(',')
+  const rows = await query(`DELETE FROM teradoc_documents WHERE owner_telegram_id=? AND document_type=? AND id IN (${placeholders}) RETURNING id`, [ownerId, 'cv', ...ids])
+  return rows.map((row: Record<string, unknown>) => String(row.id))
+}
+
 export async function markCvGenerated(ownerId: string, id: string) {
   await ensureTeraDocSchema()
   const now = new Date().toISOString()

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import TeraDocWorkspace from './TeraDocWorkspace'
 
@@ -136,6 +136,82 @@ describe('TeraDoc workspace catalogue', () => {
 
     expect(screen.getByText('CV cache')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a delete confirmation after holding one saved CV for 1.5 seconds', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).startsWith('/api/teradoc/cv?') || String(input) === '/api/teradoc/cv') return Promise.resolve({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV à supprimer', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) } as Response)
+      throw new Error(`unexpected request: ${String(input)}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocWorkspace initData="owner-long-press" onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    const row = await screen.findByRole('button', { name: /CV à supprimer/i })
+
+    fireEvent.pointerDown(row)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1550)) })
+    fireEvent.pointerUp(row)
+
+    expect(await screen.findByRole('dialog', { name: /supprimer ce CV/i })).toBeInTheDocument()
+    expect(screen.getAllByText('CV à supprimer')).toHaveLength(2)
+    expect(fetchMock.mock.calls).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
+    fireEvent.click(row)
+    expect(await screen.findByText('CV form')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps a normal short tap opening the CV instead of showing deletion', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV conservé', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
+    render(<TeraDocWorkspace initData="owner-short-tap" onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    const row = await screen.findByRole('button', { name: /CV conservé/i })
+    fireEvent.pointerDown(row)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
+    fireEvent.pointerUp(row)
+    fireEvent.click(row)
+
+    expect(await screen.findByText('CV form')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('selects all saved CVs across archive pages and deletes only after confirmation', async () => {
+    const documents = Array.from({ length: 5 }, (_, index) => ({ id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`, title: `CV ${index + 1}`, status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }))
+    let deletedIds: string[] = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/teradoc/cv' && init?.method === 'DELETE') {
+        deletedIds = (JSON.parse(String(init.body)) as { ids: string[] }).ids
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, deletedIds }) } as Response)
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ documents: documents.filter(document => !deletedIds.includes(document.id)) }) } as Response)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocWorkspace initData="owner-bulk-delete" onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    expect(await screen.findByText('CV 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /sélectionner des documents/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner CV 1' }))
+    expect(screen.getByText('1 sélectionné')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner CV 1' }))
+    fireEvent.click(screen.getByRole('button', { name: /tout sélectionner/i }))
+    expect(screen.getByText('5 sélectionnés')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
+    expect(screen.getByRole('checkbox', { name: /sélectionner CV 5/i })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: /page précédente/i }))
+    fireEvent.click(screen.getByRole('button', { name: /supprimer les 5 sélectionnés/i }))
+    const confirmation = screen.getByRole('dialog', { name: /supprimer 5 CV/i })
+    expect(confirmation).toBeInTheDocument()
+    expect(fetchMock.mock.calls).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('5 sélectionnés')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /supprimer les 5 sélectionnés/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true))
+    await waitFor(() => expect(screen.getByText('Aucun CV enregistré.')).toBeInTheDocument())
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[1]?.body).toBe(JSON.stringify({ ids: documents.map(document => document.id) }))
   })
 
   it('keeps the cache owner-scoped when the mounted owner changes', async () => {
