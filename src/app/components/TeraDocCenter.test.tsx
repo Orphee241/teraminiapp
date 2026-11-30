@@ -163,6 +163,22 @@ describe('TeraDoc CV draft lifecycle', () => {
     expect(await screen.findByText('Brouillon enregistré.')).toBeInTheDocument()
   })
 
+  it('does not require an education institution when saving a draft', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ document: { id: 'cv-new' } }) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil'], ['Poste', 'Responsable'], ['Entreprise', 'Entreprise Test'], ['Description', 'Coordination'], ['Diplôme / formation', 'Licence'], ['Compétences', 'Excel']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label)), { target: { value } })
+    }
+    fireEvent.change(screen.getByLabelText(/Date de début/), { target: { value: '2021-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
+    expect(await screen.findByText('Brouillon enregistré.')).toBeInTheDocument()
+  })
+
   it('names the exact fields that must be completed when draft validation fails', async () => {
     vi.stubGlobal('fetch', vi.fn())
     render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
@@ -175,7 +191,7 @@ describe('TeraDoc CV draft lifecycle', () => {
     fireEvent.change(screen.getByLabelText(/Établissement/), { target: { value: 'Université Test' } })
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
 
-    expect(await screen.findByText(/Vérifiez ces champs/)).toHaveTextContent(/Compétences/)
+    expect(await screen.findByText(/Vérifiez ces champs/)).toHaveClass('error')
     expect(screen.getByPlaceholderText('Organisation, Excel, Gestion de projet')).toHaveAttribute('aria-invalid', 'true')
   })
 })

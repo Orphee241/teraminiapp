@@ -27,7 +27,6 @@ export function validateTeraDocForm(values: TeraDocFormValues): TeraDocFormError
   Object.assign(errors, validateExperienceDates(values.startDate, values.endDate))
   required(values.description, 'Décrivez vos principales responsabilités.', errors, 'description')
   required(values.degree, 'Renseignez votre formation.', errors, 'degree')
-  required(values.institution, 'Renseignez l’établissement.', errors, 'institution')
   if (!values.skills.split(',').map(value => value.trim()).filter(Boolean).length) errors.skills = 'Ajoutez au moins une compétence.'
   return errors
 }
