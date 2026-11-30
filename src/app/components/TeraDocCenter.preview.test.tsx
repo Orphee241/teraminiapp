@@ -10,6 +10,11 @@ const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52])
 afterEach(() => { delete (window as Window & { Telegram?: unknown }).Telegram; vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 describe('TeraDoc A4 live preview and download', () => {
+  it('labels the editor back action as returning to the TeraDoc catalogue', () => {
+    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Retour à TeraDoc' })).toBeInTheDocument()
+  })
+
   it('downloads the exact server-rendered PDF from the preview, not a separate form action', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
     render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)

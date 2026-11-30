@@ -7,13 +7,13 @@ import TeraDocCenter from './TeraDocCenter'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { readTeraDocSession, saveTeraDocSession } from '../../lib/teradoc-session'
 
-type Props = { initData: string; onClose: () => void }
+type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 type View = 'catalog' | 'documents' | 'cv'
 type CvDocument = { id: string; title: string; status: string; updated_at: string }
 type DocumentCache = { documents: CvDocument[] }
 type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
-export default function TeraDocWorkspace({ initData, onClose }: Props) {
+export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [view, setView] = React.useState<View>('catalog')
   const [notice, setNotice] = React.useState('')
   const [documents, setDocuments] = React.useState<CvDocument[]>([])
@@ -55,6 +55,22 @@ export default function TeraDocWorkspace({ initData, onClose }: Props) {
   }, [initData])
 
   React.useEffect(() => () => { if (pressTimer.current) clearTimeout(pressTimer.current) }, [])
+
+  const returnToCatalog = React.useCallback(() => {
+    setView('catalog')
+    setSelectionMode(false)
+    setSelectedDocumentIds(new Set())
+    setDeleteConfirmationIds([])
+  }, [])
+  React.useEffect(() => {
+    const handler = () => {
+      if (view === 'catalog') return false
+      returnToCatalog()
+      return true
+    }
+    onBackHandlerChange?.(handler)
+    return () => onBackHandlerChange?.(null)
+  }, [view, onBackHandlerChange, returnToCatalog])
 
   React.useEffect(() => {
     if (!navigationReady || navigationOwner !== initData) return
@@ -181,7 +197,7 @@ export default function TeraDocWorkspace({ initData, onClose }: Props) {
   const catalogOptions = TERADOC_DOCUMENT_TYPES.slice(catalogStart, catalogStart + catalogItemsPerPage)
 
   return <section className="teradoc-workspace" aria-label="TeraDoc">
-    <button type="button" className="back-link" onClick={onClose}><ArrowLeft size={17} /> Retour aux services</button>
+    <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à TeraDoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
       <div><p className="eyebrow accent">TERADOC</p><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez un document professionnel en quelques étapes, directement dans Telegram.</p></div>
       <span className="teradoc-mark"><FileText size={22} /></span>

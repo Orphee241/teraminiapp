@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import TeraDocWorkspace from './TeraDocWorkspace'
 
-vi.mock('./TeraDocCenter', () => ({ default: ({ onClose, documentId }: { onClose: () => void; documentId?: string }) => <div><span>CV form</span><span>{documentId || 'new'}</span><button onClick={onClose}>Retour au catalogue</button></div> }))
+vi.mock('./TeraDocCenter', () => ({ default: ({ onClose, documentId }: { onClose: () => void; documentId?: string }) => <div><span>CV form</span><span>{documentId || 'new'}</span><button onClick={onClose}>Retour à TeraDoc</button></div> }))
 
 describe('TeraDoc workspace catalogue', () => {
   it('shows the document catalogue without displaying invoice services', () => {
@@ -18,8 +18,23 @@ describe('TeraDoc workspace catalogue', () => {
     render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /CV professionnel/i }))
     expect(screen.getByText('CV form')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retour au catalogue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à TeraDoc' }))
     expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
+  })
+
+  it('returns from the saved-documents archive to the TeraDoc catalogue before closing to Services', async () => {
+    const onClose = vi.fn()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [] }) }))
+    render(<TeraDocWorkspace initData="init-data" onClose={onClose} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    expect(await screen.findByText('Aucun document enregistré.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à TeraDoc' }))
+
+    expect(screen.getByRole('group', { name: /modèles 1 à 4/i })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour aux services' }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('keeps unavailable models inside the workspace with a clear status', () => {
