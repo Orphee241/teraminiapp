@@ -45,7 +45,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const data = await response.json()
     const url = typeof data?.url === 'string' ? data.url : ''
     const allowedHosts = [new URL(base).hostname, ...String(process.env.DOCUMENT_DOWNLOAD_ALLOWED_HOSTS || '').split(',').map(value => value.trim()).filter(Boolean)]
-    if (!isAllowedHttpsUrl(url, allowedHosts, process.env.NODE_ENV !== 'production')) return NextResponse.json({ error: 'Téléchargement indisponible.' }, { status: 503 })
+    const storageEndpoint = process.env.OBJECT_STORAGE_PROVIDER?.toLowerCase().match(/^(b2|backblaze|backblaze-b2)$/) ? process.env.B2_ENDPOINT : process.env.GARAGE_ENDPOINT
+    if (storageEndpoint) {
+      try {
+        const storageUrl = new URL(storageEndpoint)
+        if (storageUrl.protocol === 'https:' && !storageUrl.username && !storageUrl.password && !storageUrl.search && !storageUrl.hash) allowedHosts.push(storageUrl.hostname)
+      } catch { /* Ignore malformed optional endpoints; signed URL validation remains fail-closed. */ }
+    }
+    if (!isAllowedHttpsUrl(url, allowedHosts)) return NextResponse.json({ error: 'Téléchargement indisponible.' }, { status: 503 })
     return NextResponse.json({ url }, { headers: { 'cache-control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'Téléchargement indisponible.' }, { status: 503 })

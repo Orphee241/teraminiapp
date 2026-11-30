@@ -27,6 +27,11 @@ const original = {
   INVOICE_API_URL: process.env.INVOICE_API_URL,
   INVOICE_API_KEY: process.env.INVOICE_API_KEY,
   INVOICE_OWNER_SIGNING_SECRET: process.env.INVOICE_OWNER_SIGNING_SECRET,
+  B2_ENDPOINT: process.env.B2_ENDPOINT,
+  GARAGE_ENDPOINT: process.env.GARAGE_ENDPOINT,
+  DOCUMENT_DOWNLOAD_ALLOWED_HOSTS: process.env.DOCUMENT_DOWNLOAD_ALLOWED_HOSTS,
+  OBJECT_STORAGE_PROVIDER: process.env.OBJECT_STORAGE_PROVIDER,
+  NODE_ENV: process.env.NODE_ENV,
 }
 
 afterEach(() => {
@@ -35,9 +40,30 @@ afterEach(() => {
     else process.env[key] = value
   }
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('owner-scoped Telegram PDF download', () => {
+  it('allows only the configured B2 endpoint host for its signed download URL in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    process.env.TELEGRAM_BOT_TOKEN = botToken
+    process.env.TERAMINI_ADMIN_TELEGRAM_IDS = owner
+    process.env.TERAMINI_ADMIN_SESSION_SECRET = 'test-admin-session-secret-with-enough-entropy'
+    process.env.INVOICE_API_URL = 'https://invoice.test'
+    process.env.INVOICE_API_KEY = 'private-api-key'
+    process.env.INVOICE_OWNER_SIGNING_SECRET = 'test-owner-signing-secret-32-bytes-minimum'
+    process.env.B2_ENDPOINT = 'https://s3.us-east-005.backblazeb2.com'
+    process.env.OBJECT_STORAGE_PROVIDER = 'b2'
+    delete process.env.DOCUMENT_DOWNLOAD_ALLOWED_HOSTS
+    const signedUrl = 'https://s3.us-east-005.backblazeb2.com/Terainterface/documents/invoices/2026/11/test.pdf?X-Amz-Signature=temporary'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ url: signedUrl }), { status: 200 })))
+
+    const response = await POST(authenticated('POST'), params)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ url: signedUrl })
+  })
+
   it('rejects an unauthenticated ticket request and returns a short-lived private object URL without exposing service credentials', async () => {
     process.env.TELEGRAM_BOT_TOKEN = botToken
     process.env.TERAMINI_ADMIN_TELEGRAM_IDS = owner
@@ -45,6 +71,8 @@ describe('owner-scoped Telegram PDF download', () => {
     process.env.INVOICE_API_URL = 'https://invoice.test'
     process.env.INVOICE_API_KEY = 'private-api-key'
     process.env.INVOICE_OWNER_SIGNING_SECRET = 'test-owner-signing-secret-32-bytes-minimum'
+    process.env.GARAGE_ENDPOINT = 'https://b2.example'
+    process.env.OBJECT_STORAGE_PROVIDER = 'garage'
     const upstream = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
       return Promise.resolve(url.includes('/download-url?')

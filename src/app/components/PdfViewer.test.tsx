@@ -143,6 +143,21 @@ describe('PdfViewer responsive preview', () => {
     delete (window as Window & { Telegram?: unknown }).Telegram
   })
 
+  it('surfaces a rejected download ticket clearly without calling Telegram download', async () => {
+    const downloadFile = vi.fn()
+    Object.defineProperty(window, 'Telegram', { configurable: true, value: { WebApp: { downloadFile } } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Téléchargement indisponible.' }), { status: 503 })))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as unknown as CanvasRenderingContext2D)
+    render(<PdfViewer src="/api/documents/74/pdf" title="FAC-74" initData="telegram-init-data" />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Télécharger le document' })).toBeEnabled())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Télécharger le document' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Téléchargement indisponible (503)')
+    expect(downloadFile).not.toHaveBeenCalled()
+    delete (window as Window & { Telegram?: unknown }).Telegram
+  })
+
   it('places the Telegram mobile action before the viewer controls', async () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as unknown as CanvasRenderingContext2D)
