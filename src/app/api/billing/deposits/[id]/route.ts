@@ -4,7 +4,7 @@ import { takeRateLimit } from '../../../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../../../lib/request-security'
 import { configuredServiceUrl, requestTimeout } from '../../../../../lib/external-service'
 import { updatePaymentStatus } from '../../../../../modules/billing/server/billing-repository'
-import { enqueueTelegramNotificationForRecipients } from '../../../../../modules/notifications/server/notifications'
+import { enqueueTelegramNotificationForRecipients } from '../../../../../modules/notifications/server/repository'
 import { notificationRecipientsForOwner } from '../../../../../modules/teams/server/team-repository'
 
 const terapayUrl = () => configuredServiceUrl(process.env.TERAPAY_API_URL)

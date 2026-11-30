@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, userStaffRole, isTelegramAdmin, hasAdminSession, requireSameOrigin } from '../../_auth'
-import { adminConversations, adminMessages, adminProfiles, adminConversationStats, listAdmins, lookupTelegramUser, upsertAdmin, assignUserRole, markProfileOfflineBefore, recordAuditEvent, deleteAdminRole } from '../../../../modules/administration/server/repository'
-import { canAssignRole, isStaffRole } from '../../../../modules/administration/server/permissions'
+import { adminConversations, adminMessages, adminProfiles, adminConversationStats, listAdmins, lookupTelegramUser, upsertAdmin, assignUserRole, markProfileOfflineBefore, recordAuditEvent, deleteAdminRole, canAssignRole, isStaffRole } from '../../../../modules/administration/server/repository'
 import { validTelegramId } from '../../../../lib/input-security'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { takeRateLimit } from '../../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../../lib/request-security'
-import { enqueueTelegramNotification } from '../../../../modules/notifications/server/notifications'
+import { enqueueTelegramNotification } from '../../../../modules/notifications/server/repository'
 export async function GET(request: NextRequest) {
   const auth = await authenticate(request)
   if (auth.response) return auth.response

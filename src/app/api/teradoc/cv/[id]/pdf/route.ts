@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticate } from '../../../../_auth'
 import { enforcePersistentRateLimit } from '../../../../../../lib/request-security'
-import { getCvDocument, markCvGenerated } from '../../../../../../modules/teradoc/server/repository'
-import { renderCvPdf } from '../../../../../../modules/teradoc/server/render-cv'
+import { getCvDocument, markCvGenerated, renderCvPdf } from '../../../../../../modules/teradoc/server/repository'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authenticate(request); if (auth.response) return auth.response

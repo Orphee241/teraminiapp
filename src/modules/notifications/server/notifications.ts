@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query } from '../../../lib/storage'
+import { query } from '../../shared/server/database'
 
 export type NotificationEventType = 'payment.completed' | 'document.generated' | 'document.cancelled' | 'role.changed'
 
@@ -19,7 +19,6 @@ let notificationSchemaReady: Promise<void> | null = null
 async function ensureNotificationSchema() {
   if (notificationSchemaReady) return notificationSchemaReady
   notificationSchemaReady = (async () => {
-    await ensureSchema()
     await query(`CREATE TABLE IF NOT EXISTS miniapp_notification_events (
       id TEXT PRIMARY KEY,
       event_type TEXT NOT NULL,

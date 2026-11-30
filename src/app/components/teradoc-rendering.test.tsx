@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderCvPdf } from '../../modules/teradoc/server/render-cv'
+import { renderCvPdf } from '../../modules/teradoc/server/repository'
 import type { TeraDocCv } from '../../modules/teradoc/cv-schema'
 
 const cv: TeraDocCv = {

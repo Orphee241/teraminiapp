@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bell, ChevronRight, Clock3, Eye, EyeOff, MessageCircle, RefreshCw, Search, ShieldCheck, Users, X } from 'lucide-react'
 import { createActionGate } from '../../lib/action-gate'
 import { configureTelegramBackButton, openTelegramWindow, setTelegramVerticalSwipes } from '../../lib/telegram-window'
-import { canAssignRole, type StaffRole } from '../../modules/administration/server/permissions'
+import { canAssignRole, type StaffRole } from '../../modules/administration/permissions'
 
 type Profile = { telegram_id: string; username?: string; first_name?: string; last_name?: string; language_code?: string; photo_url?: string; email?: string; phone?: string; address?: string; company_name?: string; nif?: string; rccm?: string; conversation_count?: number; last_app_visit_at?: string; is_online?: number; created_at?: string; role?: StaffRole | null }
 type Admin = { telegram_id: string; username?: string; first_name?: string; last_name?: string; created_at?: string; role?: StaffRole }

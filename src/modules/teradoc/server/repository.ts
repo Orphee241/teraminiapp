@@ -1,13 +1,15 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query } from '../../../lib/storage'
+import { query } from '../../shared/server/database'
 import { sanitizeTeraDocCv, type TeraDocCv } from '../cv-schema'
+
+export { sanitizeTeraDocCv } from '../cv-schema'
+export { renderCvPdf } from './render-cv'
 
 let schemaReady: Promise<void> | null = null
 
 async function ensureTeraDocSchema() {
   if (schemaReady) return schemaReady
   schemaReady = (async () => {
-    await ensureSchema()
     await query(`CREATE TABLE IF NOT EXISTS teradoc_documents (
       id TEXT PRIMARY KEY,
       owner_telegram_id TEXT NOT NULL,

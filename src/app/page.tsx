@@ -18,7 +18,7 @@ import { validateDocumentLines } from '../lib/document-form-validation'
 import { buildDocumentPayload } from '../lib/document-payload'
 import { COUNTRY_OPTIONS } from '../modules/profiles/country-catalog'
 import { DOCUMENT_PACKS, type DocumentPack } from '../modules/documents/billing-policy'
-import { type StaffRole } from '../modules/administration/server/permissions'
+import { type StaffRole } from '../modules/administration/permissions'
 import { NOTIFICATION_DISMISS_MS } from '../lib/notification-constants'
 
 type Tab = 'accueil' | 'services' | 'facture' | 'profil'

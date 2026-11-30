@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 const root = resolve(process.cwd(), 'src')
-const storage = readFileSync(resolve(root, 'lib/storage.ts'), 'utf8')
 const adminRepo = readFileSync(resolve(root, 'modules/administration/server/infrastructure.ts'), 'utf8')
 const adminPage = readFileSync(resolve(root, 'app/adm/page.tsx'), 'utf8')
 const adminRoute = readFileSync(resolve(root, 'app/api/admin/conversations/route.ts'), 'utf8')
@@ -10,7 +9,7 @@ const invoice = readFileSync(resolve(root, 'app/components/InvoiceCenter.tsx'), 
 const home = readFileSync(resolve(root, 'app/page.tsx'), 'utf8')
 describe('presence, audit and cancellation contracts', () => {
   it('uses a server heartbeat window and an audit log table', () => {
-    expect(storage).toContain('miniapp_audit_log')
+    expect(adminRepo).toContain('miniapp_audit_log')
     expect(adminRepo).toContain('adminAuditLog')
     expect(adminPage).toContain('Journal des opérations')
     expect(adminPage).toContain("/api/admin/audit")

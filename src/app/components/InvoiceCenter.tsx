@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createActionGate } from '../../lib/action-gate'
 import PdfViewer from './PdfViewer'
 import './invoice-bulk-selection.css'
-import { canPerform, type StaffRole } from '../../modules/administration/server/permissions'
+import { canPerform, type StaffRole } from '../../modules/administration/permissions'
 import { Archive, FilePlus2, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 
 type DocumentKind = 'devis' | 'facture'

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'node:crypto'
-import { getUserRole } from '../../modules/administration/server/repository'
-import { canPerform, isStaffRole, type StaffAction, type StaffRole } from '../../modules/administration/server/permissions'
+import { canPerform, getUserRole, isStaffRole, type StaffAction, type StaffRole } from '../../modules/administration/server/repository'
 
 export type TelegramUser = { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string; photo_url?: string }
 

@@ -1,8 +1,20 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query } from '../../../lib/storage'
+import { query } from '../../shared/server/database'
+
+let conversationSchemaReady: Promise<void> | null = null
+
+export async function ensureConversationSchema() {
+  if (conversationSchemaReady) return conversationSchemaReady
+  conversationSchemaReady = (async () => {
+    await query(`CREATE TABLE IF NOT EXISTS miniapp_conversations (id TEXT PRIMARY KEY, application TEXT NOT NULL, tenant TEXT NOT NULL, external_user_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT 'Michelle', status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(application, external_user_id, status))`)
+    await query("CREATE TABLE IF NOT EXISTS miniapp_messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES miniapp_conversations(id), role TEXT NOT NULL CHECK(role IN ('user','assistant')), text TEXT NOT NULL, sent_at TEXT NOT NULL, edited_at TEXT, deleted_at TEXT, attachment_json TEXT)")
+    await query('CREATE INDEX IF NOT EXISTS idx_miniapp_messages_conversation ON miniapp_messages(conversation_id, sent_at)')
+  })().catch(error => { conversationSchemaReady = null; throw error })
+  return conversationSchemaReady
+}
 
 export async function getConversation(userId: string) {
-  await ensureSchema()
+  await ensureConversationSchema()
   const rows = await query("SELECT * FROM miniapp_conversations WHERE application='terainterface-miniapp' AND tenant='terainterface' AND external_user_id=?1 AND status='active' LIMIT 1", [userId])
   if (rows[0]) return rows[0]
   const now = new Date().toISOString()

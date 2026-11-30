@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, requireSameOrigin } from '../../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../../lib/request-security'
-import { sanitizeTeraDocCv } from '../../../../../modules/teradoc/cv-schema'
-import { renderCvPdf } from '../../../../../modules/teradoc/server/render-cv'
+import { renderCvPdf, sanitizeTeraDocCv } from '../../../../../modules/teradoc/server/repository'
 
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request)

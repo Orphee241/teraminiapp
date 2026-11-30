@@ -1,4 +1,6 @@
 import * as administration from './infrastructure'
+export { canAssignRole, canPerform, isStaffRole } from '../permissions'
+export type { StaffAction, StaffRole } from '../permissions'
 
 /** Administration persistence boundary. Admin routes do not reach storage directly. */
 export function adminConversations() { return administration.adminConversations() }

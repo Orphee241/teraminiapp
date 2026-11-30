@@ -1,8 +1,16 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query } from '../../../lib/storage'
+import { query } from './database'
+
+let rateLimitSchemaReady: Promise<void> | null = null
+
+async function ensureRateLimitSchema() {
+  if (rateLimitSchemaReady) return rateLimitSchemaReady
+  rateLimitSchemaReady = query('CREATE TABLE IF NOT EXISTS miniapp_rate_limits (scope_key TEXT PRIMARY KEY, window_started_at INTEGER NOT NULL, hits INTEGER NOT NULL DEFAULT 0)').then(() => undefined).catch(error => { rateLimitSchemaReady = null; throw error })
+  return rateLimitSchemaReady
+}
 
 export async function consumePersistentRateLimit(scope: string, maximum: number, windowMs: number, now = Date.now()) {
-  await ensureSchema()
+  await ensureRateLimitSchema()
   const secret = process.env.TERAMINI_ADMIN_SESSION_SECRET || process.env.TELEGRAM_BOT_TOKEN || process.env.TERAINTERFACE_TELEGRAM_BOT_TOKEN || ''
   if (!secret || !scope || scope.length > 256 || maximum < 1 || windowMs < 1) throw new Error('shared_rate_limit_unavailable')
   const scopeKey = crypto.createHmac('sha256', secret).update(scope).digest('hex')
@@ -11,7 +19,7 @@ export async function consumePersistentRateLimit(scope: string, maximum: number,
 }
 
 export async function resetPersistentRateLimit(scope: string) {
-  await ensureSchema()
+  await ensureRateLimitSchema()
   const secret = process.env.TERAMINI_ADMIN_SESSION_SECRET || process.env.TELEGRAM_BOT_TOKEN || process.env.TERAINTERFACE_TELEGRAM_BOT_TOKEN || ''
   if (!secret || !scope || scope.length > 256) throw new Error('shared_rate_limit_unavailable')
   const scopeKey = crypto.createHmac('sha256', secret).update(scope).digest('hex')

@@ -1,8 +1,8 @@
-import { query } from '../../../lib/storage'
+import { query } from '../../shared/server/database'
 
 let schemaReady: Promise<void> | null = null
 
-async function ensureSchema() {
+async function ensureBillingSchema() {
   if (schemaReady) return schemaReady
   schemaReady = (async () => {
     await query(`CREATE TABLE IF NOT EXISTS miniapp_billing_accounts (
@@ -33,24 +33,24 @@ async function ensureSchema() {
 }
 
 export async function listPayments(owner: string): Promise<Array<{ deposit_id: string; pack_code: string; documents: number; amount: number; currency: string; provider: string; phone_number: string; status: string; credited_at?: string; created_at: string; updated_at: string }>> {
-  await ensureSchema()
+  await ensureBillingSchema()
   return query('SELECT deposit_id, pack_code, documents, amount, currency, provider, phone_number, status, credited_at, created_at, updated_at FROM miniapp_billing_payments WHERE owner_telegram_id = ? ORDER BY created_at DESC LIMIT 50', [owner]) as Promise<Array<{ deposit_id: string; pack_code: string; documents: number; amount: number; currency: string; provider: string; phone_number: string; status: string; credited_at?: string; created_at: string; updated_at: string }>>
 }
 
 export async function getPayment(owner: string, depositId: string): Promise<{ deposit_id: string; owner_telegram_id: string; pack_code: string; documents: number; amount: number; currency: string; provider: string; phone_number: string; status: string; credited_at?: string; created_at: string; updated_at: string } | null> {
-  await ensureSchema()
+  await ensureBillingSchema()
   const rows = await query('SELECT deposit_id, owner_telegram_id, pack_code, documents, amount, currency, provider, phone_number, status, credited_at, created_at, updated_at FROM miniapp_billing_payments WHERE deposit_id = ? AND owner_telegram_id = ? LIMIT 1', [depositId, owner])
   return (rows[0] as { deposit_id: string; owner_telegram_id: string; pack_code: string; documents: number; amount: number; currency: string; provider: string; phone_number: string; status: string; credited_at?: string; created_at: string; updated_at: string } | undefined) || null
 }
 
 export async function availableDocumentCredits(owner: string): Promise<number> {
-  await ensureSchema()
+  await ensureBillingSchema()
   const rows = await query('SELECT document_credits FROM miniapp_billing_accounts WHERE owner_telegram_id = ? LIMIT 1', [owner])
   return Math.max(0, Number(rows[0]?.document_credits || 0))
 }
 
 export async function reserveDocumentCredit(owner: string): Promise<boolean> {
-  await ensureSchema()
+  await ensureBillingSchema()
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const rows = await query('SELECT document_credits, version FROM miniapp_billing_accounts WHERE owner_telegram_id = ? LIMIT 1', [owner])
     const credits = Number(rows[0]?.document_credits || 0)
@@ -64,12 +64,12 @@ export async function reserveDocumentCredit(owner: string): Promise<boolean> {
 }
 
 export async function refundDocumentCredit(owner: string): Promise<void> {
-  await ensureSchema()
+  await ensureBillingSchema()
   await query('INSERT INTO miniapp_billing_accounts (owner_telegram_id, document_credits, version, created_at, updated_at) VALUES (?, 1, 0, ?, ?) ON CONFLICT(owner_telegram_id) DO UPDATE SET document_credits = document_credits + 1, version = version + 1, updated_at = excluded.updated_at', [owner, new Date().toISOString(), new Date().toISOString()])
 }
 
 export async function createPendingPayment(input: { depositId: string; owner: string; packCode: string; documents: number; amount: number; currency: string; provider: string; phoneNumber: string }) {
-  await ensureSchema()
+  await ensureBillingSchema()
   const now = new Date().toISOString()
   await query(`INSERT INTO miniapp_billing_payments
     (deposit_id, owner_telegram_id, pack_code, documents, amount, currency, provider, phone_number, status, created_at, updated_at)
@@ -77,7 +77,7 @@ export async function createPendingPayment(input: { depositId: string; owner: st
 }
 
 export async function updatePaymentStatus(depositId: string, status: string, owner: string): Promise<{ owner: string; documents: number; credited: boolean; newlyCredited: boolean } | null> {
-  await ensureSchema()
+  await ensureBillingSchema()
   const rows = await query('SELECT owner_telegram_id, documents, status, credited_at FROM miniapp_billing_payments WHERE deposit_id = ? LIMIT 1', [depositId])
   const payment = rows[0]
   if (!payment || String(payment.owner_telegram_id) !== owner) return null

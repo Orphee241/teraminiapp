@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { bucket, s3 } from '../../../lib/storage'
+import { bucket, s3 } from '../../shared/server/object-storage'
 import { matchesDeclaredMediaType } from '../../../lib/media-validation'
 
 export async function uploadObject(userId: string, file: File) {

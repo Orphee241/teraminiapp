@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, requireSameOrigin, userStaffRole } from '../../_auth'
-import { isStaffRole } from '../../../../modules/administration/server/permissions'
+import { isStaffRole } from '../../../../modules/administration/server/repository'
 import { listOrganizationMembers, revokeOrganizationMember, upsertOrganizationMember } from '../../../../modules/teams/server/team-repository'
-import { enqueueTelegramNotification } from '../../../../modules/notifications/server/notifications'
+import { enqueueTelegramNotification } from '../../../../modules/notifications/server/repository'
 import { validTelegramId } from '../../../../lib/input-security'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 

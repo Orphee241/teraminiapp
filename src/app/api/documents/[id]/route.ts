@@ -6,12 +6,12 @@ import { takeRateLimit } from '../../../../lib/rate-limit'
 import { invoiceActorHeaders, invoiceOwnerHeaders } from '../../../../lib/invoice-owner-signature'
 import { invalidateDocumentLists } from '../../../../lib/document-cache'
 import { userStaffRole } from '../../_auth'
-import { enqueueTelegramNotificationForRecipients } from '../../../../modules/notifications/server/notifications'
+import { enqueueTelegramNotificationForRecipients } from '../../../../modules/notifications/server/repository'
 import { notificationRecipientsForOwner } from '../../../../modules/teams/server/team-repository'
 import { sanitizeDocumentRequest } from '../../../../lib/document-request'
 import { configuredServiceUrl, requestTimeout } from '../../../../lib/external-service'
 import { recordAuditEvent } from '../../../../modules/administration/server/repository'
-import { resolveDocumentOwner } from '../../../../modules/documents/document-access'
+import { resolveDocumentOwner } from '../../../../modules/documents/server/repository'
 const apiBase = () => configuredServiceUrl(process.env.INVOICE_API_URL)
 const validDocumentId = (value: string) => /^\d{1,18}$/.test(value)
 

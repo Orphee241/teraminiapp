@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logoObjectKeyFromReference } from '../../lib/logo-reference'
+import { logoObjectKeyFromReference } from '../../modules/profiles/logo-reference'
 
 describe('durable client logo references', () => {
   it('recovers an owned object key from an expired signed URL', () => {

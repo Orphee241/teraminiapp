@@ -1,35 +1,38 @@
 # Teraminiapp modular monolith
 
-Teraminiapp remains one Next.js application, one Git repository, and one deployed unit. Its business capabilities are separated by code boundaries rather than by network services.
+Teraminiapp remains one Next.js application, one GitHub repository, one deployment, and the existing Turso database. Business capabilities are separated by in-process code boundaries; a module is not a separate service or database.
 
-## Module boundaries
+## Module ownership
 
-- `src/modules/documents/` — document proxy and document-specific application rules.
-- `src/modules/conversations/` — Michelle conversations and message persistence.
-- `src/modules/profiles/` — profile, presence, and branding persistence.
-- `src/modules/administration/` — admin directory, admin sessions, and dashboard persistence.
-- `src/modules/media/` — uploads and attachment persistence.
-- `src/modules/shared/` — deliberately cross-cutting infrastructure such as persistent rate limiting.
-
-The existing `src/lib/storage.ts` is the storage kernel during this migration. API routes must access it only through the adapter owned by the relevant module. This lets us move queries into module-owned infrastructure incrementally without changing public API contracts or database tables.
+- `src/modules/documents/` — document access policy and document-specific rules.
+- `src/modules/conversations/` — Michelle conversations, messages, and their schema.
+- `src/modules/profiles/` — identity/profile, presence, country configuration, branding, logo ownership, and profile schema.
+- `src/modules/administration/` — admin directory, role policy, audit log, and administration schema. Its read models explicitly depend on the profile and conversation repositories.
+- `src/modules/media/` — general user uploads and attachment metadata.
+- `src/modules/teams/` — client organization memberships and team schema.
+- `src/modules/billing/` — document credits, payments, idempotent credit events, and billing schema.
+- `src/modules/teradoc/` — CV document persistence, rendering contracts, and TeraDoc schema.
+- `src/modules/notifications/` — notification events/deliveries and notification schema.
+- `src/modules/shared/server/database.ts` — generic Turso/libSQL query transport and bounded read cache only.
+- `src/modules/shared/server/object-storage.ts` — generic S3-compatible client and bucket configuration only.
+- `src/modules/shared/server/rate-limit-infrastructure.ts` — the shared rate-limit capability and its own table.
 
 ## Dependency rules
 
-1. API routes may depend on module server adapters and shared policy utilities.
-2. A module may depend on its own adapter and approved shared infrastructure, not another module's storage implementation.
-3. `src/lib/storage.ts` is an infrastructure detail; new route imports from it are forbidden.
-4. Keep the current Turso schema and deployment topology unchanged during boundary extraction.
-5. Every extraction must preserve route status codes, ownership checks, signed downstream requests, and existing tests.
+1. Every API route is an HTTP adapter: it authenticates/validates the request, calls module server repositories, and translates the result to an HTTP response. Routes must never import the database or object-storage adapters directly.
+2. A module may use its own implementation and approved shared infrastructure. Cross-module calls must use the owning module's server repository boundary. Pure, client-safe domain contracts (such as administration role permissions) may be imported from the other module's root; imports of another module's internal `server/infrastructure.ts` or `server` policy files are forbidden.
+3. Each module owns its schema creation and backward-compatible migrations. A module initializes only its own tables; when a read model spans modules, it explicitly requests the required schema through those modules' repository boundaries.
+4. Shared database and S3 adapters contain no business tables, migrations, role/profile/logo rules, or domain CRUD operations.
+5. Keep public API contracts, status codes, ownership/tenant filters, idempotency behavior, signed downstream requests, and document currency/history semantics unchanged.
+6. Preserve one application, one deployment, and the current Turso database. Do not create repositories, databases, or network services per module without a separate scaling/isolation requirement.
 
-## Migration sequence and current state
+## Current boundary status
 
-1. ✅ Establish adapters and import-boundary tests.
-2. ✅ Move conversation queries into `modules/conversations/server/infrastructure.ts`.
-3. ✅ Move administration queries into `modules/administration/server/infrastructure.ts`.
-4. ✅ Move profile read/update queries into `modules/profiles/server/infrastructure.ts`.
-5. ✅ Move media uploads into `modules/media/server/infrastructure.ts`.
-6. ✅ Move persistent rate limits into `modules/shared/server/rate-limit-infrastructure.ts`.
-7. Keep the Turso query/cache kernel and shared object-storage primitives in `src/lib/storage.ts` as infrastructure seams.
-8. Move the remaining profile bootstrap/logo-upload primitives only when a dedicated shared object-storage/database adapter is ready.
+- API route files are scanned automatically by `src/app/components/architecture-boundaries.test.tsx`; direct shared-storage imports are rejected.
+- Module source imports are scanned automatically; cross-module dependencies must resolve through a repository boundary.
+- Profiles, conversations, administration, rate limits, teams, billing, TeraDoc, and notifications own their table DDL/bootstrap.
+- Profile identity and logo operations, including durable logo-key ownership, live in the profiles module; general uploads live in media.
+- The former `src/lib/storage.ts` mixed kernel has been removed. Only generic Turso query/cache and object-store client functions remain under `modules/shared/server/`.
+- Git history stays in the single `teraminiapp` repository; the production deployment branch remains `b2-crud`.
 
-Each completed extraction preserves the existing API contracts, ownership checks, schema, and deployment topology. The remaining `storage.ts` exports are infrastructure primitives or bootstrap operations deliberately shared by the module adapters; it is no longer the business-query hub.
+This is a modular monolith: modules have explicit code and persistence boundaries while sharing one process, deployment, and database.

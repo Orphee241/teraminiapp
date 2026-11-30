@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPerform, canAssignRole, type StaffRole } from '../../modules/administration/server/permissions'
+import { canPerform, canAssignRole, type StaffRole } from '../../modules/administration/permissions'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 

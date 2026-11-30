@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
-import { ensureSchema, query } from '../../../lib/storage'
-import type { StaffRole } from '../../administration/server/permissions'
+import { query } from '../../shared/server/database'
+import { ensureProfileSchema } from '../../profiles/server/repository'
+import type { StaffRole } from '../../administration/permissions'
 
 export type TeamScope = 'client'
 
@@ -9,7 +10,7 @@ let teamSchemaReady: Promise<void> | null = null
 async function ensureTeamSchema() {
   if (teamSchemaReady) return teamSchemaReady
   teamSchemaReady = (async () => {
-    await ensureSchema()
+    await ensureProfileSchema()
     await query(`CREATE TABLE IF NOT EXISTS miniapp_organizations (
       id TEXT PRIMARY KEY,
       scope TEXT NOT NULL CHECK(scope IN ('client')),

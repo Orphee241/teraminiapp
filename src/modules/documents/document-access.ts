@@ -1,4 +1,4 @@
-import { canPerform, type StaffAction, type StaffRole } from '../administration/server/permissions'
+import { canPerform, type StaffAction, type StaffRole } from '../administration/permissions'
 
 export function resolveDocumentOwner(actorId: string, requestedOwner: string | null | undefined, role: StaffRole | null, action: StaffAction) {
   if (!role) return { owner: actorId, allowed: true }
