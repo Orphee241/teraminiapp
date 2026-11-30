@@ -30,6 +30,12 @@ describe('TeraDoc CV schema', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, website: 'javascript:alert(1)' })).toThrow('teradoc_cv_invalid')
   })
 
+  it('preserves an optional end date and rejects an end date before the start', () => {
+    const withEnd = sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2024-06' }] })
+    expect(withEnd.experience[0].endDate).toBe('2024-06')
+    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2020-12' }] })).toThrow('teradoc_cv_invalid')
+  })
+
   it('rejects unbounded content and prototype keys', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, skills: Array.from({ length: 31 }, () => 'skill') })).toThrow('teradoc_cv_invalid')
     const polluted = JSON.parse(JSON.stringify(validCv)) as Record<string, unknown>

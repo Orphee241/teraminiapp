@@ -117,7 +117,7 @@ function renderCvPdfLegacy(cv: TeraDocCv): Buffer {
   for (const item of cv.experience) {
     ensureSpace(42)
     text(item.role, MARGIN_X, y, 10, '/F2')
-    text(`${item.startDate} – ${item.endDate || 'Aujourd’hui'}`, 425, y, 8, '/F1', '0.35 0.39 0.45')
+    text(`${item.startDate} – ${item.endDate || 'Jusqu’à présent'}`, 425, y, 8, '/F1', '0.35 0.39 0.45')
     y -= 14
     text([item.company, item.location].filter(Boolean).join(' · '), MARGIN_X, y, 8, '/F1', '0.35 0.39 0.45')
     y -= 13
@@ -219,7 +219,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
     for (const lineText of wrapLines(item.company.toUpperCase(), RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, '/F2', accent); y -= 15 }
     if (item.location) for (const lineText of wrapLines(item.location, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE, '/F1', '0.35 0.39 0.45'); y -= 15 }
     for (const lineText of wrapLines(item.role, RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, '/F2'); y -= 15 }
-    for (const lineText of wrapLines(`${item.startDate} – ${item.endDate || 'Présent'}`, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE, '/F1', '0.35 0.39 0.45'); y -= 15 }
+    for (const lineText of wrapLines(`${item.startDate} – ${item.endDate || 'Jusqu’à présent'}`, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE, '/F1', '0.35 0.39 0.45'); y -= 15 }
     for (const lineText of wrapLines(item.description, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE); y -= 15 }
     y -= 6
   }

@@ -505,8 +505,9 @@ button { cursor:pointer; }
 .teradoc-section-title small,.teradoc-note { color:var(--muted); font-size:12px; line-height:1.45; }
 .teradoc-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .teradoc-form-card label { display:flex; flex-direction:column; gap:6px; margin-top:12px; color:#dfe3eb; font-size:12px; }
-.teradoc-form-grid label { margin-top:0; }
+.teradoc-form-grid > label { min-width:0; margin-top:0; }
 .teradoc-form-card input,.teradoc-form-card textarea { width:100%; padding:11px 12px; color:#fff; border:1px solid var(--line); border-radius:10px; outline:none; background:#0c0f15; font:inherit; font-size:13px; }
+.teradoc-form-card input[type="month"] { width:100%; max-width:100%; min-width:0; box-sizing:border-box; }
 .teradoc-form-card textarea { resize:vertical; }
 .teradoc-form-card input:focus,.teradoc-form-card textarea:focus { border-color:#f06a8b; box-shadow:0 0 0 3px rgba(240,106,139,.12); }
 .teradoc-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:12px; margin-top:16px; }

@@ -13,4 +13,11 @@ describe('TeraDoc form validation', () => {
   it('accepts a complete form and ignores optional values', () => {
     expect(validateTeraDocForm({ fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: 'Organisation, Excel' })).toEqual({})
   })
+
+  it('keeps the end date optional but rejects malformed or earlier dates', () => {
+    const complete = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: 'Organisation' }
+    expect(validateTeraDocForm({ ...complete, endDate: '' })).toEqual({})
+    expect(validateTeraDocForm({ ...complete, endDate: '2021-13' }).endDate).toBe('Indiquez une date de fin valide.')
+    expect(validateTeraDocForm({ ...complete, endDate: '2020-12' }).endDate).toBe('La date de fin ne peut pas précéder la date de début.')
+  })
 })

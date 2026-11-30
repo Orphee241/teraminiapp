@@ -38,6 +38,19 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(extractedText).toContain('Université Test')
   })
 
+  it('renders an empty end date as ongoing employment and preserves a supplied end date', async () => {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    for (const templateId of ['essential', 'editorial'] as const) {
+      const ongoing = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf({ ...cv, templateId, experience: [{ ...cv.experience[0], endDate: undefined }] })), useSystemFonts: true }).promise
+      const ongoingText = (await (await ongoing.getPage(1)).getTextContent()).items.map(item => 'str' in item ? item.str : '').join(' ')
+      expect(ongoingText).toContain('Jusqu’à présent')
+
+      const ended = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf({ ...cv, templateId, experience: [{ ...cv.experience[0], endDate: '2023-06' }] })), useSystemFonts: true }).promise
+      const endedText = (await (await ended.getPage(1)).getTextContent()).items.map(item => 'str' in item ? item.str : '').join(' ')
+      expect(endedText).toContain('2023-06')
+    }
+  })
+
   it('reproduces the supplied professional model structure with a sidebar and right content column', () => {
     const pdf = renderCvPdf(cv).toString('latin1')
     expect(pdf).toContain('0.965 0.953 0.945 rg -1 0 219 841.89 re f')

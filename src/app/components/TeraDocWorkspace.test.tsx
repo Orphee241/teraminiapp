@@ -53,6 +53,27 @@ describe('TeraDoc workspace catalogue', () => {
     expect(screen.getByText('cv-1')).toBeInTheDocument()
   })
 
+  it('restores the archive/editor screen and selected CV after a Mini App refresh', async () => {
+    window.sessionStorage.clear()
+    const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 771122 }))}&hash=session-test`
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: 'cv-1', title: 'Aline Mba', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
+    const first = render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    expect(await screen.findByRole('button', { name: /Aline Mba/i })).toBeInTheDocument()
+
+    first.unmount()
+    const archive = render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    expect(await screen.findByRole('button', { name: /Aline Mba/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Aline Mba/i }))
+    expect(screen.getByText('CV form')).toBeInTheDocument()
+    expect(screen.getByText('cv-1')).toBeInTheDocument()
+
+    archive.unmount()
+    render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    expect(await screen.findByText('CV form')).toBeInTheDocument()
+    expect(screen.getByText('cv-1')).toBeInTheDocument()
+  })
+
   it('removes the create action and groups four documents per archive page', async () => {
     const documents = Array.from({ length: 5 }, (_, index) => ({ id: `cv-${index + 1}`, title: `CV ${index + 1}`, status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents }) }))

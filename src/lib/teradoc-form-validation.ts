@@ -1,7 +1,18 @@
-export type TeraDocFormValues = { fullName: string; headline: string; email: string; phone: string; location: string; summary: string; role: string; company: string; startDate: string; description: string; degree: string; institution: string; skills: string }
+export type TeraDocFormValues = { fullName: string; headline: string; email: string; phone: string; location: string; summary: string; role: string; company: string; startDate: string; endDate?: string; description: string; degree: string; institution: string; skills: string }
 export type TeraDocFormErrors = Partial<Record<keyof TeraDocFormValues, string>>
 
 const required = (value: string, message: string, errors: TeraDocFormErrors, key: keyof TeraDocFormValues) => { if (!value.trim()) errors[key] = message }
+export function validateExperienceDates(startDate: string, endDate = ''): Pick<TeraDocFormErrors, 'startDate' | 'endDate'> {
+  const errors: Pick<TeraDocFormErrors, 'startDate' | 'endDate'> = {}
+  const datePattern = /^\d{4}-(0[1-9]|1[0-2])$/
+  if (!startDate.trim()) errors.startDate = 'Indiquez la date de début.'
+  else if (!datePattern.test(startDate)) errors.startDate = 'Indiquez une date de début valide.'
+  if (endDate) {
+    if (!datePattern.test(endDate)) errors.endDate = 'Indiquez une date de fin valide.'
+    else if (datePattern.test(startDate) && endDate < startDate) errors.endDate = 'La date de fin ne peut pas précéder la date de début.'
+  }
+  return errors
+}
 
 export function validateTeraDocForm(values: TeraDocFormValues): TeraDocFormErrors {
   const errors: TeraDocFormErrors = {}
@@ -13,7 +24,7 @@ export function validateTeraDocForm(values: TeraDocFormValues): TeraDocFormError
   required(values.summary, 'Présentez votre profil en quelques lignes.', errors, 'summary')
   required(values.role, 'Renseignez le poste occupé.', errors, 'role')
   required(values.company, 'Renseignez l’entreprise.', errors, 'company')
-  required(values.startDate, 'Indiquez la date de début.', errors, 'startDate')
+  Object.assign(errors, validateExperienceDates(values.startDate, values.endDate))
   required(values.description, 'Décrivez vos principales responsabilités.', errors, 'description')
   required(values.degree, 'Renseignez votre formation.', errors, 'degree')
   required(values.institution, 'Renseignez l’établissement.', errors, 'institution')

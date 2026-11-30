@@ -5,11 +5,13 @@ import { ArrowLeft, ChevronRight, FileText } from 'lucide-react'
 import { TERADOC_DOCUMENT_TYPES, type TeraDocTemplateOption } from '../../modules/teradoc/document-catalog'
 import TeraDocCenter from './TeraDocCenter'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
+import { readTeraDocSession, saveTeraDocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void }
 type View = 'catalog' | 'documents' | 'cv'
 type CvDocument = { id: string; title: string; status: string; updated_at: string }
 type DocumentCache = { documents: CvDocument[] }
+type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
 export default function TeraDocWorkspace({ initData, onClose }: Props) {
   const [view, setView] = React.useState<View>('catalog')
@@ -19,22 +21,55 @@ export default function TeraDocWorkspace({ initData, onClose }: Props) {
   const [selectedDocumentId, setSelectedDocumentId] = React.useState<string>()
   const [documentsPage, setDocumentsPage] = React.useState(1)
   const [catalogPage, setCatalogPage] = React.useState(1)
+  const [documentRefreshKey, setDocumentRefreshKey] = React.useState(0)
+  const [navigationReady, setNavigationReady] = React.useState(false)
+  const [navigationOwner, setNavigationOwner] = React.useState('')
   const documentCache = React.useRef(new Map<string, DocumentCache>())
   const documentRequests = React.useRef(new Map<string, Promise<CvDocument[]>>())
   React.useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), NOTIFICATION_DISMISS_MS); return () => window.clearTimeout(timer) }, [notice])
   const documentsPerPage = 4
   const catalogItemsPerPage = 4
 
+  React.useEffect(() => {
+    setNavigationReady(false)
+    const saved = readTeraDocSession<WorkspaceSession>(initData, 'workspace')
+    if (saved && ['catalog', 'documents', 'cv'].includes(saved.view)) {
+      setView(saved.view)
+      setSelectedDocumentId(typeof saved.selectedDocumentId === 'string' ? saved.selectedDocumentId : undefined)
+      setDocumentsPage(Number.isInteger(saved.documentsPage) && saved.documentsPage > 0 ? saved.documentsPage : 1)
+      setCatalogPage(Number.isInteger(saved.catalogPage) && saved.catalogPage > 0 ? saved.catalogPage : 1)
+    } else {
+      setView('catalog')
+      setSelectedDocumentId(undefined)
+      setDocumentsPage(1)
+      setCatalogPage(1)
+    }
+    setNavigationOwner(initData)
+    setNavigationReady(true)
+  }, [initData])
+
+  React.useEffect(() => {
+    if (!navigationReady || navigationOwner !== initData) return
+    saveTeraDocSession(initData, 'workspace', { view, selectedDocumentId, documentsPage, catalogPage })
+  }, [navigationReady, navigationOwner, initData, view, selectedDocumentId, documentsPage, catalogPage])
+
   const open = (option: TeraDocTemplateOption) => {
     if (!option.available) {
       setNotice('Ce modèle sera bientôt disponible dans TeraDoc.')
       return
     }
-    if (option.documentType === 'cv') { documentCache.current.delete(initData); setView('cv') }
+    if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('cv') }
   }
 
   const showDocuments = () => {
-    setView('documents'); setDocumentsPage(1)
+    setView('documents')
+    setDocumentsPage(1)
+    setDocumentRefreshKey(value => value + 1)
+  }
+
+  React.useEffect(() => {
+    if (!navigationReady || view !== 'documents') return
+    let active = true
     const cached = documentCache.current.get(initData)
     if (cached) { setDocuments(cached.documents); setDocumentsBusy(false); return }
     setDocumentsBusy(true)
@@ -48,12 +83,14 @@ export default function TeraDocWorkspace({ initData, onClose }: Props) {
       })
     if (!existingRequest) documentRequests.current.set(initData, request)
     void request
-      .then(nextDocuments => setDocuments(nextDocuments))
-      .catch(error => setNotice(error instanceof Error ? error.message : 'Impossible de charger vos CV.'))
-      .finally(() => { if (documentRequests.current.get(initData) === request) documentRequests.current.delete(initData); setDocumentsBusy(false) })
-  }
+      .then(nextDocuments => { if (active) setDocuments(nextDocuments) })
+      .catch(error => { if (active) setNotice(error instanceof Error ? error.message : 'Impossible de charger vos CV.') })
+      .finally(() => { if (documentRequests.current.get(initData) === request) documentRequests.current.delete(initData); if (active) setDocumentsBusy(false) })
+    return () => { active = false }
+  }, [navigationReady, view, initData, documentRefreshKey])
 
-  if (view === 'cv') return <TeraDocCenter initData={initData} documentId={selectedDocumentId} onClose={() => setView('catalog')} />
+  if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring" aria-label="TeraDoc" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de TeraDoc" /></section>
+  if (view === 'cv') return <TeraDocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
 
   const pageCount = Math.max(1, Math.ceil(documents.length / documentsPerPage))
   const pageStart = (documentsPage - 1) * documentsPerPage

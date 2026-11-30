@@ -19,7 +19,7 @@ describe('TeraDoc A4 live preview and download', () => {
     expect(download).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Télécharger le PDF' })).not.toBeInTheDocument()
 
-    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label, 'i')), { target: { value } })
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
     fill('Titre professionnel', 'Responsable administrative')
     fill('Email', 'aline@example.com')
@@ -50,7 +50,7 @@ describe('TeraDoc A4 live preview and download', () => {
     const stage = preview.querySelector('.teradoc-preview-stage')
     const download = screen.getByRole('button', { name: 'Télécharger le CV' })
 
-    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label, 'i')), { target: { value } })
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
     fill('Titre professionnel', 'Responsable administrative'); fill('Email', 'aline@example.com'); fill('Téléphone', '+241 06000000'); fill('Ville / pays', 'Libreville'); fill('Résumé professionnel', 'Professionnelle expérimentée.')
     fill('Poste', 'Responsable'); fill('Entreprise', 'Entreprise Test'); fill('Date de début', '2021-01'); fill('Description', 'Coordination des opérations.'); fill('Diplôme / formation', 'Licence'); fill('Établissement', 'Université Test'); fill('Compétences', 'Organisation, Excel')

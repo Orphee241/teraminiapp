@@ -60,7 +60,10 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   if (!template) throw new Error('teradoc_template_invalid')
   const experience = Array.isArray(source.experience) && source.experience.length <= MAX.items ? source.experience.map(value => {
     const item = record(value)
-    return { role: text(item.role, MAX.short, true), company: text(item.company, MAX.short, true), location: text(item.location ?? '', MAX.short), startDate: date(item.startDate), endDate: date(item.endDate, true) || undefined, description: text(item.description, MAX.long, true) }
+    const startDate = date(item.startDate)
+    const endDate = date(item.endDate, true)
+    if (endDate && endDate < startDate) throw new Error('teradoc_cv_invalid')
+    return { role: text(item.role, MAX.short, true), company: text(item.company, MAX.short, true), location: text(item.location ?? '', MAX.short), startDate, endDate: endDate || undefined, description: text(item.description, MAX.long, true) }
   }) : (() => { throw new Error('teradoc_cv_invalid') })()
   const education = Array.isArray(source.education) && source.education.length <= MAX.items ? source.education.map(value => {
     const item = record(value)

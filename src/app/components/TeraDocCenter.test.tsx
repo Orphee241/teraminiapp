@@ -22,6 +22,36 @@ describe('TeraDoc CV draft lifecycle', () => {
     expect(screen.getAllByText(/Modèle\s*2/).length).toBeGreaterThan(0)
   })
 
+  it('restores the current form step and unfinished entries after a Mini App refresh', async () => {
+    window.sessionStorage.clear()
+    const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 993311 }))}&hash=form-session`
+    vi.stubGlobal('fetch', vi.fn())
+    const first = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil professionnel.']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    expect(screen.getByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
+
+    first.unmount()
+    render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    expect(await screen.findByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Aline Mba')).toBeInTheDocument()
+  })
+
+  it('offers an optional month-based end date and labels an ongoing role', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil professionnel.']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    const endDate = screen.getByLabelText(/Date de fin/i)
+    expect(endDate).toHaveAttribute('type', 'month')
+    expect(endDate).not.toBeRequired()
+    expect(screen.getByText(/laissez vide si vous occupez encore ce poste/i)).toBeInTheDocument()
+  })
+
   it('adds and removes repeatable experience and education entries', () => {
     vi.stubGlobal('fetch', vi.fn())
     render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
@@ -89,8 +119,9 @@ describe('TeraDoc CV draft lifecycle', () => {
   })
   it('creates a new draft with POST when no document id exists', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ document: { id: 'cv-new' } }) })
+    const onDocumentSaved = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} onDocumentSaved={onDocumentSaved} />)
     for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil professionnel.'], ['Poste', 'Responsable'], ['Entreprise', 'Entreprise Test'], ['Description', 'Coordination.'], ['Diplôme / formation', 'Licence'], ['Établissement', 'Université Test'], ['Compétences', 'Excel']]) {
       fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
     }
@@ -99,5 +130,6 @@ describe('TeraDoc CV draft lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
+    await waitFor(() => expect(onDocumentSaved).toHaveBeenCalledWith('cv-new'))
   })
 })
