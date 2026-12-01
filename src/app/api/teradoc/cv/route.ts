@@ -3,6 +3,7 @@ import { authenticate, requireSameOrigin } from '../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../lib/request-security'
 import { createCvDraft, deleteCvDocuments, listCvDocuments } from '../../../../modules/teradoc/server/repository'
+import { teraDocCvValidationError } from '../../../../modules/teradoc/cv-schema'
 
 export async function GET(request: NextRequest) {
   const auth = await authenticate(request)
@@ -50,5 +51,5 @@ export async function POST(request: NextRequest) {
   try { body = await readBoundedJson(request, 128 * 1024) }
   catch (error) { return NextResponse.json({ error: error instanceof RequestBodyLimitError ? 'CV trop volumineux.' : 'Données du CV invalides.' }, { status: error instanceof RequestBodyLimitError ? 413 : 400 }) }
   try { return NextResponse.json({ document: await createCvDraft(owner, body) }, { status: 201 }) }
-  catch (error) { return NextResponse.json({ error: error instanceof Error && error.message === 'teradoc_template_invalid' ? 'Modèle de CV invalide.' : 'Données du CV invalides.' }, { status: 400 }) }
+  catch (error) { return NextResponse.json(teraDocCvValidationError(error), { status: 400, headers: { 'cache-control': 'no-store' } }) }
 }

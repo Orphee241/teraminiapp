@@ -3,6 +3,7 @@ import { authenticate, requireSameOrigin } from '../../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../../lib/request-security'
 import { getCvDocument, markCvGenerated, updateCvDraft } from '../../../../../modules/teradoc/server/repository'
+import { teraDocCvValidationError } from '../../../../../modules/teradoc/cv-schema'
 
 const validId = (value: string) => /^[0-9a-f-]{36}$/i.test(value)
 
@@ -33,7 +34,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const document = await updateCvDraft(owner, id, body)
     return document ? NextResponse.json({ document }) : NextResponse.json({ error: 'CV introuvable.' }, { status: 404 })
-  } catch { return NextResponse.json({ error: 'Données du CV invalides.' }, { status: 400 }) }
+  } catch (error) { return NextResponse.json(teraDocCvValidationError(error), { status: 400, headers: { 'cache-control': 'no-store' } }) }
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

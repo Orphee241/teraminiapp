@@ -526,6 +526,7 @@ button { cursor:pointer; }
 .teradoc-preview-stage .pdf-viewer { width:min(100%, 520px); min-height:320px; max-height:72dvh; margin:0; border:0; border-radius:2px; background:#fff; box-shadow:0 10px 32px rgba(0,0,0,.3); }
 .teradoc-preview-stage .pdf-viewer canvas { max-width:100%; height:auto!important; }
 .teradoc-preview-placeholder { display:grid; place-items:center; width:min(100%,420px); aspect-ratio:210 / 297; padding:30px; color:#4b5563; border-top:5px solid var(--pink); background:#fff; box-shadow:0 10px 32px rgba(0,0,0,.3); font-size:13px; line-height:1.5; text-align:center; }
+.teradoc-preview-placeholder.error { color:#b42318; border-top-color:#dc2626; }
 .teradoc-stepper { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:18px; padding:5px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.025); }
 .teradoc-stepper button { display:flex; align-items:center; justify-content:center; gap:7px; min-width:0; min-height:44px; padding:8px 10px; color:var(--muted); border:0; border-radius:10px; background:transparent; font:inherit; font-size:12px; text-align:left; }
 .teradoc-stepper button span { display:grid; flex:none; place-items:center; width:24px; height:24px; color:var(--muted); border:1px solid currentColor; border-radius:50%; font-size:11px; }

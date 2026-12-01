@@ -4,7 +4,6 @@ export type TeraDocSection = 'summary' | 'experience' | 'education' | 'skills' |
 export type TeraDocExperience = { role: string; company: string; location?: string; startDate: string; endDate?: string; description: string }
 export type TeraDocEducation = { degree: string; institution: string; location?: string; startDate?: string; endDate?: string; description?: string }
 export type TeraDocLanguage = { language: string; level: string }
-
 export type TeraDocCv = {
   templateId: TeraDocTemplateId
   fullName: string
@@ -26,66 +25,87 @@ export type TeraDocCv = {
 const MAX = { name: 120, short: 180, long: 2400, url: 300, items: 12, skills: 30 }
 const URL_PROTOCOL = /^https:\/\/[^\s]+$/i
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const PHONE = /^\+?[0-9][0-9 ()-]{6,24}$/
+const PHONE = /^[+]?[0-9][0-9 ()-]{6,24}$/
+export function isValidTeraDocPhone(value: string) {
+  const digits = value.replace(/[^0-9]/g, '').length
+  return PHONE.test(value) && digits >= 7 && digits <= 15
+}
 const DATE = /^\d{4}-(0[1-9]|1[0-2])$/
+const ALLOWED_KEYS = ['templateId', 'fullName', 'headline', 'email', 'phone', 'location', 'website', 'linkedin', 'summary', 'experience', 'education', 'skills', 'languages', 'certifications', 'photoUrl'] as const
+const FIELD_LABELS: Record<string, string> = {
+  fullName: 'Nom complet', headline: 'Titre professionnel', email: 'E-mail', phone: 'Téléphone', location: 'Ville / pays', summary: 'Résumé professionnel',
+  role: 'Poste', company: 'Entreprise', startDate: 'Date de début', endDate: 'Date de fin', description: 'Description', degree: 'Diplôme / formation',
+  institution: 'Établissement', skills: 'Compétences', website: 'Site web', linkedin: 'Profil LinkedIn', experience: 'Expérience', education: 'Formation',
+  educationStartDate: 'Date de début de formation', educationEndDate: 'Date de fin de formation', educationDescription: 'Description de formation',
+  language: 'Langue', languageLevel: 'Niveau de langue', languages: 'Langues', certifications: 'Certifications', photoUrl: 'Photo',
+}
+
+export function teraDocCvValidationError(error: unknown): { error: string; fieldErrors?: Record<string, string> } {
+  if (!(error instanceof Error)) return { error: 'Données du CV invalides. Vérifiez les champs et leur format.' }
+  if (error.message === 'teradoc_template_invalid') return { error: 'Modèle de CV invalide.' }
+  if (error.message === 'teradoc_cv_phone_invalid') return { error: 'Le numéro de téléphone est invalide. Utilisez uniquement des chiffres et un indicatif facultatif (ex. +241 06000000).', fieldErrors: { phone: 'Saisissez un numéro de téléphone valide.' } }
+  if (error.message === 'teradoc_cv_email_invalid') return { error: 'L’adresse e-mail est invalide.', fieldErrors: { email: 'Renseignez une adresse e-mail valide.' } }
+  const match = /^teradoc_cv_field_invalid:([a-zA-Z]+)$/.exec(error.message)
+  const label = match && FIELD_LABELS[match[1]]
+  if (match && label) return { error: `Le champ « ${label} » contient une valeur invalide.`, fieldErrors: { [match[1]]: `Vérifiez le champ ${label}.` } }
+  return { error: 'Données du CV invalides. Vérifiez les champs et leur format.' }
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) throw new Error('teradoc_cv_invalid')
   return value as Record<string, unknown>
 }
-function text(value: unknown, max: number, required = false) {
-  if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error('teradoc_cv_invalid')
+function text(value: unknown, max: number, required = false, field = 'field') {
+  if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error(`teradoc_cv_field_invalid:${field}`)
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) throw new Error(`teradoc_cv_field_invalid:${field}`)
+  if (typeof value === 'string' && value.length > 0 && !value.trim()) throw new Error(`teradoc_cv_field_invalid:${field}`)
   return value.trim()
 }
-function optionalUrl(value: unknown) {
-  if (value === undefined || value === '') return undefined
-  const result = text(value, MAX.url)
-  if (!URL_PROTOCOL.test(result)) throw new Error('teradoc_cv_invalid')
-  return result
-}
-function date(value: unknown, optional = false) {
+function date(value: unknown, optional = false, field = 'date') {
   if (optional && (value === undefined || value === '')) return ''
-  const result = text(value, 7, true)
-  if (!DATE.test(result)) throw new Error('teradoc_cv_invalid')
+  const result = text(value, 7, true, field)
+  if (!DATE.test(result)) throw new Error(`teradoc_cv_field_invalid:${field}`)
   return result
 }
-function list(value: unknown, limit: number, itemMax: number, required = false): string[] {
-  if (!Array.isArray(value) || value.length > limit || (required && value.length === 0)) throw new Error('teradoc_cv_invalid')
-  return value.map(item => text(item, itemMax, true))
+function optionalUrl(value: unknown, field: string) {
+  if (value === undefined || value === '') return undefined
+  const result = text(value, MAX.url, false, field)
+  if (!URL_PROTOCOL.test(result)) throw new Error(`teradoc_cv_field_invalid:${field}`)
+  return result
+}
+function list(value: unknown, limit: number, itemMax: number, required = false, field = 'list'): string[] {
+  if (!Array.isArray(value) || value.length > limit || (required && value.length === 0)) throw new Error(`teradoc_cv_field_invalid:${field}`)
+  return value.map(item => text(item, itemMax, true, field))
 }
 
 export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   const source = record(input)
+  if (Object.keys(source).length > ALLOWED_KEYS.length || Object.keys(source).some(key => !ALLOWED_KEYS.includes(key as typeof ALLOWED_KEYS[number]))) throw new Error('teradoc_cv_invalid')
   const template = findTeraDocTemplate(source.templateId)
   if (!template) throw new Error('teradoc_template_invalid')
   const experience = Array.isArray(source.experience) && source.experience.length <= MAX.items ? source.experience.map(value => {
     const item = record(value)
-    const startDate = date(item.startDate)
-    const endDate = date(item.endDate, true)
-    if (endDate && endDate < startDate) throw new Error('teradoc_cv_invalid')
-    return { role: text(item.role, MAX.short, true), company: text(item.company, MAX.short, true), location: text(item.location ?? '', MAX.short), startDate, endDate: endDate || undefined, description: text(item.description, MAX.long, true) }
-  }) : (() => { throw new Error('teradoc_cv_invalid') })()
+    if (Object.keys(item).some(key => !['role', 'company', 'location', 'startDate', 'endDate', 'description'].includes(key))) throw new Error('teradoc_cv_invalid')
+    const startDate = date(item.startDate, false, 'startDate')
+    const endDate = date(item.endDate, true, 'endDate')
+    if (endDate && endDate < startDate) throw new Error('teradoc_cv_field_invalid:endDate')
+    return { role: text(item.role, MAX.short, true, 'role'), company: text(item.company, MAX.short, true, 'company'), location: text(item.location ?? '', MAX.short, false, 'location'), startDate, endDate: endDate || undefined, description: text(item.description, MAX.long, true, 'description') }
+  }) : (() => { throw new Error('teradoc_cv_field_invalid:experience') })()
   const education = Array.isArray(source.education) && source.education.length <= MAX.items ? source.education.map(value => {
     const item = record(value)
-    return { degree: text(item.degree, MAX.short, true), institution: text(item.institution ?? '', MAX.short), location: text(item.location ?? '', MAX.short), startDate: date(item.startDate, true) || undefined, endDate: date(item.endDate, true) || undefined, description: text(item.description ?? '', MAX.long) || undefined }
-  }) : (() => { throw new Error('teradoc_cv_invalid') })()
-  const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); return { language: text(item.language, MAX.short, true), level: text(item.level, MAX.short, true) } }) : (() => { throw new Error('teradoc_cv_invalid') })()
-  const skills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_invalid') })()
+    if (Object.keys(item).some(key => !['degree', 'institution', 'location', 'startDate', 'endDate', 'description'].includes(key))) throw new Error('teradoc_cv_invalid')
+    return { degree: text(item.degree, MAX.short, true, 'degree'), institution: text(item.institution ?? '', MAX.short, false, 'institution'), location: text(item.location ?? '', MAX.short, false, 'location'), startDate: date(item.startDate, true, 'educationStartDate') || undefined, endDate: date(item.endDate, true, 'educationEndDate') || undefined, description: text(item.description ?? '', MAX.long, false, 'educationDescription') || undefined }
+  }) : (() => { throw new Error('teradoc_cv_field_invalid:education') })()
+  const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); if (Object.keys(item).some(key => !['language', 'level'].includes(key))) throw new Error('teradoc_cv_invalid'); return { language: text(item.language, MAX.short, true, 'language'), level: text(item.level, MAX.short, true, 'languageLevel') } }) : (() => { throw new Error('teradoc_cv_field_invalid:languages') })()
+  const rawSkills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_field_invalid:skills') })()
+  const skills = rawSkills.map(item => text(item, MAX.short, true, 'skills'))
+  if (!skills.length) throw new Error('teradoc_cv_field_invalid:skills')
   return {
-    templateId: template.id,
-    fullName: text(source.fullName, MAX.name, true),
-    headline: text(source.headline, MAX.short, true),
-    email: (() => { const value = text(source.email, MAX.short, true); if (!EMAIL.test(value)) throw new Error('teradoc_cv_invalid'); return value })(),
-    phone: (() => { const value = text(source.phone, MAX.short, true); if (!PHONE.test(value)) throw new Error('teradoc_cv_invalid'); return value })(),
-    location: text(source.location, MAX.short, true),
-    website: optionalUrl(source.website),
-    linkedin: optionalUrl(source.linkedin),
-    summary: text(source.summary, MAX.long, true),
-    experience,
-    education,
-    skills: list(skills, MAX.skills, MAX.short, true),
-    languages,
-    certifications: list(source.certifications, MAX.items, MAX.short),
-    photoUrl: optionalUrl(source.photoUrl),
+    templateId: template.id, fullName: text(source.fullName, MAX.name, true, 'fullName'), headline: text(source.headline, MAX.short, true, 'headline'),
+    email: (() => { const value = text(source.email, MAX.short, true, 'email'); if (!EMAIL.test(value)) throw new Error('teradoc_cv_email_invalid'); return value })(),
+    phone: (() => { const value = text(source.phone, MAX.short, true, 'phone'); if (!isValidTeraDocPhone(value)) throw new Error('teradoc_cv_phone_invalid'); return value })(),
+    location: text(source.location, MAX.short, true, 'location'), website: optionalUrl(source.website, 'website'), linkedin: optionalUrl(source.linkedin, 'linkedin'),
+    summary: text(source.summary, MAX.long, true, 'summary'), experience, education, skills, languages,
+    certifications: list(source.certifications, MAX.items, MAX.short, false, 'certifications'), photoUrl: optionalUrl(source.photoUrl, 'photoUrl'),
   }
 }

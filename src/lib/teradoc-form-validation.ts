@@ -1,7 +1,10 @@
+import { isValidTeraDocPhone } from '../modules/teradoc/cv-schema'
+
 export type TeraDocFormValues = { fullName: string; headline: string; email: string; phone: string; location: string; summary: string; role: string; company: string; startDate: string; endDate?: string; description: string; degree: string; institution: string; skills: string }
 export type TeraDocFormErrors = Partial<Record<keyof TeraDocFormValues, string>>
 
 const required = (value: string, message: string, errors: TeraDocFormErrors, key: keyof TeraDocFormValues) => { if (!value.trim()) errors[key] = message }
+
 export function validateExperienceDates(startDate: string, endDate = ''): Pick<TeraDocFormErrors, 'startDate' | 'endDate'> {
   const errors: Pick<TeraDocFormErrors, 'startDate' | 'endDate'> = {}
   const datePattern = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -20,6 +23,7 @@ export function validateTeraDocForm(values: TeraDocFormValues): TeraDocFormError
   required(values.headline, 'Renseignez votre titre professionnel.', errors, 'headline')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) errors.email = 'Renseignez une adresse email valide.'
   required(values.phone, 'Renseignez votre numéro de téléphone.', errors, 'phone')
+  if (values.phone.trim() && !isValidTeraDocPhone(values.phone.trim())) errors.phone = 'Saisissez un numéro de téléphone valide, avec chiffres et indicatif facultatif.'
   required(values.location, 'Renseignez votre ville ou votre pays.', errors, 'location')
   required(values.summary, 'Présentez votre profil en quelques lignes.', errors, 'summary')
   required(values.role, 'Renseignez le poste occupé.', errors, 'role')

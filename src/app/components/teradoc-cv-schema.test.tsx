@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeTeraDocCv } from '../../modules/teradoc/cv-schema'
+import { sanitizeTeraDocCv, teraDocCvValidationError } from '../../modules/teradoc/cv-schema'
 import { findTeraDocTemplate, TERADOC_TEMPLATES } from '../../modules/teradoc/templates'
 
 const validCv = {
@@ -16,36 +16,42 @@ describe('TeraDoc CV schema', () => {
     expect(findTeraDocTemplate('essential')?.atsLevel).toBe('high')
     expect(findTeraDocTemplate('unknown')).toBeNull()
   })
-
   it('sanitizes a valid CV while keeping optional fields optional', () => {
     const result = sanitizeTeraDocCv(validCv)
     expect(result.fullName).toBe('Aline Mba')
     expect(result.experience[0].location).toBe('')
     expect(result.education[0].startDate).toBeUndefined()
   })
-
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
-    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_invalid')
-    expect(() => sanitizeTeraDocCv({ ...validCv, website: 'javascript:alert(1)' })).toThrow('teradoc_cv_invalid')
+    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
+    expect(() => sanitizeTeraDocCv({ ...validCv, website: 'javascript:alert(1)' })).toThrow('teradoc_cv_field_invalid:website')
   })
-
-  it('preserves an optional end date and rejects an end date before the start', () => {
+  it('preserves a valid end date and rejects one before the start', () => {
     const withEnd = sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2024-06' }] })
     expect(withEnd.experience[0].endDate).toBe('2024-06')
-    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2020-12' }] })).toThrow('teradoc_cv_invalid')
+    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2020-12' }] })).toThrow('teradoc_cv_field_invalid:endDate')
   })
-
   it('rejects unbounded content and prototype keys', () => {
-    expect(() => sanitizeTeraDocCv({ ...validCv, skills: Array.from({ length: 31 }, () => 'skill') })).toThrow('teradoc_cv_invalid')
+    expect(() => sanitizeTeraDocCv({ ...validCv, skills: Array.from({ length: 31 }, () => 'skill') })).toThrow('teradoc_cv_field_invalid:skills')
     const polluted = JSON.parse(JSON.stringify(validCv)) as Record<string, unknown>
     polluted.__proto__ = { polluted: true }
-    expect(() => sanitizeTeraDocCv(polluted)).toThrow()
+    expect(() => sanitizeTeraDocCv(polluted)).toThrow('teradoc_cv_invalid')
+  })
+  it('validates contact formats on the server, not only in the browser', () => {
+    expect(() => sanitizeTeraDocCv({ ...validCv, email: 'not-an-email' })).toThrow('teradoc_cv_email_invalid')
+    expect(() => sanitizeTeraDocCv({ ...validCv, phone: 'contact inconnu' })).toThrow('teradoc_cv_phone_invalid')
+    expect(sanitizeTeraDocCv({ ...validCv, phone: '+241 06 00 00 00' }).phone).toBe('+241 06 00 00 00')
+  })
+  it('maps invalid user data to field-level business errors without exposing internals', () => {
+    expect(teraDocCvValidationError(new Error('teradoc_cv_phone_invalid'))).toEqual({ error: 'Le numéro de téléphone est invalide. Utilisez uniquement des chiffres et un indicatif facultatif (ex. +241 06000000).', fieldErrors: { phone: 'Saisissez un numéro de téléphone valide.' } })
+    expect(teraDocCvValidationError(new Error('teradoc_cv_field_invalid:degree'))).toEqual({ error: 'Le champ « Diplôme / formation » contient une valeur invalide.', fieldErrors: { degree: 'Vérifiez le champ Diplôme / formation.' } })
+    expect(teraDocCvValidationError(new Error('SQLITE constraint failed: private_table'))).toEqual({ error: 'Données du CV invalides. Vérifiez les champs et leur format.' })
   })
 
-  it('validates contact formats on the server, not only in the browser', () => {
-    expect(() => sanitizeTeraDocCv({ ...validCv, email: 'not-an-email' })).toThrow('teradoc_cv_invalid')
-    expect(() => sanitizeTeraDocCv({ ...validCv, phone: 'contact inconnu' })).toThrow('teradoc_cv_invalid')
-    expect(sanitizeTeraDocCv({ ...validCv, phone: '+241 06 00 00 00' }).phone).toBe('+241 06 00 00 00')
+  it('allows missing/empty optional institution and retains markup-like text literally', () => {
+    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence' }] }).education[0].institution).toBe('')
+    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence', institution: '' }] }).education[0].institution).toBe('')
+    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence', institution: '<script>alert(1)</script>' }] }).education[0].institution).toBe('<script>alert(1)</script>')
   })
 })

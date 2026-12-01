@@ -25,6 +25,12 @@ describe('TeraDoc editor payload contract', () => {
     expect(sanitizeTeraDocCv(payload).education).toEqual([{ degree: 'Licence', institution: '', location: '', startDate: undefined, endDate: undefined, description: undefined }])
   })
 
+  it('rejects text in phone field in client-side validation', () => {
+    const values = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: 'texte', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', endDate: '', description: 'Coordination', degree: 'Licence', institution: '', skills: 'Excel' }
+    expect(validateTeraDocForm(values).phone).toMatch(/numéro de téléphone valide/i)
+    expect(() => sanitizeTeraDocCv({ templateId: 'essential', fullName: values.fullName, headline: values.headline, email: values.email, phone: values.phone, location: values.location, summary: values.summary, experience: [{ role: values.role, company: values.company, startDate: values.startDate, description: values.description }], education: [{ degree: values.degree }], skills: ['Excel'], languages: [], certifications: [] })).toThrow('teradoc_cv_phone_invalid')
+  })
+
   it('keeps form validation and the sanitized CV payload aligned for filled required fields', () => {
     const formValues = { fullName: 'Aline Mba', headline: 'Responsable', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil', role: 'Responsable', company: 'Entreprise', startDate: '2021-01', endDate: '', description: 'Coordination', degree: 'Licence', institution: 'Université', skills: ' Organisation, Excel ' }
     expect(validateTeraDocForm(formValues)).toEqual({})

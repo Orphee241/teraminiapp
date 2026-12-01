@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { query } from '../../shared/server/database'
 import { sanitizeTeraDocCv, type TeraDocCv } from '../cv-schema'
 
-export { sanitizeTeraDocCv } from '../cv-schema'
+export { sanitizeTeraDocCv, teraDocCvValidationError } from '../cv-schema'
 export { renderCvPdf } from './render-cv'
 
 let schemaReady: Promise<void> | null = null

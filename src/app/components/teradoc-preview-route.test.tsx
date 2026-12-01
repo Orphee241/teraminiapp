@@ -45,4 +45,11 @@ describe('TeraDoc live PDF preview route', () => {
     expect((await POST(makeRequest(cv, false))).status).toBe(401)
     expect((await POST(makeRequest({ ...cv, templateId: 'unknown' }))).status).toBe(400)
   })
+
+  it('rejects a non-numeric phone with a clear field-level server error', async () => {
+    process.env.TELEGRAM_BOT_TOKEN = botToken
+    const response = await POST(makeRequest({ ...cv, phone: 'phone contact' }))
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'Le numéro de téléphone est invalide. Utilisez uniquement des chiffres et un indicatif facultatif (ex. +241 06000000).', fieldErrors: { phone: 'Saisissez un numéro de téléphone valide.' } })
+  })
 })

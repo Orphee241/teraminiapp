@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, requireSameOrigin } from '../../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../../lib/request-security'
-import { renderCvPdf, sanitizeTeraDocCv } from '../../../../../modules/teradoc/server/repository'
+import { renderCvPdf, sanitizeTeraDocCv, teraDocCvValidationError } from '../../../../../modules/teradoc/server/repository'
 
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request)
@@ -30,7 +30,6 @@ export async function POST(request: NextRequest) {
       'x-content-type-options': 'nosniff',
     } })
   } catch (error) {
-    const invalidTemplate = error instanceof Error && error.message === 'teradoc_template_invalid'
-    return NextResponse.json({ error: invalidTemplate ? 'Modèle de CV invalide.' : 'Données du CV invalides.' }, { status: 400, headers: { 'cache-control': 'no-store' } })
+    return NextResponse.json({ ...teraDocCvValidationError(error) }, { status: 400, headers: { 'cache-control': 'no-store' } })
   }
 }

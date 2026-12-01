@@ -9,6 +9,33 @@ const payload = {
 }
 
 describe('TeraDoc CV draft lifecycle', () => {
+  it('renders the phone field as a numeric telephone input with an explicit validation pattern', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    const phone = screen.getByLabelText(/Téléphone \*/)
+    expect(phone).toHaveAttribute('type', 'tel')
+    expect(phone).toHaveAttribute('inputMode', 'tel')
+    expect(phone).toHaveAttribute('pattern', '[+]?[0-9][0-9 ()-]{6,24}')
+  })
+
+  it('shows server validation failures as red notices and highlights the invalid email', async () => {
+    const error = { error: 'L’adresse e-mail est invalide.', fieldErrors: { email: 'Renseignez une adresse e-mail valide.' } }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/teradoc/cv/preview' && String(init?.body).includes('"email":"a@b.c"')) return Promise.resolve(new Response(JSON.stringify(error), { status: 400 }))
+      return Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/pdf' } }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
+    for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'a@b.c'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil'], ['Poste', 'Responsable'], ['Entreprise', 'Entreprise'], ['Description', 'Coordination'], ['Diplôme / formation', 'Licence'], ['Compétences', 'Excel']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label)), { target: { value } })
+    }
+    fireEvent.change(screen.getByLabelText(/Date de début/), { target: { value: '2021-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+    expect(await screen.findByText(error.error)).toHaveClass('error')
+    expect(screen.getByLabelText(/Email \*/)).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('uses a compact native template select that updates the selected model', () => {
     vi.stubGlobal('fetch', vi.fn())
     render(<TeraDocCenter initData="init-data" onClose={() => undefined} />)
