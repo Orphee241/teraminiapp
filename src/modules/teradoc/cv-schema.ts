@@ -11,6 +11,7 @@ export type TeraDocCv = {
   email: string
   phone: string
   location: string
+  dateOfBirth?: string
   website?: string
   linkedin?: string
   summary: string
@@ -18,7 +19,10 @@ export type TeraDocCv = {
   education: TeraDocEducation[]
   skills: string[]
   languages: TeraDocLanguage[]
+  interests?: string[]
   certifications: string[]
+  separatorColor?: string
+  hideVerticalSeparator?: boolean
   photoUrl?: string
 }
 
@@ -31,13 +35,13 @@ export function isValidTeraDocPhone(value: string) {
   return PHONE.test(value) && digits >= 7 && digits <= 15
 }
 const DATE = /^\d{4}-(0[1-9]|1[0-2])$/
-const ALLOWED_KEYS = ['templateId', 'fullName', 'headline', 'email', 'phone', 'location', 'website', 'linkedin', 'summary', 'experience', 'education', 'skills', 'languages', 'certifications', 'photoUrl'] as const
+const ALLOWED_KEYS = ['templateId', 'fullName', 'headline', 'email', 'phone', 'location', 'dateOfBirth', 'website', 'linkedin', 'summary', 'experience', 'education', 'skills', 'languages', 'interests', 'certifications', 'displaySettings', 'separatorColor', 'hideVerticalSeparator', 'photoUrl'] as const
 const FIELD_LABELS: Record<string, string> = {
-  fullName: 'Nom complet', headline: 'Titre professionnel', email: 'E-mail', phone: 'Téléphone', location: 'Ville / pays', summary: 'Résumé professionnel',
+  fullName: 'Nom complet', headline: 'Titre professionnel', email: 'E-mail', phone: 'Téléphone', location: 'Ville / pays', dateOfBirth: 'Date de naissance', summary: 'Résumé professionnel',
   role: 'Poste', company: 'Entreprise', startDate: 'Date de début', endDate: 'Date de fin', description: 'Description', degree: 'Diplôme / formation',
   institution: 'Établissement', skills: 'Compétences', website: 'Site web', linkedin: 'Profil LinkedIn', experience: 'Expérience', education: 'Formation',
   educationStartDate: 'Date de début de formation', educationEndDate: 'Date de fin de formation', educationDescription: 'Description de formation',
-  language: 'Langue', languageLevel: 'Niveau de langue', languages: 'Langues', certifications: 'Certifications', photoUrl: 'Photo',
+  language: 'Langue', languageLevel: 'Niveau de langue', languages: 'Langues', interests: 'Centres d’intérêt', sectionLineColor: 'Couleur des séparateurs', separatorColor: 'Couleur des séparateurs', verticalSeparator: 'Séparateur vertical', hideVerticalSeparator: 'Séparateur vertical', certifications: 'Certifications', photoUrl: 'Photo',
 }
 
 export function teraDocCvValidationError(error: unknown): { error: string; fieldErrors?: Record<string, string> } {
@@ -67,6 +71,20 @@ function date(value: unknown, optional = false, field = 'date') {
   if (!DATE.test(result)) throw new Error(`teradoc_cv_field_invalid:${field}`)
   return result
 }
+function birthDate(value: unknown) {
+  if (value === undefined || value === '') return undefined
+  const result = text(value, 10, true, 'dateOfBirth')
+  const match = /^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.exec(result)
+  if (!match) throw new Error('teradoc_cv_field_invalid:dateOfBirth')
+  const year = Number(match[1])
+  if (year < 1) throw new Error('teradoc_cv_field_invalid:dateOfBirth')
+  if (match[3]) {
+    const month = Number(match[2]); const day = Number(match[3])
+    const daysInMonth = [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+    if (day > daysInMonth) throw new Error('teradoc_cv_field_invalid:dateOfBirth')
+  }
+  return result
+}
 function optionalUrl(value: unknown, field: string) {
   if (value === undefined || value === '') return undefined
   const result = text(value, MAX.url, false, field)
@@ -83,6 +101,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   if (Object.keys(source).length > ALLOWED_KEYS.length || Object.keys(source).some(key => !ALLOWED_KEYS.includes(key as typeof ALLOWED_KEYS[number]))) throw new Error('teradoc_cv_invalid')
   const template = findTeraDocTemplate(source.templateId)
   if (!template) throw new Error('teradoc_template_invalid')
+  const dateOfBirth = birthDate(source.dateOfBirth)
   const experience = Array.isArray(source.experience) && source.experience.length <= MAX.items ? source.experience.map(value => {
     const item = record(value)
     if (Object.keys(item).some(key => !['role', 'company', 'location', 'startDate', 'endDate', 'description'].includes(key))) throw new Error('teradoc_cv_invalid')
@@ -97,6 +116,24 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
     return { degree: text(item.degree, MAX.short, true, 'degree'), institution: text(item.institution ?? '', MAX.short, false, 'institution'), location: text(item.location ?? '', MAX.short, false, 'location'), startDate: date(item.startDate, true, 'educationStartDate') || undefined, endDate: date(item.endDate, true, 'educationEndDate') || undefined, description: text(item.description ?? '', MAX.long, false, 'educationDescription') || undefined }
   }) : (() => { throw new Error('teradoc_cv_field_invalid:education') })()
   const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); if (Object.keys(item).some(key => !['language', 'level'].includes(key))) throw new Error('teradoc_cv_invalid'); return { language: text(item.language, MAX.short, true, 'language'), level: text(item.level, MAX.short, true, 'languageLevel') } }) : (() => { throw new Error('teradoc_cv_field_invalid:languages') })()
+  const interests = source.interests === undefined ? [] : list(source.interests, MAX.items, MAX.short, false, 'interests')
+  const rawSettings = source.displaySettings === undefined ? {} : record(source.displaySettings)
+  if (Object.keys(rawSettings).some(key => !['sectionLineColor', 'verticalSeparator'].includes(key))) throw new Error('teradoc_cv_invalid')
+  if (source.hideVerticalSeparator !== undefined && typeof source.hideVerticalSeparator !== 'boolean') throw new Error('teradoc_cv_field_invalid:hideVerticalSeparator')
+  const hasNestedLineColor = Object.hasOwn(rawSettings, 'sectionLineColor')
+  const rawLineColor = hasNestedLineColor ? rawSettings.sectionLineColor : source.separatorColor
+  let sectionLineColor: string | undefined
+  if (rawLineColor !== undefined && rawLineColor !== '') {
+    sectionLineColor = text(rawLineColor, 7, true, hasNestedLineColor ? 'sectionLineColor' : 'separatorColor')
+    if (!/^#[0-9a-f]{6}$/i.test(sectionLineColor)) throw new Error(`teradoc_cv_field_invalid:${hasNestedLineColor ? 'sectionLineColor' : 'separatorColor'}`)
+    sectionLineColor = sectionLineColor.toUpperCase()
+  }
+  const rawVerticalSeparator = Object.hasOwn(rawSettings, 'verticalSeparator')
+    ? rawSettings.verticalSeparator
+    : (source.hideVerticalSeparator === undefined ? undefined : !source.hideVerticalSeparator)
+  if (rawVerticalSeparator !== undefined && typeof rawVerticalSeparator !== 'boolean') throw new Error('teradoc_cv_field_invalid:verticalSeparator')
+  const separatorColor = sectionLineColor
+  const hideVerticalSeparator = rawVerticalSeparator === undefined ? undefined : !rawVerticalSeparator
   const rawSkills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_field_invalid:skills') })()
   const skills = rawSkills.map(item => text(item, MAX.short, true, 'skills'))
   if (!skills.length) throw new Error('teradoc_cv_field_invalid:skills')
@@ -104,8 +141,8 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
     templateId: template.id, fullName: text(source.fullName, MAX.name, true, 'fullName'), headline: text(source.headline, MAX.short, true, 'headline'),
     email: (() => { const value = text(source.email, MAX.short, true, 'email'); if (!EMAIL.test(value)) throw new Error('teradoc_cv_email_invalid'); return value })(),
     phone: (() => { const value = text(source.phone, MAX.short, true, 'phone'); if (!isValidTeraDocPhone(value)) throw new Error('teradoc_cv_phone_invalid'); return value })(),
-    location: text(source.location, MAX.short, true, 'location'), website: optionalUrl(source.website, 'website'), linkedin: optionalUrl(source.linkedin, 'linkedin'),
-    summary: text(source.summary, MAX.long, true, 'summary'), experience, education, skills, languages,
+    location: text(source.location, MAX.short, true, 'location'), dateOfBirth, website: optionalUrl(source.website, 'website'), linkedin: optionalUrl(source.linkedin, 'linkedin'),
+    summary: text(source.summary, MAX.long, true, 'summary'), experience, education, skills, languages, interests, separatorColor, hideVerticalSeparator,
     certifications: list(source.certifications, MAX.items, MAX.short, false, 'certifications'), photoUrl: optionalUrl(source.photoUrl, 'photoUrl'),
   }
 }

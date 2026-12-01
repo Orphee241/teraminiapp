@@ -506,6 +506,13 @@ button { cursor:pointer; }
 .teradoc-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-width:0; width:100%; max-width:100%; }
 .teradoc-form-card label { display:flex; flex-direction:column; gap:6px; margin-top:12px; color:#dfe3eb; font-size:12px; }
 .teradoc-form-grid > label { min-width:0; margin-top:0; }
+.teradoc-extra-section { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+.teradoc-extra-section > h4 { margin:0; color:#dfe3eb; font-size:13px; font-weight:600; }
+.teradoc-language-row { align-items:end; margin-top:10px; }
+.teradoc-language-row .teradoc-remove { justify-self:start; min-height:36px; }
+.teradoc-display-options > label input[type="color"] { height:42px; padding:4px; }
+.teradoc-form-card label.teradoc-checkbox-label { flex-direction:row; align-items:center; gap:9px; }
+.teradoc-form-card label.teradoc-checkbox-label input[type="checkbox"] { width:18px; height:18px; margin:0; accent-color:#f06a8b; }
 .teradoc-date-fields { display:grid; grid-column:1 / -1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-width:0; width:100%; max-width:100%; box-sizing:border-box; }
 .teradoc-date-fields > label { min-width:0; width:100%; max-width:100%; margin-top:0; box-sizing:border-box; }
 .teradoc-form-card input,.teradoc-form-card textarea { width:100%; padding:11px 12px; color:#fff; border:1px solid var(--line); border-radius:10px; outline:none; background:#0c0f15; font:inherit; font-size:13px; }

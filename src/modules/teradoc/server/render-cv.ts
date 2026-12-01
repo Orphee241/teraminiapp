@@ -207,7 +207,10 @@ function renderCvPdfLegacy(cv: TeraDocCv): Buffer {
 }
 
 function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
-  const accent = '0.478 0.141 0.235'
+  const defaultAccent = '0.478 0.141 0.235'
+  const accent = defaultAccent
+  const lineColor = cv.separatorColor && /^#[0-9a-f]{6}$/i.test(cv.separatorColor) ? rgb(cv.separatorColor) : defaultAccent
+  const showVerticalSeparator = cv.hideVerticalSeparator !== true
   const sidebar = '0.965 0.953 0.945'
   const NAME_SIZE = 15
   const NAME_LEADING = 20
@@ -217,7 +220,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   let y = 780
   const push = (value: string) => pages[page].push(value)
   const text = (value: string, x: number, top: number, size = 12, font = '/F1', fill = '0.12 0.14 0.18') => push(`BT ${fill} rg ${font} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${top.toFixed(2)} Tm (${pdfText(value)}) Tj ET`)
-  const rule = (x1: number, top: number, x2: number, fill = accent) => push(`${fill} RG 0.7 w ${x1} ${top.toFixed(2)} m ${x2} ${top.toFixed(2)} l S`)
+  const rule = (x1: number, top: number, x2: number, fill = lineColor) => push(`${fill} RG 0.7 w ${x1} ${top.toFixed(2)} m ${x2} ${top.toFixed(2)} l S`)
   const fillRect = (x: number, bottom: number, width: number, height: number, fill: string) => push(`${fill} rg ${x} ${bottom} ${width} ${height} re f`)
   // Maintain the requested 0.5 cm text inset from the outer page edges and the center divider.
   const TEXT_MARGIN = 14.17
@@ -227,7 +230,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const RIGHT_EDGE = PAGE_WIDTH - TEXT_MARGIN
   const RIGHT_WIDTH = RIGHT_EDGE - RIGHT_LEFT
   const SIDEBAR_WIDTH = SIDEBAR_RULE_RIGHT - SIDEBAR_LEFT
-  const wrapLines = (value: string, width: number, size: number) => wrapToWidth(value, width, size)
+  const wrapLines = (value: string, width: number, size: number) => wrapToHelveticaWidth(value, width, size)
   const nextPage = () => { pages.push([]); page += 1; y = 790; wrapToWidth(`CV · ${cv.fullName}`, RIGHT_WIDTH, 12).slice(0, 2).forEach((lineText, index) => text(lineText, RIGHT_LEFT, 815 - index * 14, 12, '/F2', '0.40 0.43 0.48')); rule(RIGHT_LEFT, 802, RIGHT_EDGE, '0.82 0.84 0.87') }
   const ensure = (height: number) => { if (y - height < 48) nextPage() }
   const section = (title: string) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, 14, '/F2', accent); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE); y -= 15 }
@@ -235,20 +238,21 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
 
   // Reproduction of the supplied one-page PDF: warm left sidebar, compact right content.
   fillRect(-1, 0, 219, PAGE_HEIGHT, sidebar)
-  fillRect(218, 0, 2, PAGE_HEIGHT, accent)
+  if (showVerticalSeparator) fillRect(218, 0, 2, PAGE_HEIGHT, accent)
   const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, NAME_SIZE).slice(0, 3)
   name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * NAME_LEADING, NAME_SIZE, '/F2', accent))
   const titleY = 790 - (name.length - 1) * NAME_LEADING - 23
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
   headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, 12, '/F2'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
-  const leftSection = (title: string) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, 14, '/F2', accent); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, accent); leftY -= 13 }
+  const leftSection = (title: string) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, 14, '/F2', accent); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, lineColor); leftY -= 13 }
   const leftLines = (value: string, size = BODY_SIZE, leading = 15) => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size); leftY -= leading } } }
+  leftSection('CONTACT')
+  for (const value of [cv.email, cv.phone, cv.location, cv.dateOfBirth, cv.website, cv.linkedin].filter((item): item is string => Boolean(item))) leftLines(value)
   leftSection('FORMATION')
   for (const item of cv.education.slice(0, 4)) { leftLines([item.startDate, item.endDate].filter(Boolean).join(' – ')); leftLines(item.degree); leftLines([item.institution, item.location].filter(Boolean).join(' · ')); leftY -= 6 }
   leftSection('COMPÉTENCES')
   for (const skill of cv.skills.slice(0, 9)) { leftLines(`• ${skill}`) }
-  if (cv.languages.length) { leftSection('LANGUES'); for (const item of cv.languages.slice(0, 5)) { leftLines(item.language); leftLines(item.level); leftY -= 3 } }
   if (cv.certifications.length) { leftSection('RÉFÉRENCES'); for (const item of cv.certifications.slice(0, 3)) { leftLines(item); leftY -= 3 } }
 
   y = 790
@@ -264,7 +268,8 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
     for (const lineText of wrapLines(item.description, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE); y -= 15 }
     y -= 6
   }
-  if (cv.website || cv.linkedin) { section('Contact en ligne'); paragraph([cv.website, cv.linkedin].filter(Boolean).join(' · ')) }
+  if (cv.interests?.length) { section('CENTRES D’INTÉRÊT'); paragraph(cv.interests.join(' · ')) }
+  if (cv.languages.length) { section('LANGUES'); paragraph(cv.languages.map(item => `${item.language} — ${item.level}`).join(' · ')) }
   pages.forEach((commands, index) => text(`${index + 1} / ${pages.length}`, RIGHT_EDGE - 25, 25, BODY_SIZE, '/F1', '0.45 0.47 0.51'))
 
   const regularId = 3 + 2 * pages.length

@@ -21,6 +21,34 @@ describe('TeraDoc CV schema', () => {
     expect(result.fullName).toBe('Aline Mba')
     expect(result.experience[0].location).toBe('')
     expect(result.education[0].startDate).toBeUndefined()
+    expect(result.dateOfBirth).toBeUndefined()
+    expect(result.interests).toEqual([])
+    expect(result.separatorColor).toBeUndefined()
+    expect(result.hideVerticalSeparator).toBeUndefined()
+  })
+  it('accepts optional birth date, interests, and design settings for every template', () => {
+    for (const templateId of ['essential', 'editorial', 'executive'] as const) {
+      const result = sanitizeTeraDocCv({
+        ...validCv, templateId, dateOfBirth: '1992-04', interests: ['  Lecture  ', 'Randonnée'],
+        separatorColor: '#4a6178', hideVerticalSeparator: true,
+      })
+      expect(result.dateOfBirth).toBe('1992-04')
+      expect(result.interests).toEqual(['Lecture', 'Randonnée'])
+      expect(result.separatorColor).toBe('#4A6178')
+      expect(result.hideVerticalSeparator).toBe(true)
+    }
+  })
+  it('validates optional birth-date precision, interest bounds, and display-setting values', () => {
+    expect(sanitizeTeraDocCv({ ...validCv, dateOfBirth: '1992-04-17' }).dateOfBirth).toBe('1992-04-17')
+    expect(() => sanitizeTeraDocCv({ ...validCv, dateOfBirth: '1992-02-30' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
+    expect(() => sanitizeTeraDocCv({ ...validCv, dateOfBirth: '0000-04' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
+    expect(() => sanitizeTeraDocCv({ ...validCv, interests: Array.from({ length: 13 }, () => 'Reading') })).toThrow('teradoc_cv_field_invalid:interests')
+    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionLineColor: 'red' } })).toThrow('teradoc_cv_field_invalid:sectionLineColor')
+    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { verticalSeparator: 'false' } })).toThrow('teradoc_cv_field_invalid:verticalSeparator')
+  })
+  it('normalizes the editor separator controls into the renderer display-settings contract', () => {
+    expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionLineColor: '#336699', verticalSeparator: false } }))
+      .toMatchObject({ separatorColor: '#336699', hideVerticalSeparator: true })
   })
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')

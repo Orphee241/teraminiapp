@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import TeraDocCenter from './TeraDocCenter'
 
+vi.mock('./PdfViewer', () => ({ default: () => <div data-testid="pdf-viewer" /> }))
+
 const payload = {
   templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable administrative', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil professionnel.',
   experience: [{ role: 'Responsable', company: 'Entreprise Test', startDate: '2021-01', description: 'Coordination.' }],
@@ -58,21 +60,30 @@ describe('TeraDoc CV draft lifecycle', () => {
     for (const [label, value] of [['Nom complet', 'Aline Mba'], ['Titre professionnel', 'Responsable'], ['Email', 'aline@example.com'], ['Téléphone', '+241 06000000'], ['Ville / pays', 'Libreville'], ['Résumé', 'Profil professionnel.']]) {
       fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
     }
+    fireEvent.change(screen.getByLabelText(/^Date de naissance/), { target: { value: '1990-04-12' } })
     fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
-    expect(screen.getByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /expériences professionnelles/i })).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Lecture, randonnée, bénévolat'), { target: { value: 'Lecture, Randonnée' } })
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter une langue/i }))
+    fireEvent.change(screen.getByLabelText(/^Langue 1$/), { target: { value: 'Français' } })
+    fireEvent.change(screen.getByLabelText(/^Niveau 1$/), { target: { value: 'Courant' } })
 
     first.unmount()
-    render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
-    expect(await screen.findByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
+    const restored = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    expect(await screen.findByRole('heading', { name: /expériences professionnelles/i })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Lecture, randonnée, bénévolat')).toHaveValue('Lecture, Randonnée')
+    expect(screen.getByLabelText(/^Langue 1$/)).toHaveValue('Français')
+    expect(screen.getByLabelText(/^Niveau 1$/)).toHaveValue('Courant')
+    expect(restored.container.querySelector('[data-teradoc-step="0"] input[type="date"]')).toHaveValue('1990-04-12')
     const initial = screen.getByLabelText(/^Poste$/)
     expect(initial).toHaveValue('')
     fireEvent.change(initial, { target: { value: 'Chef de projet' } })
     fireEvent.change(screen.getByLabelText(/^Entreprise$/), { target: { value: 'Société Exemple' } })
 
-    first.unmount()
+    restored.unmount()
     const second = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
     await waitFor(() => expect(second.container.querySelector('[data-teradoc-step="1"] input')).toHaveValue('Chef de projet'))
-    expect(second.container.querySelector('[aria-current="step"]')).toHaveTextContent('Expérience principale')
+    expect(second.container.querySelector('[aria-current="step"]')).toHaveTextContent('Expériences professionnelles')
     expect(second.container.querySelectorAll('[data-teradoc-step="1"] input')[1]).toHaveValue('Société Exemple')
     expect(second.container.querySelectorAll('input[placeholder="Ex. Aline Mba"]')).toHaveLength(1)
     expect(second.container.querySelector('input[placeholder="Ex. Aline Mba"]')).toHaveValue('Aline Mba')
@@ -141,7 +152,7 @@ describe('TeraDoc CV draft lifecycle', () => {
       fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } })
     }
     fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
-    expect(screen.getByRole('heading', { name: /expérience principale/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /expériences professionnelles/i })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /Nom complet/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /étape précédente/i }))
     expect(screen.getByDisplayValue('Aline Mba')).toBeInTheDocument()
@@ -239,5 +250,63 @@ describe('TeraDoc CV draft lifecycle', () => {
     const errorNotice = await screen.findByText('Données du CV invalides.')
     expect(errorNotice).toHaveClass('error')
     expect(errorNotice).not.toHaveClass('success')
+  })
+
+  it('edits optional CV details and separator display options and sends them in the saved payload', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, _options?: RequestInit) => String(input) === '/api/teradoc/cv'
+      ? Promise.resolve(new Response(JSON.stringify({ document: { id: 'cv-options' } }), { status: 201 }))
+      : Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/pdf' } })))
+    vi.stubGlobal('fetch', fetchMock)
+    window.sessionStorage.clear()
+    const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 993312 }))}&hash=form-options-session`
+    const first = render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+
+    const fill = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    fill(/^Nom complet/, 'Aline Mba')
+    fill(/^Titre professionnel/, 'Responsable administrative')
+    fill(/^Email/, 'aline@example.com')
+    fill(/^Téléphone/, '+241 06000000')
+    fill(/^Ville \/ pays/, 'Libreville')
+    fill(/^Date de naissance/, '1990-04-12')
+    fill(/^Résumé professionnel/, 'Profil professionnel.')
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+
+    expect(screen.getByRole('heading', { name: 'Expériences professionnelles' })).toBeInTheDocument()
+    fill(/^Poste/, 'Responsable')
+    fill(/^Entreprise/, 'Entreprise Test')
+    fill(/^Date de début/, '2021-01')
+    fill(/^Description/, 'Coordination.')
+    fireEvent.change(screen.getByPlaceholderText('Lecture, randonnée, bénévolat'), { target: { value: 'Lecture, Randonnée' } })
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter une langue/i }))
+    fill(/^Langue 1/, 'Français')
+    fill(/^Niveau 1/, 'Courant')
+    fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
+
+    fill(/^Diplôme \/ formation/, 'Licence')
+    fill(/^Compétences/, 'Excel')
+    const separatorColor = screen.getByLabelText('Couleur des lignes de séparation')
+    expect(separatorColor).toHaveAttribute('type', 'color')
+    fireEvent.change(separatorColor, { target: { value: '#336699' } })
+    const hideVerticalSeparator = screen.getByLabelText('Masquer le séparateur vertical')
+    fireEvent.click(hideVerticalSeparator)
+    await waitFor(() => expect(window.sessionStorage.getItem('teradoc:v1:993312:form')).toContain('#336699'))
+    first.unmount()
+    render(<TeraDocCenter initData={initData} onClose={() => undefined} />)
+    expect(screen.getByLabelText('Couleur des lignes de séparation')).toHaveValue('#336699')
+    expect(screen.getByLabelText('Masquer le séparateur vertical')).toBeChecked()
+    expect(document.querySelector('[data-teradoc-step="0"] input[type="date"]')).toHaveValue('1990-04-12')
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
+    const saveOptions = fetchMock.mock.calls.find(([url]) => String(url) === '/api/teradoc/cv')?.[1]
+    expect(saveOptions).toBeDefined()
+    const savedPayload = JSON.parse(String(saveOptions?.body))
+    expect(savedPayload).toMatchObject({
+      dateOfBirth: '1990-04-12',
+      interests: ['Lecture', 'Randonnée'],
+      languages: [{ language: 'Français', level: 'Courant' }],
+      separatorColor: '#336699',
+      hideVerticalSeparator: true,
+    })
   })
 })

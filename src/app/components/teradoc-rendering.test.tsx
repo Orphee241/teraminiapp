@@ -6,7 +6,7 @@ const cv: TeraDocCv = {
   templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable administrative', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil professionnel de test.',
   experience: [{ role: 'Responsable', company: 'Entreprise Test', location: '', startDate: '2021-01', endDate: undefined, description: 'Coordination des opérations.' }],
   education: [{ degree: 'Licence', institution: 'Université Test', location: '', startDate: undefined, endDate: undefined, description: undefined }],
-  skills: ['Organisation', 'Excel'], languages: [], certifications: [], website: undefined, linkedin: undefined, photoUrl: undefined,
+  skills: ['Organisation', 'Excel'], languages: [], interests: [], certifications: [], website: undefined, linkedin: undefined, photoUrl: undefined,
 }
 
 describe('TeraDoc CV PDF renderer', () => {
@@ -51,6 +51,82 @@ describe('TeraDoc CV PDF renderer', () => {
     }
   })
 
+  it('prints contact details in the left sidebar before education', async () => {
+    const contactCv: TeraDocCv = { ...cv, dateOfBirth: '1990-02' }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(contactCv)), useSystemFonts: true }).promise
+    const content = await (await document.getPage(1)).getTextContent()
+    const items = content.items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const labels = items.map(item => item.str)
+    const email = items.find(item => item.str.includes('aline@example.com'))
+    const phone = items.find(item => item.str.includes('+241 06000000'))
+    const location = items.find(item => item.str.includes('Libreville'))
+    const birthDate = items.find(item => item.str.includes('1990-02'))
+    const education = labels.indexOf('FORMATION')
+
+    expect(labels).toContain('CONTACT')
+    expect(email).toBeDefined()
+    expect(phone).toBeDefined()
+    expect(location).toBeDefined()
+    expect(birthDate).toBeDefined()
+    expect([email, phone, location, birthDate].every(item => Math.abs(item!.transform[4] - 14.17) < 0.01)).toBe(true)
+    expect(Math.max(labels.indexOf(email!.str), labels.indexOf(phone!.str), labels.indexOf(location!.str), labels.indexOf(birthDate!.str))).toBeLessThan(education)
+  })
+
+  it('places interests and languages after experience in the full-width content column', async () => {
+    const extendedCv: TeraDocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }] }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(extendedCv)), useSystemFonts: true }).promise
+    const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const labels = items.map(item => item.str)
+    const experience = labels.indexOf('EXPÉRIENCE PROFESSIONNELLE')
+    const interests = labels.indexOf('CENTRES D’INTÉRÊT')
+    const languages = labels.indexOf('LANGUES')
+    const interest = items.find(item => item.str.includes('Randonnée'))
+    const language = items.find(item => item.str.includes('Français'))
+
+    expect(interest).toBeDefined()
+    expect(language).toBeDefined()
+    expect(interests).toBeGreaterThan(experience)
+    expect(languages).toBeGreaterThan(interests)
+    expect(interest!.transform[4]).toBeCloseTo(232.17, 2)
+    expect(language!.transform[4]).toBeCloseTo(232.17, 2)
+    expect(interest!.transform[4] + interest!.width).toBeGreaterThan(204)
+    expect(language!.transform[4] + language!.width).toBeGreaterThan(204)
+  })
+
+  it('wraps long profile and experience text to the printable right-column width', async () => {
+    const wideText = 'M'.repeat(80)
+    const wideCv: TeraDocCv = { ...cv, summary: wideText, experience: [{ ...cv.experience[0], description: wideText }] }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(wideCv)), useSystemFonts: true }).promise
+    const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const wrappedText = items.filter(item => /^M+$/.test(item.str))
+
+    expect(wrappedText.length).toBeGreaterThan(2)
+    expect(wrappedText.every(item => item.transform[4] >= 232.16 && item.transform[4] + item.width <= 581.12)).toBe(true)
+    expect(wrappedText.some(item => item.width > 300)).toBe(true)
+  })
+
+  it('uses section color and separator visibility from professional display settings', () => {
+    const configured: TeraDocCv = { ...cv, separatorColor: '#1267AB', hideVerticalSeparator: true }
+    const configuredPdf = renderCvPdf(configured).toString('latin1')
+    const accentSet = configuredPdf.indexOf('0.071 0.404 0.671 RG 0.7 w 14.17') >= 0
+    expect(accentSet).toBe(true)
+    expect(configuredPdf).not.toContain('0.478 0.141 0.235 rg 218 0 2 841.89 re f')
+    expect(configuredPdf).not.toContain('0.071 0.404 0.671 rg 218 0 2 841.89 re f')
+    expect(configuredPdf.split('/F2 14 Tf').length - 1).toBeGreaterThan(0)
+    expect(configuredPdf).toContain('0.478 0.141 0.235 rg /F2 14 Tf')
+  })
+
+  it('does not apply professional display options to other templates', () => {
+    const editorial: TeraDocCv = { ...cv, templateId: 'editorial', separatorColor: '#1267AB', hideVerticalSeparator: true }
+    const pdf = renderCvPdf(editorial).toString('latin1')
+
+    expect(pdf).toContain('0.251 0.329 0.400 rg 0 742 595.28 100 re f')
+    expect(pdf).not.toContain('0.071 0.404 0.671')
+  })
+
   it('reproduces the supplied professional model structure with a sidebar and right content column', () => {
     const pdf = renderCvPdf(cv).toString('latin1')
     expect(pdf).toContain('0.965 0.953 0.945 rg -1 0 219 841.89 re f')
@@ -82,7 +158,7 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(pdf).not.toContain('/F2 15 Tf 1 0 0 1 14.17 765.00 Tm')
   })
 
-  it('renders experience descriptions as plain text across the full content column', () => {
+  it('renders experience descriptions as plain text across the full content column', async () => {
     const descriptionCv = {
       ...cv,
       experience: [{
@@ -90,14 +166,16 @@ describe('TeraDoc CV PDF renderer', () => {
         description: 'Coordination des opérations et suivi des résultats.\nTransmission des rapports à la direction.',
       }],
     }
-    const pdf = renderCvPdf(descriptionCv).toString('latin1')
-    expect(pdf).toContain('(Coordination des op\\351rations et suivi des)')
-    expect(pdf).toContain('(r\\351sultats.)')
-    expect(pdf).toContain('(Transmission des rapports \\340 la direction.)')
-    expect(pdf).not.toContain('\\225 Coordination des')
-    expect(pdf).not.toContain('\\225 r\\351sultats.')
-    expect(pdf).toContain('232.17')
-    expect(pdf).toContain('/F1 13 Tf 1 0 0 1 232.17')
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(descriptionCv)), useSystemFonts: true }).promise
+    const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const descriptionItems = items.filter(item => item.str.includes('Coordination') || item.str.includes('Transmission'))
+    const descriptionText = descriptionItems.map(item => item.str).join(' ')
+
+    expect(descriptionText).toContain('Coordination des opérations et suivi des résultats.')
+    expect(descriptionText).toContain('Transmission des rapports à la direction.')
+    expect(descriptionItems.every(item => Math.abs(item.transform[4] - 232.17) < 0.01)).toBe(true)
+    expect(descriptionItems.every(item => !item.str.startsWith('•'))).toBe(true)
   })
 
   it('adds pages when long CV content no longer fits on one A4 sheet', () => {
@@ -123,14 +201,18 @@ describe('TeraDoc CV PDF renderer', () => {
         description: 'Coordination de projets complexes, amélioration continue des processus et accompagnement des collaborateurs. '.repeat(10),
       })),
       skills: ['Gestion de projets internationaux', 'Communication institutionnelle', 'Transformation numérique', 'Analyse stratégique'],
+      interests: Array.from({ length: 8 }, (_, index) => `Intérêt professionnel ${index + 1}, culture et photographie `.repeat(3)),
+      languages: Array.from({ length: 4 }, (_, index) => ({ language: `Langue ${index + 1}`, level: 'Courant' })),
     }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(longCv)), useSystemFonts: true }).promise
     expect(document.numPages).toBeGreaterThan(1)
+    const allText: string[] = []
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const content = await (await document.getPage(pageNumber)).getTextContent()
       for (const item of content.items) {
         if (!('str' in item) || !item.str.trim()) continue
+        allText.push(item.str)
         expect(item.transform[4]).toBeGreaterThanOrEqual(13.5)
         expect(item.transform[4] + item.width).toBeLessThanOrEqual(581.6)
         if (item.transform[5] < 40) continue
@@ -138,6 +220,11 @@ describe('TeraDoc CV PDF renderer', () => {
         expect(item.transform[5]).toBeLessThanOrEqual(817)
       }
     }
+    const paginatedText = allText.join(' ')
+    expect(paginatedText).toContain('CENTRES D’INTÉRÊT')
+    expect(paginatedText).toContain('Intérêt professionnel 1')
+    expect(paginatedText).toContain('LANGUES')
+    expect(paginatedText).toContain('Langue 4 — Courant')
   })
 
   it('wraps sidebar education and skills to the real Helvetica text width', async () => {
