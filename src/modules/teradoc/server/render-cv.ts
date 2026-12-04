@@ -210,6 +210,8 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const defaultAccent = '0.478 0.141 0.235'
   const accent = defaultAccent
   const lineColor = cv.separatorColor && /^#[0-9a-f]{6}$/i.test(cv.separatorColor) ? rgb(cv.separatorColor) : defaultAccent
+  const leftBorderColor = cv.displaySettings?.leftColumnBorderColor ? rgb(cv.displaySettings.leftColumnBorderColor) : lineColor
+  const rightBorderColor = cv.displaySettings?.rightColumnBorderColor ? rgb(cv.displaySettings.rightColumnBorderColor) : lineColor
   const showVerticalSeparator = cv.hideVerticalSeparator !== true
   const sidebar = '0.965 0.953 0.945'
   const NAME_SIZE = 15
@@ -218,6 +220,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const pages: string[][] = [[]]
   let page = 0
   let y = 780
+
   const fonts = ['/Helvetica', '/Times-Roman', '/Courier'] as const
   const sectionStyle = (key: import('../cv-schema').TeraDocSection) => cv.displaySettings?.sectionStyles?.[key] || {}
   const nameStyle = cv.displaySettings?.nameStyle || {}
@@ -228,7 +231,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const styleColor = (key: import('../cv-schema').TeraDocSection, fallback = '0.12 0.14 0.18') => sectionStyle(key).textColor ? rgb(sectionStyle(key).textColor!) : fallback
   const push = (value: string) => pages[page].push(value)
   const text = (value: string, x: number, top: number, size = 12, font = '/F1', fill = '0.12 0.14 0.18') => push(`BT ${fill} rg ${font} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${top.toFixed(2)} Tm (${pdfText(value)}) Tj ET`)
-  const rule = (x1: number, top: number, x2: number, fill = lineColor) => push(`${fill} RG 0.7 w ${x1} ${top.toFixed(2)} m ${x2} ${top.toFixed(2)} l S`)
+  const rule = (x1: number, top: number, x2: number, fill = rightBorderColor) => push(`${fill} RG 0.7 w ${x1} ${top.toFixed(2)} m ${x2} ${top.toFixed(2)} l S`)
   const fillRect = (x: number, bottom: number, width: number, height: number, fill: string) => push(`${fill} rg ${x} ${bottom} ${width} ${height} re f`)
   // Maintain the requested 0.5 cm text inset from the outer page edges and the center divider.
   const TEXT_MARGIN = 14.17
@@ -241,32 +244,34 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const wrapLines = (value: string, width: number, size: number) => wrapToHelveticaWidth(value, width, size)
   const nextPage = () => { pages.push([]); page += 1; y = 790; wrapToWidth(`CV · ${cv.fullName}`, RIGHT_WIDTH, 12).slice(0, 2).forEach((lineText, index) => text(lineText, RIGHT_LEFT, 815 - index * 14, 12, '/F2', '0.40 0.43 0.48')); rule(RIGHT_LEFT, 802, RIGHT_EDGE, '0.82 0.84 0.87') }
   const ensure = (height: number) => { if (y - height < 48) nextPage() }
-  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, sectionTitleStyle.borderColor ? rgb(sectionTitleStyle.borderColor) : (sectionStyle(key).borderColor ? rgb(sectionStyle(key).borderColor!) : lineColor)); y -= 15 }
+  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, rightBorderColor); y -= 15 }
   const paragraph = (value: string, width = RIGHT_WIDTH, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'summary') => { const actualSize = styleSize(key, size); for (const lineText of wrapLines(value, width, actualSize)) { ensure(leading); text(lineText, RIGHT_LEFT, y, actualSize, styleFont(key), styleColor(key)); y -= leading } }
 
   // Reproduction of the supplied one-page PDF: warm left sidebar, compact right content.
   fillRect(-1, 0, 219, PAGE_HEIGHT, cv.displaySettings?.sidebarBackground ? rgb(cv.displaySettings.sidebarBackground) : sidebar)
   if (showVerticalSeparator) fillRect(218, 0, 2, PAGE_HEIGHT, accent)
   const nameSize = nameStyle.fontSize || NAME_SIZE
-  const nameLeading = Math.max(16, Math.round(nameSize * 1.25))
+  const nameLeading = Math.max(12, Math.round(nameSize * 0.875))
   const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, nameSize).slice(0, 5)
   name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * nameLeading, nameSize, nameStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[nameStyle.fontFamily] : '/F2', nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
   const titleY = 790 - (name.length - 1) * nameLeading - 23
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
   headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[headlineStyle.fontFamily] : '/F2', headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
-  const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, sectionTitleStyle.borderColor ? rgb(sectionTitleStyle.borderColor) : (sectionStyle(key).borderColor ? rgb(sectionStyle(key).borderColor!) : lineColor)); leftY -= 13 }
+  const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, leftBorderColor); leftY -= 13 }
   const leftLines = (value: string, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'contact') => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size, styleFont(key), styleColor(key)); leftY -= leading } } }
   leftSection('COORDONNÉES', 'contact')
   const contacts: [string, 'email' | 'phone' | 'location' | 'date' | 'link'][] = ([[cv.email, 'email'], [cv.phone, 'phone'], [cv.location, 'location'], [cv.dateOfBirth || '', 'date'], [cv.website || '', 'link'], [cv.linkedin || '', 'link']] as [string, 'email' | 'phone' | 'location' | 'date' | 'link'][]).filter(([value]) => Boolean(value))
-  const drawContactIcon = (kind: string, x: number, top: number) => {
-    const y = top - 4
-    if (kind === 'email') push(`${lineColor} RG 0.7 w ${x} ${y} 10 7 re S ${x} ${y + 7} m ${x + 5} ${y + 3} l ${x + 10} ${y + 7} S`)
-    else if (kind === 'phone') push(`${lineColor} RG 1 w ${x + 2} ${y + 1} m ${x + 1} ${y + 4} l ${x + 4} ${y + 8} l ${x + 8} ${y + 9} l ${x + 10} ${y + 7} S`)
-    else if (kind === 'location') push(`${lineColor} RG 0.7 w ${x + 5} ${y} m ${x + 1} ${y + 5} l ${x + 5} ${y + 10} l ${x + 9} ${y + 5} l ${x + 5} ${y} S ${x + 3.5} ${y + 5} 3 3 re S`)
-    else push(`${lineColor} RG 0.7 w ${x} ${y + 1} 10 8 re S ${x + 2} ${y + 4} m ${x + 8} ${y + 4} l S`)
+  const drawContactIcon = (kind: string, x: number, top: number, scale = 1) => {
+    const width = 10 * scale
+    const height = 10 * scale
+    const y = top - height + 2
+    if (kind === 'email') push(`${leftBorderColor} RG ${0.7 * scale} w ${x} ${y} ${width} ${7 * scale} re S ${x} ${y + 7 * scale} m ${x + width / 2} ${y + 3 * scale} l ${x + width} ${y + 7 * scale} S`)
+    else if (kind === 'phone') push(`${leftBorderColor} RG ${scale} w ${x + 2 * scale} ${y + scale} m ${x + scale} ${y + 4 * scale} l ${x + 4 * scale} ${y + 8 * scale} l ${x + 8 * scale} ${y + 9 * scale} l ${x + width} ${y + 7 * scale} S`)
+    else if (kind === 'location') push(`${leftBorderColor} RG ${0.7 * scale} w ${x + 5 * scale} ${y} m ${x + scale} ${y + 5 * scale} l ${x + 5 * scale} ${y + height} l ${x + 9 * scale} ${y + 5 * scale} l ${x + 5 * scale} ${y} S ${x + 3.5 * scale} ${y + 5 * scale} ${3 * scale} ${3 * scale} re S`)
+    else push(`${leftBorderColor} RG ${0.7 * scale} w ${x} ${y + scale} ${width} ${8 * scale} re S ${x + 2 * scale} ${y + 4 * scale} m ${x + 8 * scale} ${y + 4 * scale} l S`)
   }
-  for (const [value, icon] of contacts) { drawContactIcon(icon, SIDEBAR_LEFT, leftY); for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH - 16, styleSize('contact'))) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT + 16, leftY, styleSize('contact'), styleFont('contact'), styleColor('contact')); leftY -= styleSize('contact') + 2 } }; leftY -= 7 }
+  for (const [value, icon] of contacts) { const contactSize = styleSize('contact'); const iconScale = contactSize / BODY_SIZE; drawContactIcon(icon, SIDEBAR_LEFT, leftY, iconScale); for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH - 16 * iconScale, contactSize)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT + 16 * iconScale, leftY, contactSize, styleFont('contact'), styleColor('contact')); leftY -= contactSize + 2 } }; leftY -= 7 }
   leftSection(cv.education.length > 1 ? 'FORMATIONS' : 'FORMATION', 'education')
   for (const item of cv.education.slice(0, 4)) { leftLines([item.startDate, item.endDate].filter(Boolean).join(' – '), BODY_SIZE, 15, 'education'); leftLines(item.degree, BODY_SIZE, 15, 'education'); leftLines([item.institution, item.location].filter(Boolean).join(' · '), BODY_SIZE, 15, 'education'); leftY -= 6 }
   leftSection(cv.skills.length > 1 ? 'COMPÉTENCES' : 'COMPÉTENCE', 'skills')
@@ -288,7 +293,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   }
   if (cv.interests?.length) { section('CENTRES D’INTÉRÊT', 'interests'); cv.interests.forEach(value => paragraph(value, RIGHT_WIDTH, styleSize('interests'), 15, 'interests')) }
   if (cv.languages.length) { section(cv.languages.length > 1 ? 'LANGUES' : 'LANGUE', 'languages'); cv.languages.forEach(item => paragraph(`${item.language} — ${item.level}`, RIGHT_WIDTH, styleSize('languages'), 15, 'languages')) }
-  pages.forEach((commands, index) => text(`${index + 1} / ${pages.length}`, RIGHT_EDGE - 25, 25, BODY_SIZE, '/F1', '0.45 0.47 0.51'))
+  // Keep the professional CV deliberately single-page; content is constrained by the safe bottom margin.
 
   const regularId = 3 + 2 * pages.length
   const boldId = regularId + 1

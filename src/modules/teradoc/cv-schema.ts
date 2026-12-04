@@ -3,7 +3,7 @@ import { findTeraDocTemplate, type TeraDocTemplateId } from './templates'
 export type TeraDocSection = 'contact' | 'summary' | 'experience' | 'education' | 'skills' | 'interests' | 'languages' | 'certifications'
 export type TeraDocFontFamily = 'helvetica' | 'times' | 'courier'
 export type TeraDocSectionStyle = { textColor?: string; fontFamily?: TeraDocFontFamily; fontSize?: number; borderColor?: string }
-export type TeraDocDisplaySettings = { sectionLineColor?: string; verticalSeparator?: boolean; sectionStyles?: Partial<Record<TeraDocSection, TeraDocSectionStyle>>; nameStyle?: TeraDocSectionStyle; headlineStyle?: TeraDocSectionStyle; sectionTitleStyle?: TeraDocSectionStyle; sidebarBackground?: string }
+export type TeraDocDisplaySettings = { sectionLineColor?: string; verticalSeparator?: boolean; sectionStyles?: Partial<Record<TeraDocSection, TeraDocSectionStyle>>; nameStyle?: TeraDocSectionStyle; headlineStyle?: TeraDocSectionStyle; sectionTitleStyle?: TeraDocSectionStyle; sidebarBackground?: string; leftColumnBorderColor?: string; rightColumnBorderColor?: string }
 export type TeraDocExperience = { role: string; company: string; location?: string; startDate: string; endDate?: string; description: string }
 export type TeraDocEducation = { degree: string; institution: string; location?: string; startDate?: string; endDate?: string; description?: string }
 export type TeraDocLanguage = { language: string; level: string }
@@ -122,7 +122,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); if (Object.keys(item).some(key => !['language', 'level'].includes(key))) throw new Error('teradoc_cv_invalid'); return { language: text(item.language, MAX.short, true, 'language'), level: text(item.level, MAX.short, true, 'languageLevel') } }) : (() => { throw new Error('teradoc_cv_field_invalid:languages') })()
   const interests = source.interests === undefined ? [] : list(source.interests, MAX.items, MAX.short, false, 'interests')
   const rawSettings = source.displaySettings === undefined ? {} : record(source.displaySettings)
-  if (Object.keys(rawSettings).some(key => !['sectionLineColor', 'verticalSeparator', 'sectionStyles', 'nameStyle', 'headlineStyle', 'sectionTitleStyle', 'sidebarBackground'].includes(key))) throw new Error('teradoc_cv_invalid')
+  if (Object.keys(rawSettings).some(key => !['sectionLineColor', 'verticalSeparator', 'sectionStyles', 'nameStyle', 'headlineStyle', 'sectionTitleStyle', 'sidebarBackground', 'leftColumnBorderColor', 'rightColumnBorderColor'].includes(key))) throw new Error('teradoc_cv_invalid')
   if (source.hideVerticalSeparator !== undefined && typeof source.hideVerticalSeparator !== 'boolean') throw new Error('teradoc_cv_field_invalid:hideVerticalSeparator')
   const hasNestedLineColor = Object.hasOwn(rawSettings, 'sectionLineColor')
   const rawLineColor = hasNestedLineColor ? rawSettings.sectionLineColor : source.separatorColor
@@ -159,6 +159,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   const specialStyles: TeraDocDisplaySettings = {}
   for (const key of ['nameStyle', 'headlineStyle', 'sectionTitleStyle'] as const) if (rawSettings[key] !== undefined) specialStyles[key] = parseStyle(rawSettings[key], key)
   if (rawSettings.sidebarBackground !== undefined) { const color = text(rawSettings.sidebarBackground, 7, true, 'sidebarBackground'); if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('teradoc_cv_field_invalid:sidebarBackground'); specialStyles.sidebarBackground = color.toUpperCase() }
+  for (const key of ['leftColumnBorderColor', 'rightColumnBorderColor'] as const) if (rawSettings[key] !== undefined) { const color = text(rawSettings[key], 7, true, key); if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`teradoc_cv_field_invalid:${key}`); specialStyles[key] = color.toUpperCase() }
   const rawSkills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_field_invalid:skills') })()
   const skills = rawSkills.map(item => text(item, MAX.short, true, 'skills'))
   if (!skills.length) throw new Error('teradoc_cv_field_invalid:skills')

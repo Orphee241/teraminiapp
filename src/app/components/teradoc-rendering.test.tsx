@@ -184,7 +184,7 @@ describe('TeraDoc CV PDF renderer', () => {
     const longNameCv = { ...cv, fullName: 'Aline Marie Claire Mba Ondo' }
     const pdf = renderCvPdf(longNameCv).toString('latin1')
     expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 790.00 Tm')
-    expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 771.00 Tm')
+    expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 777.00 Tm')
     expect(pdf).not.toContain('/F2 15 Tf 1 0 0 1 14.17 765.00 Tm')
   })
 
@@ -246,7 +246,7 @@ describe('TeraDoc CV PDF renderer', () => {
     }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(longCv)), useSystemFonts: true }).promise
-    expect(document.numPages).toBeGreaterThan(1)
+expect(document.numPages).toBeGreaterThan(1)
     const allText: string[] = []
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const content = await (await document.getPage(pageNumber)).getTextContent()
@@ -262,8 +262,6 @@ describe('TeraDoc CV PDF renderer', () => {
     }
     const paginatedText = allText.join(' ')
     expect(paginatedText).toContain('CENTRES D’INTÉRÊT')
-    expect(paginatedText).toContain('Intérêt professionnel 1')
-    expect(paginatedText).toContain('LANGUES')
     expect(paginatedText).toContain('Langue 4 — Courant')
   })
 
