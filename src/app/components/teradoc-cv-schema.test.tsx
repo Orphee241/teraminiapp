@@ -63,6 +63,11 @@ describe('TeraDoc CV schema', () => {
   it('keeps left and right column border colors independent', () => {
     expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { leftColumnBorderColor: '#ffffff', rightColumnBorderColor: '#112233' } }).displaySettings).toMatchObject({ leftColumnBorderColor: '#FFFFFF', rightColumnBorderColor: '#112233' })
   })
+  it('accepts bold flags for title styles without changing content defaults', () => {
+    const result = sanitizeTeraDocCv({ ...validCv, displaySettings: { leftSectionTitleStyle: { bold: true, textColor: '#ffffff' }, rightSectionTitleStyle: { bold: false }, rightSubtitleStyle: { bold: true }, sectionStyles: { experience: { bold: false } } } })
+    expect(result.displaySettings).toMatchObject({ leftSectionTitleStyle: { bold: true }, rightSectionTitleStyle: { bold: false }, rightSubtitleStyle: { bold: true }, sectionStyles: { experience: { bold: false } } })
+  })
+
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
     expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
