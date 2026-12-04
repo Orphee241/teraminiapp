@@ -69,7 +69,7 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(phone).toBeDefined()
     expect(location).toBeDefined()
     expect(birthDate).toBeDefined()
-    expect([email, phone, location, birthDate].every(item => Math.abs(item!.transform[4] - 14.17) < 0.01)).toBe(true)
+    expect([email, phone, location, birthDate].every(item => Math.abs(item!.transform[4] - 30.17) < 0.01)).toBe(true)
     expect(Math.max(labels.indexOf(email!.str), labels.indexOf(phone!.str), labels.indexOf(location!.str), labels.indexOf(birthDate!.str))).toBeLessThan(education)
   })
 
@@ -117,6 +117,24 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(configuredPdf).not.toContain('0.071 0.404 0.671 rg 218 0 2 841.89 re f')
     expect(configuredPdf.split('/F2 14 Tf').length - 1).toBeGreaterThan(0)
     expect(configuredPdf).toContain('0.478 0.141 0.235 rg /F2 14 Tf')
+  })
+
+  it('applies section typography, border color, contact icons and separate interest/language lines', async () => {
+    const styled: TeraDocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }, { language: 'Anglais', level: 'Intermédiaire' }], displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 11, borderColor: '#445566' }, summary: { textColor: '#123456', fontFamily: 'times', fontSize: 12, borderColor: '#654321' } } } }
+    const pdf = renderCvPdf(styled).toString('latin1')
+    expect(pdf).toContain('/Courier')
+    expect(pdf).toContain('/Times-Roman')
+    expect(pdf).toContain('0.067 0.133 0.200 rg /F4 11 Tf')
+    expect(pdf).toContain('(Randonn\\351e)')
+    expect(pdf).toContain('(Lecture)')
+    expect(pdf).toContain('(Fran\\347ais \\227 Courant)')
+    expect(pdf).toContain('(Anglais \\227 Interm\\351diaire)')
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(styled)), useSystemFonts: true }).promise
+    const items = (await (await doc.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const lang1 = items.find(item => item.str.includes('Français'))!
+    const lang2 = items.find(item => item.str.includes('Anglais'))!
+    expect(lang1.transform[5]).toBeGreaterThan(lang2.transform[5])
   })
 
   it('does not apply professional display options to other templates', () => {

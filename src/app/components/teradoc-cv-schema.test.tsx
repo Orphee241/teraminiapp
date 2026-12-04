@@ -50,6 +50,12 @@ describe('TeraDoc CV schema', () => {
     expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionLineColor: '#336699', verticalSeparator: false } }))
       .toMatchObject({ separatorColor: '#336699', hideVerticalSeparator: true })
   })
+  it('accepts bounded typography and border settings per section', () => {
+    const result = sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 12, borderColor: '#445566' } } } })
+    expect(result.displaySettings?.sectionStyles?.contact).toEqual({ textColor: '#112233', fontFamily: 'courier', fontSize: 12, borderColor: '#445566' })
+    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontSize: 8 } } } })).toThrow('teradoc_cv_field_invalid:fontSize')
+    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontFamily: 'comic-sans' } } } })).toThrow('teradoc_cv_field_invalid:fontFamily')
+  })
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
     expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
