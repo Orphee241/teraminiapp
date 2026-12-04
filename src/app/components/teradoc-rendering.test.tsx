@@ -184,8 +184,18 @@ describe('TeraDoc CV PDF renderer', () => {
     const longNameCv = { ...cv, fullName: 'Aline Marie Claire Mba Ondo' }
     const pdf = renderCvPdf(longNameCv).toString('latin1')
     expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 790.00 Tm')
-    expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 770.00 Tm')
+    expect(pdf).toContain('/F2 15 Tf 1 0 0 1 14.17 771.00 Tm')
     expect(pdf).not.toContain('/F2 15 Tf 1 0 0 1 14.17 765.00 Tm')
+  })
+
+  it('wraps a large candidate name inside the sidebar before the profile column', async () => {
+    const largeNameCv: TeraDocCv = { ...cv, fullName: 'Aline Marie Claire Mba Ondo Nguema', displaySettings: { nameStyle: { fontSize: 30 } } }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(largeNameCv)), useSystemFonts: true }).promise
+    const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const nameItems = items.filter(item => item.str.includes('Aline') || item.str.includes('Marie') || item.str.includes('Claire') || item.str.includes('Nguema'))
+    expect(nameItems.length).toBeGreaterThan(1)
+    expect(nameItems.every(item => item.transform[4] < 204)).toBe(true)
   })
 
   it('renders experience descriptions as plain text across the full content column', async () => {

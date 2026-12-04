@@ -247,9 +247,11 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   // Reproduction of the supplied one-page PDF: warm left sidebar, compact right content.
   fillRect(-1, 0, 219, PAGE_HEIGHT, cv.displaySettings?.sidebarBackground ? rgb(cv.displaySettings.sidebarBackground) : sidebar)
   if (showVerticalSeparator) fillRect(218, 0, 2, PAGE_HEIGHT, accent)
-  const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, NAME_SIZE).slice(0, 3)
-  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * NAME_LEADING, nameStyle.fontSize || NAME_SIZE, nameStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[nameStyle.fontFamily] : '/F2', nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
-  const titleY = 790 - (name.length - 1) * NAME_LEADING - 23
+  const nameSize = nameStyle.fontSize || NAME_SIZE
+  const nameLeading = Math.max(16, Math.round(nameSize * 1.25))
+  const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, nameSize).slice(0, 5)
+  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * nameLeading, nameSize, nameStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[nameStyle.fontFamily] : '/F2', nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
+  const titleY = 790 - (name.length - 1) * nameLeading - 23
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
   headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[headlineStyle.fontFamily] : '/F2', headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
