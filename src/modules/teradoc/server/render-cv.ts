@@ -220,6 +220,9 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   let y = 780
   const fonts = ['/Helvetica', '/Times-Roman', '/Courier'] as const
   const sectionStyle = (key: import('../cv-schema').TeraDocSection) => cv.displaySettings?.sectionStyles?.[key] || {}
+  const nameStyle = cv.displaySettings?.nameStyle || {}
+  const headlineStyle = cv.displaySettings?.headlineStyle || {}
+  const sectionTitleStyle = cv.displaySettings?.sectionTitleStyle || {}
   const styleFont = (key: import('../cv-schema').TeraDocSection) => ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionStyle(key).fontFamily || 'helvetica']
   const styleSize = (key: import('../cv-schema').TeraDocSection, fallback = BODY_SIZE) => sectionStyle(key).fontSize || fallback
   const styleColor = (key: import('../cv-schema').TeraDocSection, fallback = '0.12 0.14 0.18') => sectionStyle(key).textColor ? rgb(sectionStyle(key).textColor!) : fallback
@@ -238,21 +241,21 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const wrapLines = (value: string, width: number, size: number) => wrapToHelveticaWidth(value, width, size)
   const nextPage = () => { pages.push([]); page += 1; y = 790; wrapToWidth(`CV · ${cv.fullName}`, RIGHT_WIDTH, 12).slice(0, 2).forEach((lineText, index) => text(lineText, RIGHT_LEFT, 815 - index * 14, 12, '/F2', '0.40 0.43 0.48')); rule(RIGHT_LEFT, 802, RIGHT_EDGE, '0.82 0.84 0.87') }
   const ensure = (height: number) => { if (y - height < 48) nextPage() }
-  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, styleSize(key, 14), '/F2', sectionStyle(key).textColor ? styleColor(key) : accent); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, sectionStyle(key).borderColor ? rgb(sectionStyle(key).borderColor!) : lineColor); y -= 15 }
+  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, sectionTitleStyle.borderColor ? rgb(sectionTitleStyle.borderColor) : (sectionStyle(key).borderColor ? rgb(sectionStyle(key).borderColor!) : lineColor)); y -= 15 }
   const paragraph = (value: string, width = RIGHT_WIDTH, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'summary') => { const actualSize = styleSize(key, size); for (const lineText of wrapLines(value, width, actualSize)) { ensure(leading); text(lineText, RIGHT_LEFT, y, actualSize, styleFont(key), styleColor(key)); y -= leading } }
 
   // Reproduction of the supplied one-page PDF: warm left sidebar, compact right content.
-  fillRect(-1, 0, 219, PAGE_HEIGHT, sidebar)
+  fillRect(-1, 0, 219, PAGE_HEIGHT, cv.displaySettings?.sidebarBackground ? rgb(cv.displaySettings.sidebarBackground) : sidebar)
   if (showVerticalSeparator) fillRect(218, 0, 2, PAGE_HEIGHT, accent)
   const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, NAME_SIZE).slice(0, 3)
-  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * NAME_LEADING, NAME_SIZE, '/F2', accent))
+  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * NAME_LEADING, nameStyle.fontSize || NAME_SIZE, nameStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[nameStyle.fontFamily] : '/F2', nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
   const titleY = 790 - (name.length - 1) * NAME_LEADING - 23
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
-  headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, 12, '/F2'))
+  headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[headlineStyle.fontFamily] : '/F2', headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
-  const leftSection = (title: string) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, 14, '/F2', accent); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, lineColor); leftY -= 13 }
+  const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, sectionTitleStyle.borderColor ? rgb(sectionTitleStyle.borderColor) : (sectionStyle(key).borderColor ? rgb(sectionStyle(key).borderColor!) : lineColor)); leftY -= 13 }
   const leftLines = (value: string, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'contact') => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size, styleFont(key), styleColor(key)); leftY -= leading } } }
-  leftSection('CONTACT')
+  leftSection('COORDONNÉES', 'contact')
   const contacts: [string, 'email' | 'phone' | 'location' | 'date' | 'link'][] = ([[cv.email, 'email'], [cv.phone, 'phone'], [cv.location, 'location'], [cv.dateOfBirth || '', 'date'], [cv.website || '', 'link'], [cv.linkedin || '', 'link']] as [string, 'email' | 'phone' | 'location' | 'date' | 'link'][]).filter(([value]) => Boolean(value))
   const drawContactIcon = (kind: string, x: number, top: number) => {
     const y = top - 4
@@ -262,16 +265,16 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
     else push(`${lineColor} RG 0.7 w ${x} ${y + 1} 10 8 re S ${x + 2} ${y + 4} m ${x + 8} ${y + 4} l S`)
   }
   for (const [value, icon] of contacts) { drawContactIcon(icon, SIDEBAR_LEFT, leftY); for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH - 16, styleSize('contact'))) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT + 16, leftY, styleSize('contact'), styleFont('contact'), styleColor('contact')); leftY -= styleSize('contact') + 2 } }; leftY -= 7 }
-  leftSection('FORMATION')
+  leftSection(cv.education.length > 1 ? 'FORMATIONS' : 'FORMATION', 'education')
   for (const item of cv.education.slice(0, 4)) { leftLines([item.startDate, item.endDate].filter(Boolean).join(' – '), BODY_SIZE, 15, 'education'); leftLines(item.degree, BODY_SIZE, 15, 'education'); leftLines([item.institution, item.location].filter(Boolean).join(' · '), BODY_SIZE, 15, 'education'); leftY -= 6 }
-  leftSection('COMPÉTENCES')
+  leftSection(cv.skills.length > 1 ? 'COMPÉTENCES' : 'COMPÉTENCE', 'skills')
   for (const skill of cv.skills.slice(0, 9)) { leftLines(`• ${skill}`, BODY_SIZE, 15, 'skills') }
-  if (cv.certifications.length) { leftSection('RÉFÉRENCES'); for (const item of cv.certifications.slice(0, 3)) { leftLines(item); leftY -= 3 } }
+  if (cv.certifications.length) { leftSection(cv.certifications.length > 1 ? 'CERTIFICATIONS' : 'CERTIFICATION', 'certifications'); for (const item of cv.certifications.slice(0, 3)) { leftLines(item); leftY -= 3 } }
 
   y = 790
   section('Profil', 'summary')
   paragraph(cv.summary, RIGHT_WIDTH, styleSize('summary'), 15, 'summary')
-  section('Expérience professionnelle', 'experience')
+  section(cv.experience.length > 1 ? 'Expériences professionnelles' : 'Expérience professionnelle', 'experience')
   for (const item of cv.experience) {
     ensure(48)
     for (const lineText of wrapLines(item.company.toUpperCase(), RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, '/F2', accent); y -= 15 }
@@ -282,7 +285,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
     y -= 6
   }
   if (cv.interests?.length) { section('CENTRES D’INTÉRÊT', 'interests'); cv.interests.forEach(value => paragraph(value, RIGHT_WIDTH, styleSize('interests'), 15, 'interests')) }
-  if (cv.languages.length) { section('LANGUES', 'languages'); cv.languages.forEach(item => paragraph(`${item.language} — ${item.level}`, RIGHT_WIDTH, styleSize('languages'), 15, 'languages')) }
+  if (cv.languages.length) { section(cv.languages.length > 1 ? 'LANGUES' : 'LANGUE', 'languages'); cv.languages.forEach(item => paragraph(`${item.language} — ${item.level}`, RIGHT_WIDTH, styleSize('languages'), 15, 'languages')) }
   pages.forEach((commands, index) => text(`${index + 1} / ${pages.length}`, RIGHT_EDGE - 25, 25, BODY_SIZE, '/F1', '0.45 0.47 0.51'))
 
   const regularId = 3 + 2 * pages.length

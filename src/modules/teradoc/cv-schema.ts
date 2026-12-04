@@ -3,7 +3,7 @@ import { findTeraDocTemplate, type TeraDocTemplateId } from './templates'
 export type TeraDocSection = 'contact' | 'summary' | 'experience' | 'education' | 'skills' | 'interests' | 'languages' | 'certifications'
 export type TeraDocFontFamily = 'helvetica' | 'times' | 'courier'
 export type TeraDocSectionStyle = { textColor?: string; fontFamily?: TeraDocFontFamily; fontSize?: number; borderColor?: string }
-export type TeraDocDisplaySettings = { sectionLineColor?: string; verticalSeparator?: boolean; sectionStyles?: Partial<Record<TeraDocSection, TeraDocSectionStyle>> }
+export type TeraDocDisplaySettings = { sectionLineColor?: string; verticalSeparator?: boolean; sectionStyles?: Partial<Record<TeraDocSection, TeraDocSectionStyle>>; nameStyle?: TeraDocSectionStyle; headlineStyle?: TeraDocSectionStyle; sectionTitleStyle?: TeraDocSectionStyle; sidebarBackground?: string }
 export type TeraDocExperience = { role: string; company: string; location?: string; startDate: string; endDate?: string; description: string }
 export type TeraDocEducation = { degree: string; institution: string; location?: string; startDate?: string; endDate?: string; description?: string }
 export type TeraDocLanguage = { language: string; level: string }
@@ -122,7 +122,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   const languages = Array.isArray(source.languages) && source.languages.length <= MAX.items ? source.languages.map(value => { const item = record(value); if (Object.keys(item).some(key => !['language', 'level'].includes(key))) throw new Error('teradoc_cv_invalid'); return { language: text(item.language, MAX.short, true, 'language'), level: text(item.level, MAX.short, true, 'languageLevel') } }) : (() => { throw new Error('teradoc_cv_field_invalid:languages') })()
   const interests = source.interests === undefined ? [] : list(source.interests, MAX.items, MAX.short, false, 'interests')
   const rawSettings = source.displaySettings === undefined ? {} : record(source.displaySettings)
-  if (Object.keys(rawSettings).some(key => !['sectionLineColor', 'verticalSeparator', 'sectionStyles'].includes(key))) throw new Error('teradoc_cv_invalid')
+  if (Object.keys(rawSettings).some(key => !['sectionLineColor', 'verticalSeparator', 'sectionStyles', 'nameStyle', 'headlineStyle', 'sectionTitleStyle', 'sidebarBackground'].includes(key))) throw new Error('teradoc_cv_invalid')
   if (source.hideVerticalSeparator !== undefined && typeof source.hideVerticalSeparator !== 'boolean') throw new Error('teradoc_cv_field_invalid:hideVerticalSeparator')
   const hasNestedLineColor = Object.hasOwn(rawSettings, 'sectionLineColor')
   const rawLineColor = hasNestedLineColor ? rawSettings.sectionLineColor : source.separatorColor
@@ -142,24 +142,23 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
   const sectionStyles: TeraDocDisplaySettings['sectionStyles'] = {}
   const sections: TeraDocSection[] = ['contact', 'summary', 'experience', 'education', 'skills', 'interests', 'languages', 'certifications']
   const fonts: TeraDocFontFamily[] = ['helvetica', 'times', 'courier']
-  for (const section of sections) {
-    if (rawStyles[section] === undefined) continue
-    const style = record(rawStyles[section])
-    if (Object.keys(style).some(key => !['textColor', 'fontFamily', 'fontSize', 'borderColor'].includes(key))) throw new Error('teradoc_cv_invalid')
+  const parseStyle = (value: unknown, field: string): TeraDocSectionStyle => {
+    const style = record(value); if (Object.keys(style).some(key => !['textColor', 'fontFamily', 'fontSize', 'borderColor'].includes(key))) throw new Error('teradoc_cv_invalid')
     const parsed: TeraDocSectionStyle = {}
-    for (const key of ['textColor', 'borderColor'] as const) {
-      if (style[key] !== undefined) {
-        const color = text(style[key], 7, true, key)
-        if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`teradoc_cv_field_invalid:${key}`)
-        parsed[key] = color.toUpperCase()
-      }
-    }
+    for (const key of ['textColor', 'borderColor'] as const) if (style[key] !== undefined) { const color = text(style[key], 7, true, key); if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`teradoc_cv_field_invalid:${key}`); parsed[key] = color.toUpperCase() }
     if (style.fontFamily !== undefined && (typeof style.fontFamily !== 'string' || !fonts.includes(style.fontFamily as TeraDocFontFamily))) throw new Error('teradoc_cv_field_invalid:fontFamily')
     if (style.fontFamily !== undefined) parsed.fontFamily = style.fontFamily as TeraDocFontFamily
-    if (style.fontSize !== undefined && (typeof style.fontSize !== 'number' || !Number.isInteger(style.fontSize) || style.fontSize < 9 || style.fontSize > 18)) throw new Error('teradoc_cv_field_invalid:fontSize')
+    if (style.fontSize !== undefined && (typeof style.fontSize !== 'number' || !Number.isInteger(style.fontSize) || style.fontSize < 9 || style.fontSize > 30)) throw new Error('teradoc_cv_field_invalid:fontSize')
     if (style.fontSize !== undefined) parsed.fontSize = style.fontSize
-    sectionStyles[section] = parsed
+    return parsed
   }
+  for (const section of sections) {
+    if (rawStyles[section] === undefined) continue
+    sectionStyles[section] = parseStyle(rawStyles[section], section)
+  }
+  const specialStyles: TeraDocDisplaySettings = {}
+  for (const key of ['nameStyle', 'headlineStyle', 'sectionTitleStyle'] as const) if (rawSettings[key] !== undefined) specialStyles[key] = parseStyle(rawSettings[key], key)
+  if (rawSettings.sidebarBackground !== undefined) { const color = text(rawSettings.sidebarBackground, 7, true, 'sidebarBackground'); if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('teradoc_cv_field_invalid:sidebarBackground'); specialStyles.sidebarBackground = color.toUpperCase() }
   const rawSkills = Array.isArray(source.skills) && source.skills.length <= MAX.skills ? source.skills.filter(item => typeof item === 'string' && item.trim() !== '') : (() => { throw new Error('teradoc_cv_field_invalid:skills') })()
   const skills = rawSkills.map(item => text(item, MAX.short, true, 'skills'))
   if (!skills.length) throw new Error('teradoc_cv_field_invalid:skills')
@@ -169,7 +168,7 @@ export function sanitizeTeraDocCv(input: unknown): TeraDocCv {
     phone: (() => { const value = text(source.phone, MAX.short, true, 'phone'); if (!isValidTeraDocPhone(value)) throw new Error('teradoc_cv_phone_invalid'); return value })(),
     location: text(source.location, MAX.short, true, 'location'), dateOfBirth, website: optionalUrl(source.website, 'website'), linkedin: optionalUrl(source.linkedin, 'linkedin'),
     summary: text(source.summary, MAX.long, true, 'summary'), experience, education, skills, languages, interests, separatorColor, hideVerticalSeparator,
-    displaySettings: Object.keys(sectionStyles).length || sectionLineColor || rawVerticalSeparator !== undefined ? { sectionLineColor, verticalSeparator: rawVerticalSeparator, sectionStyles } : undefined,
+    displaySettings: Object.keys(sectionStyles).length || sectionLineColor || rawVerticalSeparator !== undefined || Object.keys(specialStyles).length ? { sectionLineColor, verticalSeparator: rawVerticalSeparator, sectionStyles, ...specialStyles } : undefined,
     certifications: list(source.certifications, MAX.items, MAX.short, false, 'certifications'), photoUrl: optionalUrl(source.photoUrl, 'photoUrl'),
   }
 }

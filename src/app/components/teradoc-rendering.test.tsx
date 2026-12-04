@@ -64,7 +64,7 @@ describe('TeraDoc CV PDF renderer', () => {
     const birthDate = items.find(item => item.str.includes('1990-02'))
     const education = labels.indexOf('FORMATION')
 
-    expect(labels).toContain('CONTACT')
+    expect(labels).toContain('COORDONNÉES')
     expect(email).toBeDefined()
     expect(phone).toBeDefined()
     expect(location).toBeDefined()
@@ -81,7 +81,7 @@ describe('TeraDoc CV PDF renderer', () => {
     const labels = items.map(item => item.str)
     const experience = labels.indexOf('EXPÉRIENCE PROFESSIONNELLE')
     const interests = labels.indexOf('CENTRES D’INTÉRÊT')
-    const languages = labels.indexOf('LANGUES')
+    const languages = labels.indexOf('LANGUE')
     const interest = items.find(item => item.str.includes('Randonnée'))
     const language = items.find(item => item.str.includes('Français'))
 
@@ -135,6 +135,18 @@ describe('TeraDoc CV PDF renderer', () => {
     const lang1 = items.find(item => item.str.includes('Français'))!
     const lang2 = items.find(item => item.str.includes('Anglais'))!
     expect(lang1.transform[5]).toBeGreaterThan(lang2.transform[5])
+  })
+
+  it('pluralizes repeatable section titles and applies title/sidebar styles', () => {
+    const styled: TeraDocCv = { ...cv, experience: [cv.experience[0], { ...cv.experience[0], company: 'Deuxième entreprise' }], education: [cv.education[0], { ...cv.education[0], degree: 'Master' }], skills: ['Organisation'], languages: [{ language: 'Français', level: 'Courant' }], displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { textColor: '#224466', fontSize: 16 }, sectionTitleStyle: { textColor: '#993355', fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#DDEEFF' } }
+    const pdf = renderCvPdf(styled).toString('latin1')
+    expect(pdf).toContain('(EXP\\311RIENCES PROFESSIONNELLES)')
+    expect(pdf).toContain('(FORMATIONS)')
+    expect(pdf).toContain('(COMP\\311TENCE)')
+    expect(pdf).toContain('(LANGUE)')
+    expect(pdf).toContain('0.867 0.933 1.000 rg -1 0 219 841.89 re f')
+    expect(pdf).toContain('0.067 0.133 0.200 rg /F4 18 Tf')
+    expect(pdf).toContain('0.600 0.200 0.333 rg /F3 15 Tf')
   })
 
   it('does not apply professional display options to other templates', () => {

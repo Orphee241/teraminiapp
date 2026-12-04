@@ -56,6 +56,10 @@ describe('TeraDoc CV schema', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontSize: 8 } } } })).toThrow('teradoc_cv_field_invalid:fontSize')
     expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontFamily: 'comic-sans' } } } })).toThrow('teradoc_cv_field_invalid:fontFamily')
   })
+  it('accepts typography for identity and section titles plus sidebar background', () => {
+    expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#ddeeff' } }).displaySettings).toMatchObject({ sidebarBackground: '#DDEEFF', nameStyle: { fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times' } })
+    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sidebarBackground: 'beige' } })).toThrow('teradoc_cv_field_invalid:sidebarBackground')
+  })
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
     expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
     expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
