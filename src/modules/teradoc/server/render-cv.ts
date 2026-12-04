@@ -225,8 +225,11 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const sectionStyle = (key: import('../cv-schema').TeraDocSection) => cv.displaySettings?.sectionStyles?.[key] || {}
   const nameStyle = cv.displaySettings?.nameStyle || {}
   const headlineStyle = cv.displaySettings?.headlineStyle || {}
-  const sectionTitleStyle = cv.displaySettings?.sectionTitleStyle || {}
-  const styleFont = (key: import('../cv-schema').TeraDocSection) => ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionStyle(key).fontFamily || 'helvetica']
+  const leftSectionTitleStyle = cv.displaySettings?.leftSectionTitleStyle || cv.displaySettings?.sectionTitleStyle || {}
+  const rightSectionTitleStyle = cv.displaySettings?.rightSectionTitleStyle || cv.displaySettings?.sectionTitleStyle || {}
+  const rightSubtitleStyle = cv.displaySettings?.rightSubtitleStyle || {}
+  const fontFor = (family: 'helvetica' | 'times' | 'courier' = 'helvetica', bold = false) => ({ helvetica: bold ? '/F2' : '/F1', times: bold ? '/F5' : '/F3', courier: bold ? '/F6' : '/F4' } as const)[family]
+  const styleFont = (key: import('../cv-schema').TeraDocSection) => fontFor(sectionStyle(key).fontFamily || 'helvetica', sectionStyle(key).bold === true)
   const styleSize = (key: import('../cv-schema').TeraDocSection, fallback = BODY_SIZE) => sectionStyle(key).fontSize || fallback
   const styleColor = (key: import('../cv-schema').TeraDocSection, fallback = '0.12 0.14 0.18') => sectionStyle(key).textColor ? rgb(sectionStyle(key).textColor!) : fallback
   const push = (value: string) => pages[page].push(value)
@@ -244,7 +247,7 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const wrapLines = (value: string, width: number, size: number) => wrapToHelveticaWidth(value, width, size)
   const nextPage = () => { pages.push([]); page += 1; y = 790; wrapToWidth(`CV · ${cv.fullName}`, RIGHT_WIDTH, 12).slice(0, 2).forEach((lineText, index) => text(lineText, RIGHT_LEFT, 815 - index * 14, 12, '/F2', '0.40 0.43 0.48')); rule(RIGHT_LEFT, 802, RIGHT_EDGE, '0.82 0.84 0.87') }
   const ensure = (height: number) => { if (y - height < 48) nextPage() }
-  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, rightBorderColor); y -= 15 }
+  const section = (title: string, key: import('../cv-schema').TeraDocSection) => { ensure(34); y -= 12; text(title.toUpperCase(), RIGHT_LEFT, y, rightSectionTitleStyle.fontSize || styleSize(key, 14), fontFor(rightSectionTitleStyle.fontFamily || 'helvetica', rightSectionTitleStyle.bold !== false), rightSectionTitleStyle.textColor ? rgb(rightSectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); y -= 6; rule(RIGHT_LEFT, y, RIGHT_EDGE, rightBorderColor); y -= 15 }
   const paragraph = (value: string, width = RIGHT_WIDTH, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'summary') => { const actualSize = styleSize(key, size); for (const lineText of wrapLines(value, width, actualSize)) { ensure(leading); text(lineText, RIGHT_LEFT, y, actualSize, styleFont(key), styleColor(key)); y -= leading } }
 
   // Reproduction of the supplied one-page PDF: warm left sidebar, compact right content.
@@ -253,12 +256,14 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const nameSize = nameStyle.fontSize || NAME_SIZE
   const nameLeading = Math.max(12, Math.round(nameSize * 0.875))
   const name = wrapLines(cv.fullName, SIDEBAR_WIDTH, nameSize).slice(0, 5)
-  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * nameLeading, nameSize, nameStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[nameStyle.fontFamily] : '/F2', nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
+  const nameFont = fontFor(nameStyle.fontFamily || 'helvetica', nameStyle.bold !== false)
+  const headlineFont = fontFor(headlineStyle.fontFamily || 'helvetica', headlineStyle.bold !== false)
+  name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * nameLeading, nameSize, nameFont, nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
   const titleY = 790 - (name.length - 1) * nameLeading - 23
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
-  headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[headlineStyle.fontFamily] : '/F2', headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
+  headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineFont, headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
-  const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, sectionTitleStyle.fontSize || styleSize(key, 14), sectionTitleStyle.fontFamily ? ({ helvetica: '/F1', times: '/F3', courier: '/F4' } as const)[sectionTitleStyle.fontFamily] : '/F2', sectionTitleStyle.textColor ? rgb(sectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, leftBorderColor); leftY -= 13 }
+  const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, leftSectionTitleStyle.fontSize || styleSize(key, 14), fontFor(leftSectionTitleStyle.fontFamily || 'helvetica', leftSectionTitleStyle.bold !== false), leftSectionTitleStyle.textColor ? rgb(leftSectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, leftBorderColor); leftY -= 13 }
   const leftLines = (value: string, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'contact') => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size, styleFont(key), styleColor(key)); leftY -= leading } } }
   leftSection('COORDONNÉES', 'contact')
   const contacts: [string, 'email' | 'phone' | 'location' | 'date' | 'link'][] = ([[cv.email, 'email'], [cv.phone, 'phone'], [cv.location, 'location'], [cv.dateOfBirth || '', 'date'], [cv.website || '', 'link'], [cv.linkedin || '', 'link']] as [string, 'email' | 'phone' | 'location' | 'date' | 'link'][]).filter(([value]) => Boolean(value))
@@ -284,9 +289,9 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   section(cv.experience.length > 1 ? 'Expériences professionnelles' : 'Expérience professionnelle', 'experience')
   for (const item of cv.experience) {
     ensure(48)
-    for (const lineText of wrapLines(item.company.toUpperCase(), RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, '/F2', accent); y -= 15 }
+    for (const lineText of wrapLines(item.company.toUpperCase(), RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, rightSubtitleStyle.fontSize || 12, fontFor(rightSubtitleStyle.fontFamily || 'helvetica', rightSubtitleStyle.bold !== false), rightSubtitleStyle.textColor ? rgb(rightSubtitleStyle.textColor) : accent); y -= 15 }
     if (item.location) for (const lineText of wrapLines(item.location, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE, '/F1', '0.35 0.39 0.45'); y -= 15 }
-    for (const lineText of wrapLines(item.role, RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, '/F2'); y -= 15 }
+    for (const lineText of wrapLines(item.role, RIGHT_WIDTH, 12)) { ensure(15); text(lineText, RIGHT_LEFT, y, 12, fontFor('helvetica', true), rightSubtitleStyle.textColor ? rgb(rightSubtitleStyle.textColor) : '0.12 0.14 0.18'); y -= 15 }
     for (const lineText of wrapLines(`${item.startDate} – ${item.endDate || 'Jusqu’à présent'}`, RIGHT_WIDTH, BODY_SIZE)) { ensure(15); text(lineText, RIGHT_LEFT, y, BODY_SIZE, '/F1', '0.35 0.39 0.45'); y -= 15 }
     for (const lineText of wrapLines(item.description, RIGHT_WIDTH, styleSize('experience'))) { ensure(15); text(lineText, RIGHT_LEFT, y, styleSize('experience'), styleFont('experience'), styleColor('experience')); y -= 15 }
     y -= 6
@@ -301,13 +306,15 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   objects.push(`<< /Type /Pages /Kids [${pages.map((_, index) => `${3 + 2 * index} 0 R`).join(' ')}] /Count ${pages.length} >>`)
   pages.forEach((commands, index) => {
     const pageId = 3 + 2 * index; const contentId = pageId + 1; const stream = commands.join('\n')
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${boldId} 0 R /F3 ${boldId + 1} 0 R /F4 ${boldId + 2} 0 R >> >> /Contents ${contentId} 0 R >>`)
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${boldId} 0 R /F3 ${boldId + 1} 0 R /F4 ${boldId + 2} 0 R /F5 ${boldId + 3} 0 R /F6 ${boldId + 4} 0 R >> >> /Contents ${contentId} 0 R >>`)
     objects.push(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`)
   })
   objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
   objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>')
   objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>')
   objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>')
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>')
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>')
   let pdf = '%PDF-1.4\n'; const offsets = [0]
   objects.forEach((object, index) => { offsets[index + 1] = Buffer.byteLength(pdf, 'latin1'); pdf += `${index + 1} 0 obj\n${object}\nendobj\n` })
   const xref = Buffer.byteLength(pdf, 'latin1')

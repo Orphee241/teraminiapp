@@ -145,8 +145,8 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(pdf).toContain('(COMP\\311TENCE)')
     expect(pdf).toContain('(LANGUE)')
     expect(pdf).toContain('0.867 0.933 1.000 rg -1 0 219 841.89 re f')
-    expect(pdf).toContain('0.067 0.133 0.200 rg /F4 18 Tf')
-    expect(pdf).toContain('0.600 0.200 0.333 rg /F3 15 Tf')
+    expect(pdf).toContain('0.067 0.133 0.200 rg /F6 18 Tf')
+    expect(pdf).toContain('0.600 0.200 0.333 rg /F5 15 Tf')
   })
 
   it('does not apply professional display options to other templates', () => {
