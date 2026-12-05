@@ -2,7 +2,9 @@ import { invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
 import { sanitizeDocumentRequest } from '../../../lib/document-request'
 import { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from '../../billing/server/repository'
 import { DAILY_FREE_DOCUMENT_LIMITS } from '../billing-policy'
-import { getUserRole } from '../../administration/server/repository'
+import { getUserRole, recordAuditEvent } from '../../administration/server/repository'
+import { notificationRecipientsForOwner } from '../../teams/server/repository'
+import { enqueueTelegramNotificationForRecipients } from '../../notifications/server/repository'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
 
 function base() { return configuredServiceUrl(process.env.INVOICE_API_URL) }
@@ -42,6 +44,9 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   if (!confirmed) return { ok: false as const, code: 'CONFIRMATION_REQUIRED' as const, error: 'Confirmation explicite requise.' }
   const prepared = prepareMichelleDocument(input)
   if (!prepared.ok) return prepared
+  if (typeof prepared.payload.idempotency_key !== 'string' || !prepared.payload.idempotency_key) return { ok: false as const, code: 'IDEMPOTENCY_REQUIRED' as const, error: 'Clé d’idempotence requise.' }
+  const service = base()
+  if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
   const type = String(prepared.payload.document_type) as 'devis' | 'facture'
   const role = await getUserRole(owner).catch(() => null)
   const internalIds = (process.env.TERAMINI_ADMIN_TELEGRAM_IDS || '').split(',').map(value => value.trim()).filter(Boolean)
@@ -55,12 +60,18 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
       if (await availableDocumentCredits(owner) < 1 || !(reserved = await reserveDocumentCredit(owner))) return { ok: false as const, code: 'DOCUMENT_PACK_REQUIRED' as const, error: `Votre génération gratuite de ${type} est déjà utilisée aujourd’hui.` }
     }
   }
-  const service = base()
-  if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
   const bodyText = JSON.stringify({ ...prepared.payload, owner_telegram_id: owner })
   const path = '/v1/documents'
   const headers = invoiceOwnerHeaders(owner, 'POST', path, bodyText)
   const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
   const payload = await response.json().catch(() => ({}))
-  return response.ok ? { ok: true as const, result: payload } : (reserved ? await refundDocumentCredit(owner).then(() => ({ ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })) : { ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })
+  if (response.ok) {
+    const generated = payload as { id?: number | string; numero?: string }
+    if (generated.id != null) {
+      await recordAuditEvent({ actorId: owner, actorRole: internal ? 'staff' : 'client', action: 'document.create', targetType: 'document', targetId: String(generated.id), metadata: { document_type: type, source: 'michelle' } }).catch(() => undefined)
+      void notificationRecipientsForOwner(owner).then(recipients => enqueueTelegramNotificationForRecipients({ eventType: 'document.generated', entityType: 'document', entityId: String(generated.id), idempotencyKey: `document.generated:${String(generated.id)}`, title: `${type === 'devis' ? 'Devis' : 'Facture'} généré`, body: `${type === 'devis' ? 'Un devis' : 'Une facture'}${generated.numero ? ` ${generated.numero}` : ''} a été généré dans Terainterface.`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }, recipients)).catch(() => undefined)
+    }
+    return { ok: true as const, result: payload }
+  }
+  return reserved ? await refundDocumentCredit(owner).then(() => ({ ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })) : { ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' }
 }
