@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { consumeRequestId } from '../../../../modules/michelle-tools/server/infrastructure'
-import { getMichelleTool, MICHELLE_TOOL_CATALOG, type MichelleToolRequest, verifyMichelleUserContext } from '../../../../modules/michelle-tools/server/contracts'
-import { executeMichelleTool, verifyMichelleToolSignature } from '../../../../modules/michelle-tools/server/executor'
+import { getMichelleTool, MICHELLE_TOOL_CATALOG, type MichelleToolRequest, verifyMichelleUserContext, executeMichelleTool, verifyMichelleToolSignature, consumeRequestId } from '../../../../modules/michelle-tools/server/repository'
 
 export async function GET() {
   return NextResponse.json({ version: 1, tools: MICHELLE_TOOL_CATALOG })

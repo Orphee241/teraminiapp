@@ -49,6 +49,6 @@ npm run build
 npm start
 ```
 
-L’intégration de Michel avec Teraminiapp est documentée dans `docs/michelle-integration.md`. Elle utilise une passerelle serveur signée, un contexte utilisateur temporaire et des outils explicitement autorisés. Les opérations destructives et les paiements ne sont pas exposés tant que leurs confirmations, permissions et mécanismes d’idempotence ne sont pas implémentés.
+La passerelle expose désormais la préparation validée des devis et factures via `documents.prepare`, sans création ni consommation de crédit avant confirmation. Les opérations destructives et les paiements ne sont pas exposés tant que leurs confirmations, permissions et mécanismes d’idempotence ne sont pas implémentés.
 
 Les conversations persistantes utilisent exclusivement la base Michelle (`MICHELLE_TURSO_DATABASE_URL` et `MICHELLE_TURSO_AUTH_TOKEN`, tables `miniapp_conversations` et `miniapp_messages`). Il n’y a volontairement aucun fallback vers `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`, afin d’éviter d’écrire dans une base métier Terainterface ou GASC3. Les médias passent par le serveur Next.js puis sont stockés dans le bucket Garage S3 `terainterface`; les clés ne sont jamais envoyées au navigateur. Les routes `/api/conversations`, `/api/media` et `/api/admin/conversations` exigent une authentification Telegram; l’espace administrateur exige en plus `TERAMINI_ADMIN_TELEGRAM_IDS`.

@@ -19,6 +19,7 @@ export function verifyMichelleUserContext(token: string, secret: string, now = D
 }
 
 export const MICHELLE_TOOL_CATALOG = [
+  { name: 'documents.prepare', description: 'Préparer un devis ou une facture avant confirmation.', mutating: false },
   { name: 'documents.list', description: 'Lister les devis et factures de l’utilisateur.', mutating: false },
   { name: 'documents.get', description: 'Lire un devis ou une facture de l’utilisateur.', mutating: false },
   { name: 'profile.get', description: 'Lire le profil de l’utilisateur.', mutating: false },
