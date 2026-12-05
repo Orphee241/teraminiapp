@@ -15,6 +15,7 @@ INVOICE_OWNER_SIGNING_SECRET=<secret-HMAC-partage-entre-la-mini-app-et-l-API-inv
 TERAMINI_ADMIN_SESSION_SECRET=<secret-de-session-administrateur-distinct-et-aleatoire-de-32-octets-minimum>
 MICHELLE_API_URL=https://<url-publique-de-michelle-api>
 MICHELLE_API_KEY=<cle-interne-de-michelle-api>
+MICHELLE_TOOLS_SHARED_SECRET=<secret-HMAC-partage-avec-michelle-pour-les-outils>
 TELEGRAM_BOT_TOKEN=<token-du-bot-utilise-pour-la-mini-app>
 MINIAPP_DEV_MODE=false
 MICHELLE_TURSO_DATABASE_URL=<base-Michelle>

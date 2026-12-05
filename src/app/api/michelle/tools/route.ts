@@ -1,0 +1,20 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getMichelleTool, MICHELLE_TOOL_CATALOG, type MichelleToolRequest } from '../../../../modules/michelle-tools/server/contracts'
+import { executeMichelleTool, verifyMichelleToolSignature } from '../../../../modules/michelle-tools/server/executor'
+
+export async function GET() {
+  return NextResponse.json({ version: 1, tools: MICHELLE_TOOL_CATALOG })
+}
+
+export async function POST(request: NextRequest) {
+  const rawBody = await request.text()
+  if (rawBody.length > 128 * 1024) return NextResponse.json({ error: 'Requête outil trop volumineuse.' }, { status: 413 })
+  const timestamp = request.headers.get('x-michelle-timestamp') || ''
+  const signature = request.headers.get('x-michelle-signature') || ''
+  if (!verifyMichelleToolSignature(rawBody, timestamp, signature, process.env.MICHELLE_TOOLS_SHARED_SECRET || '')) return NextResponse.json({ error: 'Signature Michelle invalide.' }, { status: 401 })
+  let body: MichelleToolRequest
+  try { body = JSON.parse(rawBody) as MichelleToolRequest } catch { return NextResponse.json({ error: 'Requête outil invalide.' }, { status: 400 }) }
+  if (!body || typeof body !== 'object' || !body.tool || !getMichelleTool(String(body.tool))) return NextResponse.json({ requestId: body?.requestId || '', ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }, { status: 400 })
+  const result = await executeMichelleTool(body)
+  return NextResponse.json(result, { status: result.ok ? 200 : result.code === 'CONFIRMATION_REQUIRED' ? 409 : result.code === 'NOT_FOUND' ? 404 : 400 })
+}
