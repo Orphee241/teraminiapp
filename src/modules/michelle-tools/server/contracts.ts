@@ -1,3 +1,23 @@
+import crypto from 'node:crypto'
+
+const contextTtlSeconds = 600
+
+export function createMichelleUserContext(userId: string, secret: string, now = Date.now()) {
+  const payload = `${userId}.${Math.floor(now / 1000)}`
+  return `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('hex')}`
+}
+
+export function verifyMichelleUserContext(token: string, secret: string, now = Date.now()) {
+  if (!secret) return null
+  const [userId, timestamp, signature] = token.split('.')
+  if (!/^\d+$/.test(userId || '') || !/^\d+$/.test(timestamp || '') || !/^[a-f0-9]{64}$/.test(signature || '')) return null
+  if (Math.abs(now / 1000 - Number(timestamp)) > contextTtlSeconds) return null
+  const payload = `${userId}.${timestamp}`
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
+  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return null
+  return userId
+}
+
 export const MICHELLE_TOOL_CATALOG = [
   { name: 'teradoc.list_cv', description: 'Lister les CV de l’utilisateur.', mutating: false },
   { name: 'teradoc.get_cv', description: 'Lire un CV de l’utilisateur.', mutating: false },
@@ -6,8 +26,8 @@ export const MICHELLE_TOOL_CATALOG = [
 ] as const
 
 export type MichelleToolName = typeof MICHELLE_TOOL_CATALOG[number]['name']
-export type MichelleToolRequest = { requestId: string; userId: string; tool: MichelleToolName; arguments: Record<string, unknown> }
-export type MichelleToolResponse = { requestId: string; ok: true; result: unknown } | { requestId: string; ok: false; error: string; code: string; confirmationRequired?: boolean }
+export type MichelleToolRequest = { requestId: string; tool: MichelleToolName; arguments: Record<string, unknown>; userContext: string }
+export type MichelleToolResponse = { requestId: string; ok: true; result: unknown } | { requestId: string; ok: false; error: string; code: string }
 
 export function getMichelleTool(name: string) {
   return MICHELLE_TOOL_CATALOG.find(tool => tool.name === name) || null
