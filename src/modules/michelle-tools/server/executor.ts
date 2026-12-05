@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
-import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument } from '../../documents/server/repository'
+import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument } from '../../documents/server/repository'
 import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
 
@@ -22,6 +22,11 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
   if (!definition) return { requestId: request.requestId, ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }
   if (!request.requestId || request.requestId.length > 100 || !/^\d+$/.test(userId)) return { requestId: request.requestId || '', ok: false, code: 'INVALID_REQUEST', error: 'Requête outil invalide.' }
   try {
+    if (request.tool === 'documents.create') {
+      const confirmed = request.arguments.confirmed === true
+      const created = await createMichelleDocument(userId, request.arguments.payload, confirmed)
+      return created.ok ? { requestId: request.requestId, ok: true, result: created.result } : { requestId: request.requestId, ok: false, code: created.code, error: created.error }
+    }
     if (request.tool === 'documents.prepare') {
       const prepared = prepareMichelleDocument(request.arguments.payload)
       return prepared.ok ? { requestId: request.requestId, ok: true, result: prepared } : { requestId: request.requestId, ok: false, code: prepared.code, error: prepared.error }

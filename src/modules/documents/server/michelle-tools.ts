@@ -1,5 +1,8 @@
 import { invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
 import { sanitizeDocumentRequest } from '../../../lib/document-request'
+import { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from '../../billing/server/repository'
+import { DAILY_FREE_DOCUMENT_LIMITS } from '../billing-policy'
+import { getUserRole } from '../../administration/server/repository'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
 
 function base() { return configuredServiceUrl(process.env.INVOICE_API_URL) }
@@ -33,4 +36,31 @@ export function prepareMichelleDocument(input: unknown): { ok: true; confirmatio
   } catch {
     return { ok: false, code: 'INVALID_ARGUMENTS', error: 'Données du document invalides.' }
   }
+}
+
+export async function createMichelleDocument(owner: string, input: unknown, confirmed: boolean) {
+  if (!confirmed) return { ok: false as const, code: 'CONFIRMATION_REQUIRED' as const, error: 'Confirmation explicite requise.' }
+  const prepared = prepareMichelleDocument(input)
+  if (!prepared.ok) return prepared
+  const type = String(prepared.payload.document_type) as 'devis' | 'facture'
+  const role = await getUserRole(owner).catch(() => null)
+  const internalIds = (process.env.TERAMINI_ADMIN_TELEGRAM_IDS || '').split(',').map(value => value.trim()).filter(Boolean)
+  const internal = internalIds.includes(owner) || ['admin', 'manager', 'operator', 'supervisor'].includes(String(role))
+  let reserved = false
+  if (!internal) {
+    const existing = await listDocumentsForMichelle(owner, { type }) as { documents?: Array<{ created_at?: string }> }
+    const today = new Date().toISOString().slice(0, 10)
+    const used = Array.isArray(existing.documents) ? existing.documents.filter(item => String(item.created_at || '').slice(0, 10) === today).length : 0
+    if (used >= DAILY_FREE_DOCUMENT_LIMITS[type]) {
+      if (await availableDocumentCredits(owner) < 1 || !(reserved = await reserveDocumentCredit(owner))) return { ok: false as const, code: 'DOCUMENT_PACK_REQUIRED' as const, error: `Votre génération gratuite de ${type} est déjà utilisée aujourd’hui.` }
+    }
+  }
+  const service = base()
+  if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
+  const bodyText = JSON.stringify({ ...prepared.payload, owner_telegram_id: owner })
+  const path = '/v1/documents'
+  const headers = invoiceOwnerHeaders(owner, 'POST', path, bodyText)
+  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
+  const payload = await response.json().catch(() => ({}))
+  return response.ok ? { ok: true as const, result: payload } : (reserved ? await refundDocumentCredit(owner).then(() => ({ ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })) : { ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })
 }

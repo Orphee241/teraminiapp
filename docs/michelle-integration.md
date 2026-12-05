@@ -45,6 +45,7 @@ Les requêtes datant de plus de cinq minutes sont refusées. Un même `requestId
 
 ## Outils actuellement disponibles
 
+- `documents.create` : créer un devis ou une facture après confirmation explicite, validation du quota et contrôle du propriétaire ;
 - `documents.prepare` : préparer et valider un devis ou une facture avant confirmation ;
 - `documents.list` : lister les devis et factures de l’utilisateur ;
 - `documents.get` : lire un devis ou une facture de l’utilisateur ;
@@ -57,7 +58,7 @@ Les propriétaires réels sont dérivés du contexte utilisateur signé par Tera
 
 La passerelle expose aussi `profile.get` et `profile.update` pour consulter et modifier les champs de profil autorisés, avec validation côté serveur.
 
-Les outils de préparation ne créent aucun document et ne consomment aucun crédit. Ils renvoient un récapitulatif et imposent une confirmation explicite avant toute future création.
+La création confirmée (`documents.create`) applique maintenant la validation, la confirmation explicite, la séparation membres internes/clients externes, le quota quotidien, la réservation de crédit et le remboursement automatique en cas d’échec.
 
 ## Opérations volontairement non exposées
 
