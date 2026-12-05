@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
+import { listDocumentsForMichelle, getDocumentForMichelle } from '../../documents/server/michelle-tools'
 import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
 
@@ -21,6 +22,19 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
   if (!definition) return { requestId: request.requestId, ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }
   if (!request.requestId || request.requestId.length > 100 || !/^\d+$/.test(userId)) return { requestId: request.requestId || '', ok: false, code: 'INVALID_REQUEST', error: 'Requête outil invalide.' }
   try {
+    if (request.tool === 'documents.list') {
+      const filters = request.arguments.filters
+      if (filters !== undefined && (!filters || typeof filters !== 'object' || Array.isArray(filters))) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Filtres de documents invalides.' }
+      const value = (filters || {}) as Record<string, unknown>
+      const valid = ['type', 'status', 'search']
+      if (Object.keys(value).some(key => !valid.includes(key) || typeof value[key] !== 'string' || String(value[key]).length > 100)) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Filtres de documents invalides.' }
+      return { requestId: request.requestId, ok: true, result: await listDocumentsForMichelle(userId, { type: String(value.type || ''), status: String(value.status || ''), search: String(value.search || '') }) }
+    }
+    if (request.tool === 'documents.get') {
+      const id = stringArgument(request.arguments, 'id')
+      if (!id) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }
+      try { return { requestId: request.requestId, ok: true, result: await getDocumentForMichelle(userId, id) } } catch (error) { if (error instanceof Error && error.message === 'document_id_invalid') return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }; throw error }
+    }
     if (request.tool === 'profile.get') return { requestId: request.requestId, ok: true, result: await getProfile(userId) }
     if (request.tool === 'profile.update') {
       const fields = request.arguments.fields as Record<string, unknown>

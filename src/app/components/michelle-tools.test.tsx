@@ -5,7 +5,7 @@ import { verifyMichelleToolSignature } from '../../modules/michelle-tools/server
 
 describe('Michelle tool gateway contracts', () => {
   it('publishes only explicitly registered tools', () => {
-    expect(MICHELLE_TOOL_CATALOG.map(tool => tool.name)).toEqual(['profile.get', 'profile.update', 'teradoc.list_cv', 'teradoc.get_cv', 'teradoc.create_cv_draft', 'teradoc.update_cv_draft'])
+    expect(MICHELLE_TOOL_CATALOG.map(tool => tool.name)).toEqual(['documents.list', 'documents.get', 'profile.get', 'profile.update', 'teradoc.list_cv', 'teradoc.get_cv', 'teradoc.create_cv_draft', 'teradoc.update_cv_draft'])
     expect(getMichelleTool('billing.create_payment')).toBeNull()
   })
 

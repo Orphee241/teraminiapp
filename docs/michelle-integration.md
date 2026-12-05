@@ -45,6 +45,8 @@ Les requêtes datant de plus de cinq minutes sont refusées. Un même `requestId
 
 ## Outils actuellement disponibles
 
+- `documents.list` : lister les devis et factures de l’utilisateur ;
+- `documents.get` : lire un devis ou une facture de l’utilisateur ;
 - `teradoc.list_cv` : lister les CV de l’utilisateur ;
 - `teradoc.get_cv` : lire un CV appartenant à l’utilisateur ;
 - `teradoc.create_cv_draft` : créer un brouillon validé par le schéma TeraDoc ;
