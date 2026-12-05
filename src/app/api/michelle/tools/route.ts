@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { consumeRequestId } from '../../../../modules/michelle-tools/server/infrastructure'
 import { getMichelleTool, MICHELLE_TOOL_CATALOG, type MichelleToolRequest } from '../../../../modules/michelle-tools/server/contracts'
 import { executeMichelleTool, verifyMichelleToolSignature } from '../../../../modules/michelle-tools/server/executor'
 
@@ -15,6 +16,8 @@ export async function POST(request: NextRequest) {
   let body: MichelleToolRequest
   try { body = JSON.parse(rawBody) as MichelleToolRequest } catch { return NextResponse.json({ error: 'Requête outil invalide.' }, { status: 400 }) }
   if (!body || typeof body !== 'object' || !body.tool || !getMichelleTool(String(body.tool))) return NextResponse.json({ requestId: body?.requestId || '', ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }, { status: 400 })
+  if (!body.requestId || typeof body.requestId !== 'string' || body.requestId.length > 100 || !/^[A-Za-z0-9._:-]+$/.test(body.requestId)) return NextResponse.json({ error: 'Identifiant de requête invalide.' }, { status: 400 })
+  try { if (!(await consumeRequestId(body.requestId))) return NextResponse.json({ requestId: body.requestId, ok: false, code: 'REPLAYED_REQUEST', error: 'Requête déjà traitée.' }, { status: 409 }) } catch { return NextResponse.json({ error: 'Passerelle Michelle momentanément indisponible.' }, { status: 503 }) }
   const result = await executeMichelleTool(body)
   return NextResponse.json(result, { status: result.ok ? 200 : result.code === 'CONFIRMATION_REQUIRED' ? 409 : result.code === 'NOT_FOUND' ? 404 : 400 })
 }

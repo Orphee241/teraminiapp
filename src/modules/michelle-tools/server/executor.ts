@@ -19,7 +19,6 @@ export async function executeMichelleTool(request: MichelleToolRequest): Promise
   const definition = getMichelleTool(request.tool)
   if (!definition) return { requestId: request.requestId, ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }
   if (!request.requestId || request.requestId.length > 100 || !/^\d+$/.test(request.userId)) return { requestId: request.requestId || '', ok: false, code: 'INVALID_REQUEST', error: 'Requête outil invalide.' }
-  if ('confirmationRequired' in definition && definition.confirmationRequired && (!request.confirmation?.confirmed || !request.confirmation.token)) return { requestId: request.requestId, ok: false, code: 'CONFIRMATION_REQUIRED', confirmationRequired: true, error: 'Confirmation explicite requise.' }
   try {
     if (request.tool === 'teradoc.list_cv') return { requestId: request.requestId, ok: true, result: await listCvDocuments(request.userId) }
     if (request.tool === 'teradoc.get_cv') {

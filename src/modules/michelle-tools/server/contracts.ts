@@ -6,7 +6,7 @@ export const MICHELLE_TOOL_CATALOG = [
 ] as const
 
 export type MichelleToolName = typeof MICHELLE_TOOL_CATALOG[number]['name']
-export type MichelleToolRequest = { requestId: string; userId: string; tool: MichelleToolName; arguments: Record<string, unknown>; confirmation?: { confirmed: boolean; token: string } }
+export type MichelleToolRequest = { requestId: string; userId: string; tool: MichelleToolName; arguments: Record<string, unknown> }
 export type MichelleToolResponse = { requestId: string; ok: true; result: unknown } | { requestId: string; ok: false; error: string; code: string; confirmationRequired?: boolean }
 
 export function getMichelleTool(name: string) {
