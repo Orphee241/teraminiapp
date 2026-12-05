@@ -69,7 +69,7 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(phone).toBeDefined()
     expect(location).toBeDefined()
     expect(birthDate).toBeDefined()
-    expect([email, phone, location, birthDate].every(item => Math.abs(item!.transform[4] - 30.17) < 0.01)).toBe(true)
+    expect([email, phone, location, birthDate].every(item => Math.abs(item!.transform[4] - 14.17) < 0.01)).toBe(true)
     expect(Math.max(labels.indexOf(email!.str), labels.indexOf(phone!.str), labels.indexOf(location!.str), labels.indexOf(birthDate!.str))).toBeLessThan(education)
   })
 

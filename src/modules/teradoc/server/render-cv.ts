@@ -259,24 +259,15 @@ function renderProfessionalModelPdf(cv: TeraDocCv): Buffer {
   const nameFont = fontFor(nameStyle.fontFamily || 'helvetica', nameStyle.bold !== false)
   const headlineFont = fontFor(headlineStyle.fontFamily || 'helvetica', headlineStyle.bold !== false)
   name.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, 790 - index * nameLeading, nameSize, nameFont, nameStyle.textColor ? rgb(nameStyle.textColor) : accent))
-  const titleY = 790 - (name.length - 1) * nameLeading - 23
+  const titleY = 790 - (name.length - 1) * nameLeading - 34
   const headlineLines = wrapLines(cv.headline, SIDEBAR_WIDTH, 12).slice(0, 4)
   headlineLines.forEach((lineText, index) => text(lineText, SIDEBAR_LEFT, titleY - index * 14, headlineStyle.fontSize || 12, headlineFont, headlineStyle.textColor ? rgb(headlineStyle.textColor) : '0.12 0.14 0.18'))
   let leftY = titleY - 34 - Math.max(0, headlineLines.length - 1) * 14
   const leftSection = (title: string, key: import('../cv-schema').TeraDocSection) => { leftY -= 14; text(title, SIDEBAR_LEFT, leftY, leftSectionTitleStyle.fontSize || styleSize(key, 14), fontFor(leftSectionTitleStyle.fontFamily || 'helvetica', leftSectionTitleStyle.bold !== false), leftSectionTitleStyle.textColor ? rgb(leftSectionTitleStyle.textColor) : (sectionStyle(key).textColor ? styleColor(key) : accent)); leftY -= 7; rule(SIDEBAR_LEFT, leftY, SIDEBAR_RULE_RIGHT, leftBorderColor); leftY -= 13 }
   const leftLines = (value: string, size = BODY_SIZE, leading = 15, key: import('../cv-schema').TeraDocSection = 'contact') => { for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH, size)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT, leftY, size, styleFont(key), styleColor(key)); leftY -= leading } } }
   leftSection('COORDONNÉES', 'contact')
-  const contacts: [string, 'email' | 'phone' | 'location' | 'date' | 'link'][] = ([[cv.email, 'email'], [cv.phone, 'phone'], [cv.location, 'location'], [cv.dateOfBirth || '', 'date'], [cv.website || '', 'link'], [cv.linkedin || '', 'link']] as [string, 'email' | 'phone' | 'location' | 'date' | 'link'][]).filter(([value]) => Boolean(value))
-  const drawContactIcon = (kind: string, x: number, top: number, scale = 1) => {
-    const width = 10 * scale
-    const height = 10 * scale
-    const y = top - height + 2
-    if (kind === 'email') push(`${leftBorderColor} RG ${0.7 * scale} w ${x} ${y} ${width} ${7 * scale} re S ${x} ${y + 7 * scale} m ${x + width / 2} ${y + 3 * scale} l ${x + width} ${y + 7 * scale} S`)
-    else if (kind === 'phone') push(`${leftBorderColor} RG ${scale} w ${x + 2 * scale} ${y + scale} m ${x + scale} ${y + 4 * scale} l ${x + 4 * scale} ${y + 8 * scale} l ${x + 8 * scale} ${y + 9 * scale} l ${x + width} ${y + 7 * scale} S`)
-    else if (kind === 'location') push(`${leftBorderColor} RG ${0.7 * scale} w ${x + 5 * scale} ${y} m ${x + scale} ${y + 5 * scale} l ${x + 5 * scale} ${y + height} l ${x + 9 * scale} ${y + 5 * scale} l ${x + 5 * scale} ${y} S ${x + 3.5 * scale} ${y + 5 * scale} ${3 * scale} ${3 * scale} re S`)
-    else push(`${leftBorderColor} RG ${0.7 * scale} w ${x} ${y + scale} ${width} ${8 * scale} re S ${x + 2 * scale} ${y + 4 * scale} m ${x + 8 * scale} ${y + 4 * scale} l S`)
-  }
-  for (const [value, icon] of contacts) { const contactSize = styleSize('contact'); const iconScale = contactSize / BODY_SIZE; drawContactIcon(icon, SIDEBAR_LEFT, leftY, iconScale); for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH - 16 * iconScale, contactSize)) { if (leftY > 48) { text(lineText, SIDEBAR_LEFT + 16 * iconScale, leftY, contactSize, styleFont('contact'), styleColor('contact')); leftY -= contactSize + 2 } }; leftY -= 7 }
+  const contacts = [cv.email, cv.phone, cv.location, cv.dateOfBirth || '', cv.website || '', cv.linkedin || ''].filter(Boolean)
+  for (const value of contacts) { const contactSize = styleSize('contact'); const bullet = '•'; for (const lineText of wrapToHelveticaWidth(value, SIDEBAR_WIDTH - 12, contactSize)) { if (leftY > 48) { text(`${bullet} ${lineText}`, SIDEBAR_LEFT, leftY, contactSize, styleFont('contact'), styleColor('contact')); leftY -= contactSize + 2 } }; leftY -= 7 }
   leftSection(cv.education.length > 1 ? 'FORMATIONS' : 'FORMATION', 'education')
   for (const item of cv.education.slice(0, 4)) { leftLines([item.startDate, item.endDate].filter(Boolean).join(' – '), BODY_SIZE, 15, 'education'); leftLines(item.degree, BODY_SIZE, 15, 'education'); leftLines([item.institution, item.location].filter(Boolean).join(' · '), BODY_SIZE, 15, 'education'); leftY -= 6 }
   leftSection(cv.skills.length > 1 ? 'COMPÉTENCES' : 'COMPÉTENCE', 'skills')
