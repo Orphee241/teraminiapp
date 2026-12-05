@@ -50,7 +50,9 @@ Les requêtes datant de plus de cinq minutes sont refusées. Un même `requestId
 - `teradoc.create_cv_draft` : créer un brouillon validé par le schéma TeraDoc ;
 - `teradoc.update_cv_draft` : modifier un brouillon appartenant à l’utilisateur.
 
-Le propriétaire réel est dérivé du contexte utilisateur signé par Teraminiapp. Un identifiant de propriétaire fourni librement par Michel n’est pas utilisé.
+Les propriétaires réels sont dérivés du contexte utilisateur signé par Teraminiapp. Un identifiant de propriétaire fourni librement par Michel n’est pas utilisé.
+
+La passerelle expose aussi `profile.get` et `profile.update` pour consulter et modifier les champs de profil autorisés, avec validation côté serveur.
 
 ## Opérations volontairement non exposées
 

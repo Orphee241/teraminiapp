@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
+import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
 
 const maxSkewSeconds = 300
@@ -20,6 +21,16 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
   if (!definition) return { requestId: request.requestId, ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }
   if (!request.requestId || request.requestId.length > 100 || !/^\d+$/.test(userId)) return { requestId: request.requestId || '', ok: false, code: 'INVALID_REQUEST', error: 'Requête outil invalide.' }
   try {
+    if (request.tool === 'profile.get') return { requestId: request.requestId, ok: true, result: await getProfile(userId) }
+    if (request.tool === 'profile.update') {
+      const fields = request.arguments.fields as Record<string, unknown>
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Champs de profil invalides.' }
+      const allowed = ['company_name', 'phone', 'address', 'nif', 'rccm', 'brand_color']
+      const keys = Object.keys(fields)
+      if (keys.some(key => !allowed.includes(key)) || keys.some(key => typeof fields[key] !== 'string' || String(fields[key]).length > 500)) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Champs de profil invalides.' }
+      const sanitized = Object.fromEntries(keys.map(key => [key, String(fields[key])]))
+      return { requestId: request.requestId, ok: true, result: await updateProfileFields(userId, sanitized) }
+    }
     if (request.tool === 'teradoc.list_cv') return { requestId: request.requestId, ok: true, result: await listCvDocuments(userId) }
     if (request.tool === 'teradoc.get_cv') {
       const id = stringArgument(request.arguments, 'id')

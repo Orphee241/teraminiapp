@@ -19,6 +19,8 @@ export function verifyMichelleUserContext(token: string, secret: string, now = D
 }
 
 export const MICHELLE_TOOL_CATALOG = [
+  { name: 'profile.get', description: 'Lire le profil de l’utilisateur.', mutating: false },
+  { name: 'profile.update', description: 'Mettre à jour les informations du profil de l’utilisateur.', mutating: true },
   { name: 'teradoc.list_cv', description: 'Lister les CV de l’utilisateur.', mutating: false },
   { name: 'teradoc.get_cv', description: 'Lire un CV de l’utilisateur.', mutating: false },
   { name: 'teradoc.create_cv_draft', description: 'Créer un brouillon de CV validé.', mutating: true },

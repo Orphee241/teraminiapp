@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!verifyMichelleToolSignature(rawBody, timestamp, signature, process.env.MICHELLE_TOOLS_SHARED_SECRET || '')) return NextResponse.json({ error: 'Signature Michelle invalide.' }, { status: 401 })
   let body: MichelleToolRequest
   try { body = JSON.parse(rawBody) as MichelleToolRequest } catch { return NextResponse.json({ error: 'Requête outil invalide.' }, { status: 400 }) }
-  if (!body || typeof body !== 'object' || !body.tool || !getMichelleTool(String(body.tool))) return NextResponse.json({ requestId: body?.requestId || '', ok: false, code: 'UNKNOWN_TOOL', error: 'Outil Michelle inconnu.' }, { status: 400 })
+  if (!body || typeof body !== 'object' || !body.tool || !getMichelleTool(String(body.tool)) || typeof body.userContext !== 'string') return NextResponse.json({ requestId: body?.requestId || '', ok: false, code: 'INVALID_REQUEST', error: 'Requête outil invalide.' }, { status: 400 })
   if (!body.requestId || typeof body.requestId !== 'string' || body.requestId.length > 100 || !/^[A-Za-z0-9._:-]+$/.test(body.requestId)) return NextResponse.json({ error: 'Identifiant de requête invalide.' }, { status: 400 })
   try { if (!(await consumeRequestId(body.requestId))) return NextResponse.json({ requestId: body.requestId, ok: false, code: 'REPLAYED_REQUEST', error: 'Requête déjà traitée.' }, { status: 409 }) } catch { return NextResponse.json({ error: 'Passerelle Michelle momentanément indisponible.' }, { status: 503 }) }
   const userId = verifyMichelleUserContext(body.userContext, process.env.MICHELLE_TOOLS_SHARED_SECRET || '')
