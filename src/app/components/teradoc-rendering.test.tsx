@@ -73,6 +73,17 @@ describe('TeraDoc CV PDF renderer', () => {
     expect(Math.max(labels.indexOf(email!.str), labels.indexOf(phone!.str), labels.indexOf(location!.str), labels.indexOf(birthDate!.str))).toBeLessThan(education)
   })
 
+  it('uses one bullet per contact even when an email wraps', async () => {
+    const longEmailCv: TeraDocCv = { ...cv, email: 'alexandrine.marie-claire.nguema.ondo.essono.international@example.com' }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(longEmailCv)), useSystemFonts: true }).promise
+    const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
+    const emailLines = items.filter(item => item.str.includes('alexandrine') || item.str.includes('marie-claire') || item.str.includes('essono@example.com'))
+    expect(emailLines.length).toBeGreaterThanOrEqual(1)
+    expect(emailLines.filter(item => item.str.startsWith('• '))).toHaveLength(1)
+  })
+
+
   it('places interests and languages after experience in the full-width content column', async () => {
     const extendedCv: TeraDocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }] }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
