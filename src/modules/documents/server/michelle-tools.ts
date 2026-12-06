@@ -30,6 +30,19 @@ export function getDocumentForMichelle(owner: string, id: string) {
   return call(owner, `/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`)
 }
 
+export async function cancelMichelleDocument(owner: string, id: string, reason: string, confirmed: boolean) {
+  if (!confirmed) return { ok: false as const, code: 'CONFIRMATION_REQUIRED' as const, error: 'Confirmation explicite requise.' }
+  if (!/^\d{1,18}$/.test(id) || !reason.trim() || reason.length > 1000) return { ok: false as const, code: 'INVALID_ARGUMENTS' as const, error: 'Identifiant ou motif d’annulation invalide.' }
+  const service = base()
+  if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
+  const path = `/v1/documents/${id}/cancel?owner_telegram_id=${encodeURIComponent(owner)}`
+  const bodyText = JSON.stringify({ reason: reason.trim() })
+  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'POST', path, bodyText) }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) return { ok: false as const, code: response.status === 404 ? 'NOT_FOUND' as const : 'CANCEL_REJECTED' as const, error: 'Annulation impossible.' }
+  return { ok: true as const, result: payload }
+}
+
 export function prepareMichelleDocument(input: unknown): { ok: true; confirmationRequired: true; payload: Record<string, unknown>; summary: { type: string; itemCount: number; total: number } } | { ok: false; code: 'INVALID_ARGUMENTS'; error: string } {
   try {
     const payload = sanitizeDocumentRequest(input)

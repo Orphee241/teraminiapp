@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
-import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument } from '../../documents/server/repository'
+import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument, cancelMichelleDocument } from '../../documents/server/repository'
+import { availableDocumentCredits, getPayment, listPayments } from '../../billing/server/repository'
 import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
 
@@ -43,6 +44,22 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
       const id = stringArgument(request.arguments, 'id')
       if (!id) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }
       try { return { requestId: request.requestId, ok: true, result: await getDocumentForMichelle(userId, id) } } catch (error) { if (error instanceof Error && error.message === 'document_id_invalid') return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }; throw error }
+    }
+    if (request.tool === 'documents.cancel') {
+      const id = stringArgument(request.arguments, 'id')
+      const reason = stringArgument(request.arguments, 'reason')
+      if (!id || !reason || reason.length > 1000) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant ou motif d’annulation invalide.' }
+      if (request.arguments.confirmed !== true) return { requestId: request.requestId, ok: false, code: 'CONFIRMATION_REQUIRED', error: 'Confirmation explicite requise.' }
+      const cancelled = await cancelMichelleDocument(userId, id, reason, true)
+      return cancelled.ok ? { requestId: request.requestId, ok: true, result: cancelled.result } : { requestId: request.requestId, ok: false, code: cancelled.code, error: cancelled.error }
+    }
+    if (request.tool === 'billing.payments.list') return { requestId: request.requestId, ok: true, result: await listPayments(userId) }
+    if (request.tool === 'billing.credits.get') return { requestId: request.requestId, ok: true, result: { document_credits: await availableDocumentCredits(userId) } }
+    if (request.tool === 'billing.payment.get') {
+      const depositId = stringArgument(request.arguments, 'depositId')
+      if (!depositId || !/^[A-Za-z0-9_-]{1,100}$/.test(depositId)) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de paiement invalide.' }
+      const payment = await getPayment(userId, depositId)
+      return payment ? { requestId: request.requestId, ok: true, result: payment } : { requestId: request.requestId, ok: false, code: 'NOT_FOUND', error: 'Paiement introuvable.' }
     }
     if (request.tool === 'profile.get') return { requestId: request.requestId, ok: true, result: await getProfile(userId) }
     if (request.tool === 'profile.update') {

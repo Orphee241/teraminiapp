@@ -1,1 +1,1 @@
-export { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from './billing-repository'
+export { availableDocumentCredits, getPayment, listPayments, reserveDocumentCredit, refundDocumentCredit } from './billing-repository'
