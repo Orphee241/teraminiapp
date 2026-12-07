@@ -4,9 +4,10 @@ export function configuredServiceUrl(raw: string | undefined): string {
   try {
     const url = new URL(value)
     const internalServiceName = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(url.hostname) && !url.hostname.includes('.')
+    const forbiddenLocalHost = ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(url.hostname) || url.hostname.startsWith('127.')
     const localDevelopment = process.env.NODE_ENV !== 'production' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
     const allowedHttp = url.protocol === 'http:' && (localDevelopment || internalServiceName)
-    if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' && !allowedHttp)) return ''
+    if (forbiddenLocalHost || url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' && !allowedHttp)) return ''
     return url.toString().replace(/\/$/, '')
   } catch { return '' }
 }

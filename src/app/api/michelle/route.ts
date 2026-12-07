@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, authHeaders, requireSameOrigin } from '../_auth'
 import { validMessage } from '../../../lib/input-security'
@@ -7,8 +8,9 @@ import { readBoundedJson, RequestBodyLimitError } from '../../../lib/request-bod
 import { takeRateLimit } from '../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../lib/request-security'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
-const michelleUrl = () => configuredServiceUrl(process.env.MICHELLE_API_URL)
+const michelleUrl = () => configuredServiceUrl(process.env.MICHELLE_API_URL) || 'https://michelle-api.terainterface.com'
 export async function POST(request: NextRequest) {
+  const requestId = crypto.randomUUID()
   const originError = requireSameOrigin(request); if (originError) return originError
   const auth = await authenticate(request); if (auth.response) return auth.response
   const userId = String(auth.user?.id || '')
@@ -23,5 +25,5 @@ export async function POST(request: NextRequest) {
   const telegramId = userId
   const conversation = await listMessages(telegramId).catch(() => ({ conversation: null, messages: [] }))
   const previousMessages = conversation.messages.slice(-12).map((item: any) => ({ role: item.role, content: item.text }))
-  try { const response = await fetch(`${url}/v1/assist`, { method: 'POST', headers: authHeaders(request), body: JSON.stringify({ application: 'terainterface-miniapp', tenant_id: `telegram:${telegramId}`, user_id: telegramId, message, conversation_id: conversation.conversation?.id, previous_messages: previousMessages, context: { screen: 'miniapp_michelle', channel: 'telegram' }, scopes: ['company:public', 'services:read', 'teraminiapp:tools'], tool_gateway: { url: `${new URL(request.url).origin}/api/michelle/tools`, protocol: 'hmac-sha256', version: 1, user_context: createMichelleUserContext(telegramId, process.env.MICHELLE_TOOLS_SHARED_SECRET || ''), shared_secret: process.env.MICHELLE_TOOLS_SHARED_SECRET || '' } }), cache: 'no-store', signal: requestTimeout(45_000) }); const payload = await response.json().catch(() => ({})); const reply = response.ok && typeof payload.reply === 'string' ? payload.reply.slice(0, 6000) : ''; if (reply) { try { await saveMessage(telegramId, 'assistant', reply) } catch (error) { console.error('[teraminiapp] michelle_reply_persistence_failed', error instanceof Error ? error.message : 'unknown') } } return response.ok && reply ? NextResponse.json({ reply }, { status: 200 }) : NextResponse.json({ error: 'Michelle est momentanément indisponible.' }, { status: 503 }) } catch { return NextResponse.json({ error: 'Michelle est momentanément indisponible.' }, { status: 503 }) }
+  try { const response = await fetch(`${url}/v1/assist`, { method: 'POST', headers: { ...authHeaders(request), 'x-michelle-request-id': requestId }, body: JSON.stringify({ application: 'terainterface-miniapp', tenant_id: `telegram:${telegramId}`, user_id: telegramId, message, conversation_id: conversation.conversation?.id, previous_messages: previousMessages, context: { screen: 'miniapp_michelle', channel: 'telegram' }, scopes: ['company:public', 'services:read', 'teraminiapp:tools'], tool_gateway: { url: `${new URL(request.url).origin}/api/michelle/tools`, protocol: 'hmac-sha256', version: 1, user_context: createMichelleUserContext(telegramId, process.env.MICHELLE_TOOLS_SHARED_SECRET || ''), shared_secret: process.env.MICHELLE_TOOLS_SHARED_SECRET || '' } }), cache: 'no-store', signal: requestTimeout(45_000) }); const payload = await response.json().catch(() => ({})); const reply = response.ok && typeof payload.reply === 'string' ? payload.reply.slice(0, 6000) : ''; if (reply) { try { await saveMessage(telegramId, 'assistant', reply) } catch (error) { console.error('[teraminiapp] michelle_reply_persistence_failed', error instanceof Error ? error.message : 'unknown') } }  if (!response.ok || !reply) { console.error(`[teraminiapp] michelle_upstream_failed request_id=${requestId} status=${response.status} response_error=${typeof payload.error === 'string' ? payload.error : 'unknown'}`) } return response.ok && reply ? NextResponse.json({ reply, request_id: requestId }, { status: 200 }) : NextResponse.json({ error: 'Michelle est momentanément indisponible.', request_id: requestId }, { status: 503 }) } catch { return NextResponse.json({ error: 'Michelle est momentanément indisponible.' }, { status: 503 }) }
 }
