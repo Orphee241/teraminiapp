@@ -8,7 +8,8 @@ describe('Michelle production contract', () => {
     expect(source).toContain("Michelle est momentanément indisponible.")
     expect(source).toContain('response.ok && reply')
     expect(source).toContain("previous_messages")
-    expect(source).toContain("conversation_id")
+    expect(source).toContain("'documents:self', 'orders:self'")
+    expect(source).not.toContain("'teraminiapp:tools'")
   })
 
   it('persists and reloads the authoritative conversation', () => {
