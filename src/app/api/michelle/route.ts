@@ -10,7 +10,7 @@ import { takeRateLimit } from '../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../lib/request-security'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
 const michelleUrl = () => configuredServiceUrl(process.env.MICHELLE_API_URL) || 'https://164.68.101.107'
-const michelleRequest = (url: string, init: RequestInit) => { const directOrigin = new URL(url).hostname === '164.68.101.107'; return fetch(url, directOrigin ? { ...init, headers: { ...(init.headers as Record<string, string>), host: 'michelle-api.terainterface.com' }, dispatcher: new Agent({ connect: { rejectUnauthorized: false } }) } as RequestInit & { dispatcher: Agent } : init) }
+const michelleRequest = (url: string, init: RequestInit) => { const directOrigin = new URL(url).hostname === '164.68.101.107'; return fetch(url, directOrigin ? { ...init, headers: { ...(init.headers as Record<string, string>), host: 'michelle-api.terainterface.com' }, dispatcher: new Agent({ connect: { rejectUnauthorized: false, servername: 'michelle-api.terainterface.com' } }) } as RequestInit & { dispatcher: Agent } : init) }
 export async function POST(request: NextRequest) {
   const requestId = crypto.randomUUID()
   const originError = requireSameOrigin(request); if (originError) return originError
