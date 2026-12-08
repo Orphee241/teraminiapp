@@ -8,7 +8,8 @@ describe('Michelle production contract', () => {
     expect(source).toContain("Michelle est momentanément indisponible.")
     expect(source).toContain('response.ok && reply')
     expect(source).toContain("previous_messages")
-    expect(source).toContain("'documents:self', 'orders:self'")
+    expect(source).toContain('michelleRequest')
+    expect(source).toContain('x-michelle-request-id')
     expect(source).not.toContain("'teraminiapp:tools'")
   })
 
