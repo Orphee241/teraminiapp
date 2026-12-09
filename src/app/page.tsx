@@ -253,17 +253,20 @@ export default function HomePage() {
   }
 
   useEffect(() => { if (!michelleOpen || !initData) return; let cancelled = false; fetch('/api/conversations', { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(data => { if (!cancelled && data?.messages) setChatMessages(data.messages.map((item: { id: string; role: 'user' | 'assistant'; text: string; sent_at: string }) => ({ id: item.id, role: item.role, text: item.text, sentAt: item.sent_at }))) }).catch(() => undefined); return () => { cancelled = true } }, [michelleOpen, initData])
-  useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }) }, [michelleOpen, chatMessages, chatBusy])
+  const updateFloatingDate = (container: HTMLDivElement) => {
+    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-message-date]'))
+    const current = rows.filter(row => row.offsetTop <= container.scrollTop + 36).at(-1)
+    setFloatingDate(current?.dataset.messageDate || messageDateLabel(chatMessages.at(-1)?.sentAt))
+  }
 
   const handleChatScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const container = event.currentTarget
-    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-message-date]'))
-    const current = rows.filter(row => row.offsetTop <= container.scrollTop + 36).at(-1)
-    const label = current?.dataset.messageDate || ''
-    setFloatingDate(label)
+    updateFloatingDate(container)
     if (floatingDateTimer.current) window.clearTimeout(floatingDateTimer.current)
     floatingDateTimer.current = window.setTimeout(() => setFloatingDate(''), 800)
   }
+
+  useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) { node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }); window.requestAnimationFrame(() => updateFloatingDate(node)) } }, [michelleOpen, chatMessages, chatBusy])
 
   const categoryFromDocument = (document: EditableDocument | null): DocumentCategory => { try { const parsed = document?.notes ? (typeof document.notes === 'string' ? JSON.parse(document.notes) : document.notes) : {}; const value = String(parsed.service_type || '').toLowerCase(); return value.includes('vente') && value.includes('prestation') ? 'prestation_vente' : value.includes('vente') ? 'vente' : 'prestation' } catch { return 'prestation' } }
   const openCreate = (kind: DocumentKind, document: EditableDocument | null = null) => { const values = documentFormValues(document); setDocumentKind(kind); setDocumentCategory(categoryFromDocument(document)); setEditingDocument(document); setSeededDocument(null); setLineItems(values.items); setMessage(''); setFormOpen(true) }
