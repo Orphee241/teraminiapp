@@ -43,7 +43,7 @@ const messageDateLabel = (value?: string) => {
   if (difference === 0) return "Aujourd’hui"
   if (difference === 1) return 'Hier'
   if (difference === 2) return 'Avant-hier'
-  return date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long' })
 }
 const paymentBusinessMessage = (status: string, fallback?: string) => {
   const value = status.toUpperCase()
