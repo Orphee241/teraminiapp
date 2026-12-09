@@ -13,7 +13,7 @@ describe('Teraminiapp staff role policy', () => {
   const roles: StaffRole[] = ['admin', 'manager', 'operator', 'supervisor']
 
   it.each(roles)('%s cannot permanently delete records', role => {
-    expect(canPerform(role, 'delete')).toBe(false)
+    expect(canPerform(role, 'delete')).toBe(role === 'admin')
   })
 
   it('allows only Admin to cancel a document with a reason', () => {

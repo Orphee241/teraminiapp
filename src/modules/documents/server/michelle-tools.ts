@@ -7,6 +7,8 @@ import { notificationRecipientsForOwner } from '../../teams/server/repository'
 import { enqueueTelegramNotificationForRecipients } from '../../notifications/server/repository'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
 
+const librevilleDay = (value: Date | string) => { const date = typeof value === 'string' ? new Date(value) : value; const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Libreville', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date); return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}` }
+
 function base() { return configuredServiceUrl(process.env.INVOICE_API_URL) }
 function key() { return process.env.INVOICE_API_KEY || '' }
 
@@ -67,8 +69,8 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   let reserved = false
   if (!internal) {
     const existing = await listDocumentsForMichelle(owner, { type }) as { documents?: Array<{ created_at?: string }> }
-    const today = new Date().toISOString().slice(0, 10)
-    const used = Array.isArray(existing.documents) ? existing.documents.filter(item => String(item.created_at || '').slice(0, 10) === today).length : 0
+    const today = librevilleDay(new Date())
+    const used = Array.isArray(existing.documents) ? existing.documents.filter(item => librevilleDay(String(item.created_at || '')) === today).length : 0
     if (used >= DAILY_FREE_DOCUMENT_LIMITS[type]) {
       if (await availableDocumentCredits(owner) < 1 || !(reserved = await reserveDocumentCredit(owner))) return { ok: false as const, code: 'DOCUMENT_PACK_REQUIRED' as const, error: `Votre génération gratuite de ${type} est déjà utilisée aujourd’hui.` }
     }

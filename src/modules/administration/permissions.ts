@@ -3,7 +3,7 @@ export type StaffRole = typeof STAFF_ROLES[number]
 export type StaffAction = 'read' | 'create' | 'update' | 'delete' | 'cancel' | 'assign-role'
 
 const permissions: Record<StaffRole, ReadonlySet<StaffAction>> = {
-  admin: new Set<StaffAction>(['read', 'create', 'update', 'cancel', 'assign-role']),
+  admin: new Set<StaffAction>(['read', 'create', 'update', 'delete', 'cancel', 'assign-role']),
   manager: new Set<StaffAction>(['read', 'create', 'update', 'assign-role']),
   operator: new Set<StaffAction>(['read', 'create', 'update']),
   supervisor: new Set<StaffAction>(['read']),

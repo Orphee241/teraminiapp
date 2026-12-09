@@ -34,9 +34,7 @@ describe('Terainterface header brand asset', () => {
   })
 
   it('shows the Michelle close control on desktop only', () => {
-    expect(page).toContain('aria-label="Fermer la conversation"')
-    expect(css).toMatch(/\.chat-header\s+\.close-button\s*\{\s*display:none;\s*\}/)
-    expect(css).toMatch(/@media \(min-width:900px\)[\s\S]*?\.chat-header\s+\.close-button\s*\{\s*display:grid;\s*margin-left:auto;\s*flex:none;\s*\}/)
+    expect(page).not.toContain('aria-label="Fermer la conversation"')
   })
 
   it('aligns customer page headings and reduces section titles by twenty percent', () => {

@@ -23,8 +23,8 @@ let profileSchemaReady: Promise<void> | null = null
 export async function ensureProfileSchema() {
   if (profileSchemaReady) return profileSchemaReady
   profileSchemaReady = (async () => {
-    await query(`CREATE TABLE IF NOT EXISTS miniapp_profiles (telegram_id TEXT PRIMARY KEY, username TEXT NOT NULL DEFAULT '', first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', language_code TEXT NOT NULL DEFAULT '', photo_url TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', company_name TEXT NOT NULL DEFAULT '', nif TEXT NOT NULL DEFAULT '', rccm TEXT NOT NULL DEFAULT '', logo_url TEXT NOT NULL DEFAULT '', brand_color TEXT NOT NULL DEFAULT '#D71920', country_code TEXT NOT NULL DEFAULT '', country_name TEXT NOT NULL DEFAULT '', phone_country_code TEXT NOT NULL DEFAULT '', currency_code TEXT NOT NULL DEFAULT '', last_app_visit_at TEXT NOT NULL DEFAULT '', is_online INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`)
-    for (const column of ["company_name TEXT NOT NULL DEFAULT ''", "nif TEXT NOT NULL DEFAULT ''", "rccm TEXT NOT NULL DEFAULT ''", "logo_url TEXT NOT NULL DEFAULT ''", "brand_color TEXT NOT NULL DEFAULT '#D71920'", "country_code TEXT NOT NULL DEFAULT ''", "country_name TEXT NOT NULL DEFAULT ''", "phone_country_code TEXT NOT NULL DEFAULT ''", "currency_code TEXT NOT NULL DEFAULT ''", "last_app_visit_at TEXT NOT NULL DEFAULT ''", "is_online INTEGER NOT NULL DEFAULT 0"]) {
+    await query(`CREATE TABLE IF NOT EXISTS miniapp_profiles (telegram_id TEXT PRIMARY KEY, username TEXT NOT NULL DEFAULT '', first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', language_code TEXT NOT NULL DEFAULT '', photo_url TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', company_name TEXT NOT NULL DEFAULT '', nif TEXT NOT NULL DEFAULT '', rccm TEXT NOT NULL DEFAULT '', logo_url TEXT NOT NULL DEFAULT '', brand_color TEXT NOT NULL DEFAULT '#D71920', country_code TEXT NOT NULL DEFAULT '', country_name TEXT NOT NULL DEFAULT '', phone_country_code TEXT NOT NULL DEFAULT '', currency_code TEXT NOT NULL DEFAULT '', custom_taxes TEXT NOT NULL DEFAULT '[]', last_app_visit_at TEXT NOT NULL DEFAULT '', is_online INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`)
+    for (const column of ["company_name TEXT NOT NULL DEFAULT ''", "nif TEXT NOT NULL DEFAULT ''", "rccm TEXT NOT NULL DEFAULT ''", "logo_url TEXT NOT NULL DEFAULT ''", "brand_color TEXT NOT NULL DEFAULT '#D71920'", "country_code TEXT NOT NULL DEFAULT ''", "country_name TEXT NOT NULL DEFAULT ''", "phone_country_code TEXT NOT NULL DEFAULT ''", "custom_taxes TEXT NOT NULL DEFAULT '[]'", "last_app_visit_at TEXT NOT NULL DEFAULT ''", "is_online INTEGER NOT NULL DEFAULT 0"]) {
       try { await query(`ALTER TABLE miniapp_profiles ADD COLUMN ${column}`) } catch { /* Existing deployments already have this profile column. */ }
     }
   })().catch(error => { profileSchemaReady = null; throw error })
@@ -40,7 +40,7 @@ export async function upsertProfile(profile: Record<string, string>) {
 
 export async function getProfile(telegramId: string) {
   await ensureProfileSchema()
-  const rows = await query('SELECT telegram_id,username,first_name,last_name,language_code,photo_url,email,phone,address,company_name,nif,rccm,logo_url,brand_color,country_code,country_name,phone_country_code,currency_code FROM miniapp_profiles WHERE telegram_id=?1 LIMIT 1', [telegramId])
+  const rows = await query('SELECT telegram_id,username,first_name,last_name,language_code,photo_url,email,phone,address,company_name,nif,rccm,logo_url,brand_color,country_code,country_name,phone_country_code,currency_code,custom_taxes FROM miniapp_profiles WHERE telegram_id=?1 LIMIT 1', [telegramId])
   const profile = rows[0] || { telegram_id: telegramId, username: '', first_name: '', last_name: '', language_code: '', photo_url: '', email: '', company_name: '', phone: '', address: '', nif: '', rccm: '', logo_url: '', brand_color: '#D71920', country_code: '', country_name: '', phone_country_code: '', currency_code: '' }
   const storedLogo = String(profile.logo_url || '')
   const key = ownedLogoKey(telegramId, storedLogo)
@@ -60,7 +60,7 @@ export async function updateProfile(telegramId: string, profile: Record<string, 
 }
 export async function updateProfileFields(telegramId: string, fields: Record<string, string>) {
   await ensureProfileSchema()
-  const allowed = ['company_name', 'phone', 'address', 'nif', 'rccm', 'logo_url', 'brand_color', 'country_code']
+  const allowed = ['company_name', 'phone', 'address', 'nif', 'rccm', 'logo_url', 'brand_color', 'custom_taxes', 'country_code']
   let entries = Object.entries(fields).filter(([key, value]) => allowed.includes(key) && typeof value === 'string')
   if (!entries.length) return getProfile(telegramId)
   const next = { ...fields }

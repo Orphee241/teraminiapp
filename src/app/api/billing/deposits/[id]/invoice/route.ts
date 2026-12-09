@@ -11,7 +11,9 @@ function buildInvoicePdf(payment: { deposit_id: string; pack_code: string; docum
   // Keep this payment receipt on the same visual system as the official
   // devis/facture renderer: branded header, issuer/client blocks, rounded
   // line-item table, emphasized net payable amount and footer.
-  const date = new Date(payment.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
+  const LibrevilleTimeZone = 'Africa/Libreville'
+const formatInvoiceDate = (value: Date | string) => new Intl.DateTimeFormat('fr-FR', { timeZone: LibrevilleTimeZone, dateStyle: 'medium', timeStyle: 'short' }).format(typeof value === 'string' ? new Date(value) : value)
+  const date = formatInvoiceDate(payment.created_at)
   const total = `${payment.amount.toLocaleString('fr-FR')} ${payment.currency}`
   const text = (value: string, x: number, y: number, size = 10, font = '/F1') => `${font} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${pdfText(value)}) Tj`
   const rect = (x: number, y: number, width: number, height: number, color: string) => `${color} sc ${x} ${y} ${width} ${height} re f`

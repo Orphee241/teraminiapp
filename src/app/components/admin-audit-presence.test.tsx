@@ -30,7 +30,9 @@ describe('presence, audit and cancellation contracts', () => {
     expect(adminRepo).toContain('actor_name')
     expect(adminRoute).toContain('staff.role.assign')
     expect(invoice).toContain("downloadDisabled={selected.statut === 'annule'}")
-    expect(invoice).toContain('watermarkText={selected.statut === \'annule\' ? \'ANNULÉ\' : undefined}')  })
+    expect(invoice).toContain("watermarkText={selected.statut === 'annule' ? (selected.type_document === 'facture' || archiveKind === 'facture' ? 'ANNULÉE' : 'ANNULÉ') : undefined}")
+  })
+
   it('replaces archive deletion with role-gated cancellation and reason', () => {
     expect(invoice).toContain("method: 'POST'")
     expect(invoice).toContain('owner_telegram_id')

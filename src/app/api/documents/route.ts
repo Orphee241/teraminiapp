@@ -75,8 +75,9 @@ async function dailyDocumentUsage(owner: string, documentType: 'devis' | 'factur
     const response = await fetch(`${base}${path}`, { headers: { 'x-api-key': apiKey(), ...proof }, cache: 'no-store', signal: requestTimeout(10_000) })
     if (!response.ok) return null
     const payload = await response.json().catch(() => ({})) as { documents?: Array<{ created_at?: string }> }
-    const today = new Date().toISOString().slice(0, 10)
-    return Array.isArray(payload.documents) ? payload.documents.filter(document => String(document.created_at || '').slice(0, 10) === today).length : 0
+    const dateForTimeZone = (value: Date | string, timeZone = 'Africa/Libreville') => { const date = typeof value === 'string' ? new Date(value) : value; return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) }
+    const today = dateForTimeZone(new Date())
+    return Array.isArray(payload.documents) ? payload.documents.filter(document => dateForTimeZone(String(document.created_at || '')) === today).length : 0
   } catch { return null }
 }
 

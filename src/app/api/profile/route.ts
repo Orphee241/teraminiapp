@@ -33,6 +33,7 @@ export async function PUT(request: NextRequest) {
     for (const key of ['company_name', 'phone', 'address', 'nif', 'rccm', 'logo_url', 'brand_color', 'country_code']) {
       if (Object.prototype.hasOwnProperty.call(body, key)) profileFields[key] = boundedText(body[key], key === 'company_name' ? 160 : key === 'phone' ? 40 : key === 'address' ? 240 : key === 'nif' ? 80 : key === 'rccm' ? 120 : key === 'country_code' ? 2 : key === 'logo_url' ? 500 : 7)
     }
+    if (body.custom_taxes !== undefined) { if (!Array.isArray(body.custom_taxes) || body.custom_taxes.length > 20 || body.custom_taxes.some((tax: any) => !tax || typeof tax.name !== 'string' || !tax.name.trim() || !Number.isFinite(Number(tax.percentage)) || Number(tax.percentage) <= 0 || Number(tax.percentage) > 100)) return NextResponse.json({ error: 'Taxes invalides.' }, { status: 400 }); profileFields.custom_taxes = JSON.stringify(body.custom_taxes.map((tax: any) => ({ name: boundedText(tax.name, 80), percentage: String(Number(tax.percentage)) }))) }
     const profile = await updateProfileFields(userId, profileFields)
     return NextResponse.json({ profile })
   } catch (error) {
