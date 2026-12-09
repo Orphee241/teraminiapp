@@ -266,7 +266,7 @@ export default function HomePage() {
     floatingDateTimer.current = window.setTimeout(() => setFloatingDate(''), 800)
   }
 
-  useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) { node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }); window.requestAnimationFrame(() => updateFloatingDate(node)) } }, [michelleOpen, chatMessages, chatBusy])
+  useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }) }, [michelleOpen, chatMessages, chatBusy])
 
   const categoryFromDocument = (document: EditableDocument | null): DocumentCategory => { try { const parsed = document?.notes ? (typeof document.notes === 'string' ? JSON.parse(document.notes) : document.notes) : {}; const value = String(parsed.service_type || '').toLowerCase(); return value.includes('vente') && value.includes('prestation') ? 'prestation_vente' : value.includes('vente') ? 'vente' : 'prestation' } catch { return 'prestation' } }
   const openCreate = (kind: DocumentKind, document: EditableDocument | null = null) => { const values = documentFormValues(document); setDocumentKind(kind); setDocumentCategory(categoryFromDocument(document)); setEditingDocument(document); setSeededDocument(null); setLineItems(values.items); setMessage(''); setFormOpen(true) }
