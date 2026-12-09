@@ -34,6 +34,37 @@ export async function listMessages(userId: string) {
   return { conversation, messages: await query('SELECT id,role,text,sent_at,edited_at,deleted_at,attachment_json FROM miniapp_messages WHERE conversation_id=?1 ORDER BY sent_at ASC LIMIT 500', [String(conversation.id)]) }
 }
 
+export async function listConversations(userId: string) {
+  await ensureConversationSchema()
+  return query("SELECT id,title,status,created_at,updated_at FROM miniapp_conversations WHERE application='terainterface-miniapp' AND tenant='terainterface' AND external_user_id=?1 ORDER BY updated_at DESC LIMIT 100", [userId])
+}
+
+export async function getConversationMessages(userId: string, conversationId: string) {
+  await ensureConversationSchema()
+  const conversations = await query("SELECT * FROM miniapp_conversations WHERE id=?1 AND application='terainterface-miniapp' AND tenant='terainterface' AND external_user_id=?2 LIMIT 1", [conversationId, userId])
+  if (!conversations[0]) throw new Error('conversation_not_found')
+  return { conversation: conversations[0], messages: await query('SELECT id,role,text,sent_at,edited_at,deleted_at,attachment_json FROM miniapp_messages WHERE conversation_id=?1 ORDER BY sent_at ASC LIMIT 500', [conversationId]) }
+}
+
+export async function createConversation(userId: string, title = 'Nouvelle conversation') {
+  await ensureConversationSchema()
+  const now = new Date().toISOString(); const id = crypto.randomUUID(); const cleanTitle = String(title).trim().slice(0, 80) || 'Nouvelle conversation'
+  await query("UPDATE miniapp_conversations SET status='archived', updated_at=?1 WHERE application='terainterface-miniapp' AND tenant='terainterface' AND external_user_id=?2 AND status='active'", [now, userId])
+  await query("INSERT INTO miniapp_conversations (id,application,tenant,external_user_id,title,status,created_at,updated_at) VALUES (?1,'terainterface-miniapp','terainterface',?2,?3,?4,'active',?3)", [id, userId, now, cleanTitle])
+  return { id, title: cleanTitle, status: 'active', created_at: now, updated_at: now }
+}
+
+export async function updateConversation(userId: string, id: string, title: string) {
+  await ensureConversationSchema()
+  return query("UPDATE miniapp_conversations SET title=?1, updated_at=?2 WHERE id=?3 AND application='terainterface-miniapp' AND tenant='terainterface' AND external_user_id=?4", [String(title).trim().slice(0, 80) || 'Nouvelle conversation', new Date().toISOString(), id, userId])
+}
+
+export async function deleteConversation(userId: string, id: string) {
+  await ensureConversationSchema()
+  await query("DELETE FROM miniapp_messages WHERE conversation_id IN (SELECT id FROM miniapp_conversations WHERE id=?1 AND external_user_id=?2)", [id, userId])
+  return query("DELETE FROM miniapp_conversations WHERE id=?1 AND external_user_id=?2 AND application='terainterface-miniapp' AND tenant='terainterface'", [id, userId])
+}
+
 export async function saveMessage(userId: string, role: 'user' | 'assistant', text: string, attachment?: Record<string, unknown>) {
   const clean = String(text || '').trim()
   if (!clean) throw new Error('message_required')
