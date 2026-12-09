@@ -34,7 +34,7 @@ type DocumentLine = { designation: string; quantity: string; unit_price: string 
 type DocumentFormValues = { client_name: string; client_phone: string; client_address: string; client_nif: string; client_rccm: string; items: DocumentLine[] }
 const PAYMENT_DEADLINE_MS = 30_000
 const paymentStatusLabel = (status: string) => { const value = status.toUpperCase(); if (value === 'COMPLETED' || value === 'SUCCESS') return 'Succès'; if (['FAILED', 'FAILURE', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(value)) return 'Échec'; if (['PENDING', 'PROCESSING', 'ACCEPTED'].includes(value)) return 'En cours'; return status }
-function cleanMichelleText(text: string) { return text.replace(/\\*\\*/g, '') }
+function cleanMichelleText(text: string) { return text.replace(/\*\*/g, '').replace(/\*/g, '') }
 const calendarDay = (value: string | Date) => { const date = typeof value === 'string' ? new Date(value) : value; return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() }
 const messageDateLabel = (value?: string) => {
   if (!value) return ''
