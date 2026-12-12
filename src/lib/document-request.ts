@@ -1,4 +1,4 @@
-const TOP_LEVEL = new Set(['document_type','number','issue_date','issuer','client','items','vat_applied','taxes','template_profile','service_title','service_type','reference','logo_enabled','client_logo_path','persist_crm','idempotency_key','brand_color','currency'])
+const TOP_LEVEL = new Set(['document_type','number','issue_date','issuer','client','items','vat_applied','tax_enabled','tax_rate','template_profile','service_title','service_type','reference','logo_enabled','client_logo_path','persist_crm','idempotency_key','brand_color','currency'])
 const PARTY_FIELDS = new Set(['name','company','address','phone','tax_id','rccm'])
 const PROTOTYPE_KEYS = new Set(['__proto__','constructor','prototype'])
 
@@ -39,8 +39,10 @@ export function sanitizeDocumentRequest(input: unknown): Record<string, unknown>
     if (typeof quantity !== 'number' || typeof unitPrice !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000 || !Number.isInteger(unitPrice) || unitPrice < 1 || unitPrice > 2_000_000_000) throw new Error('document_schema_invalid')
     return { designation, quantity, unit_price: unitPrice }
   })
-  for (const key of ['vat_applied','logo_enabled','persist_crm'] as const) if (source[key] !== undefined) { if (typeof source[key] !== 'boolean') throw new Error('document_schema_invalid'); output[key] = source[key] }
-  if (source.taxes !== undefined) { if (!Array.isArray(source.taxes) || source.taxes.length > 20) throw new Error('document_schema_invalid'); output.taxes = source.taxes.map(tax => { const row = plainRecord(tax); const name = boundedString(row.name, 80, true); const percentage = Number(row.percentage); if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) throw new Error('document_schema_invalid'); return { name, percentage } }) }
+  for (const key of ['vat_applied','tax_enabled','logo_enabled','persist_crm'] as const) if (source[key] !== undefined) { if (typeof source[key] !== 'boolean') throw new Error('document_schema_invalid'); output[key] = source[key] }
+  if (source.tax_rate !== undefined) { const rate = source.tax_rate; if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0 || rate > 100) throw new Error('document_schema_invalid'); output.tax_rate = rate }
+  if (output.tax_enabled === true && !(typeof output.tax_rate === 'number' && output.tax_rate > 0)) throw new Error('document_schema_invalid')
+  if (output.tax_enabled !== true && output.tax_rate !== undefined && output.tax_rate !== 0) throw new Error('document_schema_invalid')
   if (source.template_profile !== undefined) output.template_profile = boundedString(source.template_profile, 120)
   if (source.brand_color !== undefined) { const color = boundedString(source.brand_color, 7); if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('document_schema_invalid'); output.brand_color = color }
   if (source.currency !== undefined) { const currency = boundedString(source.currency, 3); if (!/^[A-Z]{3}$/.test(currency)) throw new Error('document_schema_invalid'); output.currency = currency }

@@ -16,4 +16,24 @@ describe('buildDocumentPayload', () => {
       ],
     })
   })
+
+  it('maps an active custom tax total to the Invoice API tax contract', () => {
+    const payload = buildDocumentPayload({ document_type: 'devis', tax_enabled: true, tax_rate: 18, vat_applied: true }, [
+      { designation: 'Installation', quantity: 1, unit_price: 15000 },
+    ])
+
+    expect(payload).toEqual({
+      document_type: 'devis',
+      tax_enabled: true,
+      tax_rate: 18,
+      vat_applied: true,
+      items: [{ designation: 'Installation', quantity: 1, unit_price: 15000 }],
+    })
+  })
+
+  it('rejects the obsolete taxes array that the Invoice API does not accept', () => {
+    expect(() => buildDocumentPayload({ document_type: 'devis', taxes: [{ name: 'TVA', percentage: 18 }] }, [
+      { designation: 'Installation', quantity: 1, unit_price: 15000 },
+    ])).toThrow('document_schema_invalid')
+  })
 })
