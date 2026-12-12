@@ -6,6 +6,10 @@ describe('categoryFromDocument', () => {
     expect(categoryFromDocument({ service_type: 'prestation_vente' })).toBe('prestation_vente')
   })
 
+  it('normalizes the displayed prestation and sale label from API', () => {
+    expect(categoryFromDocument({ service_type: 'Prestation + vente' })).toBe('prestation_vente')
+  })
+
   it('falls back to the legacy notes value when the record has no service type', () => {
     expect(categoryFromDocument({ notes: JSON.stringify({ service_type: 'vente' }) })).toBe('vente')
   })

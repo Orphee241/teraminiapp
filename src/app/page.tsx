@@ -288,6 +288,7 @@ export default function HomePage() {
 
   useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }) }, [michelleOpen, chatMessages, chatBusy])
 
+  const categoryFromDocument = (document: EditableDocument | null): DocumentCategory => { const source = document as (EditableDocument & { service_type?: string }) | null; return source?.service_type ? getCategoryFromDocument(source) : getCategoryFromDocument(document) }
   const openCreate = (kind: DocumentKind, document: EditableDocument | null = null) => { const values = documentFormValues(document); setDocumentKind(kind); setDocumentCategory(categoryFromDocument(document)); setEditingDocument(document); setSeededDocument(null); setLineItems(values.items); setMessage(''); setFormOpen(true) }
   const openInvoiceFromQuote = (document: { id: number; type_document: string; numero: string; montant: number; notes?: string; service_type?: string }) => { const seed: EditableDocument = { ...document }; const values = documentFormValues(seed); setDocumentKind('facture'); setDocumentCategory(categoryFromDocument(seed)); setEditingDocument(null); setSeededDocument(seed); setLineItems(values.items); setMessage(''); setFormOpen(true) }
   const closeForm = () => { if (!busy) { setFormOpen(false); setSeededDocument(null) } }

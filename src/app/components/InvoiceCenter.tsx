@@ -11,7 +11,7 @@ type DocumentKind = 'devis' | 'facture'
 type DocumentRecord = { id: number; type_document: string; numero: string; statut: string; montant: number; notes?: string; service_type?: string; created_at?: string; publisher_name?: string; owner_telegram_id?: string; cancellation_reason?: string }
 
 const LIBREVILLE_TIME_ZONE = 'Africa/Libreville'
-const formatLibrevilleDateTime = (value?: string) => { if (!value) return 'Date indisponible'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Date indisponible' : new Intl.DateTimeFormat('fr-FR', { timeZone: LIBREVILLE_TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' }).format(date) }
+const formatLibrevilleDateTime = (value?: string) => { if (!value) return 'Date indisponible'; const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? `${value.replace(' ', 'T')}Z` : value; const date = new Date(normalized); return Number.isNaN(date.getTime()) ? 'Date indisponible' : new Intl.DateTimeFormat('fr-FR', { timeZone: LIBREVILLE_TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' }).format(date) }
 
 const formatPublishedAt = (value?: string) => formatLibrevilleDateTime(value)
 
@@ -100,7 +100,13 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || data.detail || `Impossible de charger vos ${kindLabel(nextKind)}.`)
       if (requestId === loadRequestId.current) {
-        const nextDocuments = Array.isArray(data.documents) ? data.documents : []
+        const nextDocuments = Array.isArray(data.documents) ? data.documents.map((document: DocumentRecord) => {
+          if (document.service_type) return document
+          try {
+            const notes = typeof document.notes === 'string' ? JSON.parse(document.notes || '{}') : document.notes || {}
+            return { ...document, service_type: (notes as { service_type?: string }).service_type }
+          } catch { return document }
+        }) : []
         archiveCache.current.set(cacheKey, { documents: nextDocuments, expiresAt: Date.now() + cacheTtlMs })
         setDocuments(nextDocuments)
       }

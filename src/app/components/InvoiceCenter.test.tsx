@@ -52,6 +52,40 @@ describe('InvoiceCenter archive performance contract', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain(`document_type=${kind}`)
   })
 
+  it('treats database UTC timestamps as UTC before displaying Libreville time', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [{ ...documentRow, created_at: '2026-12-12 14:08:00' }] }), { status: 200 })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { findByRole } = render(<InvoiceCenter initData="telegram-init-data" onClose={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    expect(await findByRole('button', { name: /DEV-TEST-42.*15 000 FCFA.*12 déc\. 2026, 15:08/i })).toBeInTheDocument()
+  })
+
+  it('uses the archive service_type field when creating an invoice from a quote', async () => {
+    const quote = { ...documentRow, service_type: 'Prestation + vente', notes: JSON.stringify({ items: [{ designation: 'Vente test', quantity: 1, unit_price: 25000 }] }) }
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [quote] }), { status: 200 })))
+    const onCreateFromQuote = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<InvoiceCenter initData="telegram-init-data" onClose={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} onCreateFromQuote={onCreateFromQuote} />)
+    await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    await user.click(await screen.findByRole('button', { name: /DEV-TEST-42/i }))
+    await user.click(await screen.findByRole('button', { name: 'Générer la facture' }))
+    expect(onCreateFromQuote).toHaveBeenCalledWith(expect.objectContaining({ service_type: 'Prestation + vente' }))
+  })
+
+  it('falls back to service_type persisted in notes when archive rows omit the direct field', async () => {
+    const quote = { ...documentRow, notes: JSON.stringify({ items: [{ designation: 'Service', quantity: 1, unit_price: 1000 }], service_type: 'Prestation + vente' }) }
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [quote] }), { status: 200 })))
+    const onCreateFromQuote = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<InvoiceCenter initData="telegram-init-data" onClose={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} onCreateFromQuote={onCreateFromQuote} />)
+    await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    await user.click(await screen.findByRole('button', { name: /DEV-TEST-42/i }))
+    await user.click(await screen.findByRole('button', { name: 'Générer la facture' }))
+    expect(onCreateFromQuote).toHaveBeenCalledWith(expect.objectContaining({ service_type: 'Prestation + vente' }))
+  })
+
   it('uses the host back action to return from archive to hub, then to services', async () => {
     const onClose = vi.fn()
     let back: () => void = () => undefined
@@ -169,7 +203,7 @@ describe('InvoiceCenter archive performance contract', () => {
     await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
     await user.click(await screen.findByRole('button', { name: /DEV-TEST-42/i }))
     await user.click(await screen.findByRole('button', { name: /générer la facture/i }))
-    expect(onCreateFromQuote).toHaveBeenCalledWith(documentRow)
+    expect(onCreateFromQuote).toHaveBeenCalledWith(expect.objectContaining(documentRow))
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
