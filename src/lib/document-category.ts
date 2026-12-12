@@ -7,13 +7,10 @@ type DocumentSource = {
 
 function normalizeCategory(value: unknown): DocumentCategory | null {
   const normalized = String(value || '').trim().toLowerCase()
-  const compact = normalized.replace(/[\s+_-]+/g, '')
-  if (compact === 'prestationvente') return 'prestation_vente'
-  if (compact === 'vente') return 'vente'
-  if (compact === 'prestation') return 'prestation'
-  if (compact.includes('prestation') && compact.includes('vente')) return 'prestation_vente'
-  if (compact.includes('vente')) return 'vente'
-  if (compact.includes('prestation')) return 'prestation'
+  if (normalized === 'prestation' || normalized === 'vente' || normalized === 'prestation_vente') return normalized
+  if (normalized.includes('vente') && normalized.includes('prestation')) return 'prestation_vente'
+  if (normalized.includes('vente')) return 'vente'
+  if (normalized.includes('prestation')) return 'prestation'
   return null
 }
 
