@@ -8,7 +8,7 @@ import { canPerform, type StaffRole } from '../../modules/administration/permiss
 import { Archive, FilePlus2, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 
 type DocumentKind = 'devis' | 'facture'
-type DocumentRecord = { id: number; type_document: string; numero: string; statut: string; montant: number; notes?: string; created_at?: string; publisher_name?: string; owner_telegram_id?: string; cancellation_reason?: string }
+type DocumentRecord = { id: number; type_document: string; numero: string; statut: string; montant: number; notes?: string; service_type?: string; created_at?: string; publisher_name?: string; owner_telegram_id?: string; cancellation_reason?: string }
 
 const LIBREVILLE_TIME_ZONE = 'Africa/Libreville'
 const formatLibrevilleDateTime = (value?: string) => { if (!value) return 'Date indisponible'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Date indisponible' : new Intl.DateTimeFormat('fr-FR', { timeZone: LIBREVILLE_TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' }).format(date) }
