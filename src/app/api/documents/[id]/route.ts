@@ -90,6 +90,37 @@ export async function DELETE() {
   return NextResponse.json({ error: 'La suppression définitive est désactivée. Utilisez l’annulation avec motif.' }, { status: 403 })
 }
 
+export async function POST_CREDIT_NOTE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const originError = requireSameOrigin(request); if (originError) return originError
+  const auth = await authenticate(request)
+  if (auth.response) return auth.response
+  const owner = String(auth.user?.id || '')
+  const id = (await params).id
+  if (!validDocumentId(id)) return NextResponse.json({ error: 'Facture introuvable.' }, { status: 404 })
+  if (await staffPermission(owner, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut créer un avoir.' }, { status: 403 })
+  if (!takeRateLimit(`document-credit-note:user:${owner}`, 5, 60_000)) return NextResponse.json({ error: 'Trop de demandes rapprochées.' }, { status: 429 })
+  let body: unknown
+  try { body = await readBoundedJson(request, 4096) } catch (error) { return bodyFailure(error) }
+  const record = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null
+  const reason = String(record?.reason || '').trim()
+  const allowed = new Set(['Erreur sur le montant', 'Mauvais client', 'Facture en double', 'Client ne veut plus / Service annulé'])
+  if (!record || Number(record.invoice_id) !== Number(id) || !allowed.has(reason)) return NextResponse.json({ error: 'Choisis un motif valide pour annuler.' }, { status: 400 })
+  const path = `/v1/documents/${id}/credit-note?owner_telegram_id=${encodeURIComponent(owner)}`
+  const bodyText = JSON.stringify({ invoice_id: Number(id), reason })
+  const ownerProof = invoiceOwnerHeaders(owner, 'POST', path, bodyText)
+  const actorProof = invoiceActorHeaders(owner, owner, 'POST', path, bodyText)
+  try {
+    const base = apiBase(); const key = process.env.INVOICE_API_KEY || ''
+    if (!base || !key) return NextResponse.json({ error: 'Service de documents non configuré.' }, { status: 503 })
+    const response = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, ...ownerProof, ...actorProof }, body: bodyText, cache: 'no-store', signal: requestTimeout(12_000) })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) return NextResponse.json({ error: response.status === 409 ? 'Cette facture a déjà été annulée ou ne peut plus l’être.' : payload.detail || 'Création de l’avoir impossible.' }, { status: response.status })
+    invalidateDocumentLists(owner)
+    try { await recordAuditEvent({ actorId: owner, actorRole: 'admin', action: 'invoice.credit_note.issue', targetType: 'document', targetId: id, reason }) } catch { /* audit failure must not undo the committed document */ }
+    return NextResponse.json(payload)
+  } catch { return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 }) }
+}
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const originError = requireSameOrigin(request); if (originError) return originError
   const auth = await authenticate(request)

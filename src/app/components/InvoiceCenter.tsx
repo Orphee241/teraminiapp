@@ -7,7 +7,8 @@ import './invoice-bulk-selection.css'
 import { canPerform, type StaffRole } from '../../modules/administration/permissions'
 import { Archive, FilePlus2, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 
-type DocumentKind = 'devis' | 'facture'
+type DocumentKind = 'devis' | 'facture' | 'avoir'
+type EditableDocumentKind = Exclude<DocumentKind, 'avoir'>
 type DocumentRecord = { id: number; type_document: string; numero: string; statut: string; montant: number; notes?: string; service_type?: string; created_at?: string; publisher_name?: string; owner_telegram_id?: string; cancellation_reason?: string }
 
 const LIBREVILLE_TIME_ZONE = 'Africa/Libreville'
@@ -24,7 +25,7 @@ const publishedBy = (document: DocumentRecord, initData: string) => {
   } catch { return 'Vous' }
 }
 
-export default function InvoiceCenter({ initData, staffRole = null, onClose, onCreate, onEdit, onCreateFromQuote, onBackReady = () => undefined, archiveRefresh = null }: { initData: string; staffRole?: StaffRole | null; onClose: () => void; onCreate: (kind?: DocumentKind) => void; onEdit: (kind?: DocumentKind, document?: DocumentRecord) => void; onCreateFromQuote?: (document: DocumentRecord) => void; onBackReady?: (handler: () => void) => void; archiveRefresh?: { kind: DocumentKind; key: number } | null }) {
+export default function InvoiceCenter({ initData, staffRole = null, onClose, onCreate, onEdit, onCreateFromQuote, onBackReady = () => undefined, archiveRefresh = null }: { initData: string; staffRole?: StaffRole | null; onClose: () => void; onCreate: (kind?: EditableDocumentKind) => void; onEdit: (kind?: EditableDocumentKind, document?: DocumentRecord) => void; onCreateFromQuote?: (document: DocumentRecord) => void; onBackReady?: (handler: () => void) => void; archiveRefresh?: { kind: DocumentKind; key: number } | null }) {
   const [screen, setScreen] = useState<'hub' | 'list'>('hub')
   const [archiveKind, setArchiveKind] = useState<DocumentKind>('devis')
   const [documents, setDocuments] = useState<DocumentRecord[]>([])
@@ -55,8 +56,9 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
   const archiveCache = useRef(new Map<string, { documents: DocumentRecord[]; expiresAt: number }>())
   const cacheTtlMs = 30_000
 
-  const kindLabel = (kind: DocumentKind) => kind === 'devis' ? 'devis' : 'facture'
-  const kindTitle = (kind: DocumentKind) => kind === 'devis' ? 'Devis' : 'Facture'
+  const kindLabel = (kind: DocumentKind) => kind === 'devis' ? 'devis' : kind === 'facture' ? 'facture' : 'avoir'
+  const editableKind = (kind: DocumentKind): EditableDocumentKind => kind === 'devis' ? 'devis' : 'facture'
+  const kindTitle = (kind: DocumentKind) => kind === 'devis' ? 'Devis' : kind === 'facture' ? 'Facture' : 'Avoir'
   const matchesKind = (document: DocumentRecord, kind: DocumentKind) => {
     const value = String(document.type_document || '').toLowerCase()
     return value === kind || value === `document_${kind}` || value.includes(kind)
@@ -68,6 +70,10 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
   const pageDocuments = visibleDocuments.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const onBack = () => handleBack.current()
+  const isCreditNote = (document: DocumentRecord) => document.type_document.toLowerCase() === 'avoir'
+  const isIssuedInvoice = (document: DocumentRecord) => document.type_document.toLowerCase() === 'facture' && ['genere', 'facture_envoyee', 'envoye', 'payee', 'paye'].includes(document.statut.toLowerCase())
+  const hasCreditNote = (invoice: DocumentRecord) => documents.some((document: DocumentRecord) => isCreditNote(document) && Number((() => { try { return JSON.parse(document.notes || '{}').invoice_id } catch { return 0 } })()) === invoice.id)
+  const openCancelInvoice = (document: DocumentRecord) => { setMenu(null); setCancelTarget(document); setCancelReason(''); setError('') }
   useEffect(() => {
     handleBack.current = () => {
       if (bulkDeleteConfirmation) { setBulkDeleteConfirmation(false); return }
@@ -192,12 +198,12 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
       const data = await response.json().catch(() => ({}))
       if (response.ok) {
         const complete = (data.document || data) as DocumentRecord
-        onEdit(archiveKind, { ...document, ...complete })
+        onEdit(editableKind(archiveKind), { ...document, ...complete })
       } else {
-        onEdit(archiveKind, document)
+        onEdit(editableKind(archiveKind), document)
       }
     } catch {
-      onEdit(archiveKind, document)
+      onEdit(editableKind(archiveKind), document)
     } finally {
       setEditBusy(false)
       setMenu(null)
@@ -232,20 +238,34 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     })
     setSelectionMode(true)
   }
-  const cancelDocument = async () => {
+  const issueCreditNote = async () => {
     const target = cancelTarget
-    const reason = cancelReason.trim()
-    if (!target || !reason || cancelBusy || !canPerform(staffRole || 'supervisor', 'cancel')) return
-    setCancelBusy(true)
+    if (!target || !cancelReason.trim() || cancelBusy) { setError('Choisis un motif pour annuler.'); return }
+    setCancelBusy(true); setError('')
     try {
-      const response = await fetch(`/api/documents/${target.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ reason, owner_telegram_id: target.owner_telegram_id }) })
+      const response = await fetch(`/api/documents/${target.id}/credit-note`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ invoice_id: target.id, reason: cancelReason.trim() }) })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(payload.error || 'Annulation impossible.')
-      setDocuments(previous => previous.map(item => item.id === target.id ? { ...item, statut: 'annule', cancellation_reason: reason } : item))
-      archiveCache.current.clear()
-      setCancelTarget(null); setCancelReason(''); setMenu(null); setError('')
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Annulation impossible.') }
+      if (!response.ok) throw new Error(payload.error || 'Création de l’avoir impossible.')
+      setCancelTarget(null); setCancelReason(''); setSelected(null); setArchiveKind('avoir'); setScreen('list'); await load(search, 'avoir')
+      setError(`Facture annulée. L’avoir ${payload.credit_note?.number || ''} a été créé.`)
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Création de l’avoir impossible.') }
     finally { setCancelBusy(false) }
+  }
+
+  const cancelDocument = async () => {
+  const target = cancelTarget
+  const reason = cancelReason.trim()
+  if (!target || !reason || cancelBusy || !canPerform(staffRole || 'supervisor', 'cancel')) return
+  setCancelBusy(true)
+  try {
+    const response = await fetch(`/api/documents/${target.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ reason, owner_telegram_id: target.owner_telegram_id }) })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(payload.error || 'Annulation impossible.')
+    setDocuments(previous => previous.map(item => item.id === target.id ? { ...item, statut: 'annule', cancellation_reason: reason } : item))
+    archiveCache.current.clear()
+    setCancelTarget(null); setCancelReason(''); setMenu(null); setError('')
+  } catch (cause) { setError(cause instanceof Error ? cause.message : 'Annulation impossible.') }
+  finally { setCancelBusy(false) }
   }
 
   const removeSelected = async () => {
