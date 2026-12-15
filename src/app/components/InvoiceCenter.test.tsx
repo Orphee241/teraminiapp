@@ -229,7 +229,7 @@ describe('InvoiceCenter archive performance contract', () => {
   })
 
   it('cancels an invoice by issuing its credit note, closes the reason modal, and opens the credit-note archive', async () => {
-    const invoice = { ...documentRow, type_document: 'facture', numero: 'FAC-TEST-42' }
+    const invoice = { ...documentRow, type_document: 'document_facture', numero: 'FAC-TEST-42' }
     const creditNote = { ...documentRow, id: 99, type_document: 'avoir', numero: 'AVO-TEST-99', notes: JSON.stringify({ invoice_id: 42, items: [{ designation: 'Avoir FAC-TEST-42' }] }) }
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
