@@ -12,6 +12,8 @@ export function configuredServiceUrl(raw: string | undefined): string {
   } catch { return '' }
 }
 
+export const CREDIT_NOTE_REQUEST_TIMEOUT_MS = 45_000
+
 export function requestTimeout(milliseconds: number) {
   return AbortSignal.timeout(milliseconds)
 }

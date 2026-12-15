@@ -3,7 +3,7 @@ import { authenticate, requireSameOrigin, staffPermission, userStaffRole } from 
 import { takeRateLimit } from '../../../../../lib/rate-limit'
 import { invoiceActorHeaders, invoiceOwnerHeaders } from '../../../../../lib/invoice-owner-signature'
 import { invalidateDocumentLists } from '../../../../../lib/document-cache'
-import { configuredServiceUrl, requestTimeout } from '../../../../../lib/external-service'
+import { configuredServiceUrl, CREDIT_NOTE_REQUEST_TIMEOUT_MS, requestTimeout } from '../../../../../lib/external-service'
 import { recordAuditEvent } from '../../../../../modules/administration/server/repository'
 
 
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const ownerProof = invoiceOwnerHeaders(actor, 'POST', path, bodyText)
     const actorProof = invoiceActorHeaders(actor, actor, 'POST', path, bodyText)
-    const response = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, ...ownerProof, ...actorProof }, body: bodyText, cache: 'no-store', signal: requestTimeout(12_000) })
+    const response = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, ...ownerProof, ...actorProof }, body: bodyText, cache: 'no-store', signal: requestTimeout(CREDIT_NOTE_REQUEST_TIMEOUT_MS) })
     const payload = await response.json().catch(() => ({}))
     if (!response.ok) return NextResponse.json({ error: response.status === 409 ? 'Cette facture a déjà été annulée ou ne peut plus l’être.' : payload.detail || 'Création de l’avoir impossible.' }, { status: response.status })
     invalidateDocumentLists(actor)
