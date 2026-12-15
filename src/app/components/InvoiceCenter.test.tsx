@@ -256,6 +256,29 @@ describe('InvoiceCenter archive performance contract', () => {
     expect(screen.getByRole('status')).toHaveClass('invoice-floating-notice')
   })
 
+  it('reverses an issued credit note with a positive invoice', async () => {
+    const note = { ...documentRow, id: 55, type_document: 'avoir', numero: 'AV-TEST-55', statut: 'emis', montant: -50000 }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.startsWith('/api/documents?')) {
+        const kind = new URL(url, 'https://local').searchParams.get('document_type')
+        return Promise.resolve(new Response(JSON.stringify({ documents: kind === 'avoir' ? [note] : [] }), { status: 200 }))
+      }
+      if (url === '/api/documents/55/credit-note-reversal' && init?.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ invoice: { number: 'FAC-TEST-56' } }), { status: 200 }))
+      throw new Error(`unexpected request: ${url}`)
+    }) as unknown as typeof fetch
+    const user = userEvent.setup()
+    renderArchive(fetchMock, 'admin')
+    await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    await user.click(screen.getByRole('button', { name: 'Mes avoirs' }))
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /AV-TEST-55/i }))
+    await user.click(await screen.findByRole('button', { name: /annuler l’avoir/i }))
+    await user.type(screen.getByRole('textbox', { name: /motif d’annulation/i }), 'Erreur corrigée')
+    await user.click(screen.getByRole('button', { name: /valider l’annulation/i }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/documents/55/credit-note-reversal', expect.objectContaining({ method: 'POST', body: JSON.stringify({ credit_note_id: 55, reason: 'Erreur corrigée' }) }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/facture FAC-TEST-56 a été créée/i)
+  })
+
 
   it('shows a failed credit-note response as a floating notice without claiming success', async () => {
     const invoice = { ...documentRow, type_document: 'document_facture', numero: 'FAC-TEST-42' }

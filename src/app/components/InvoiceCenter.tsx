@@ -263,6 +263,21 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     finally { setCancelBusy(false) }
   }
 
+  const reverseCreditNote = async () => {
+    const target = cancelTarget
+    const reason = cancelReason.trim()
+    if (!target || !reason || cancelBusy) { showNotice('Saisis un motif pour annuler.'); return }
+    setCancelBusy(true); setError('')
+    try {
+      const response = await fetch(`/api/documents/${target.id}/credit-note-reversal`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ credit_note_id: target.id, reason }) })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'Création de la facture d’annulation impossible.')
+      setCancelTarget(null); setCancelReason(''); setSelected(null); archiveCache.current.clear(); setArchiveKind('facture'); setScreen('list'); await load('', 'facture')
+      showNotice(`Avoir annulé. La facture ${payload.invoice?.number || ''} a été créée.`, 'success')
+    } catch (caught) { showNotice(caught instanceof Error ? caught.message : 'Création de la facture d’annulation impossible.') }
+    finally { setCancelBusy(false) }
+  }
+
   const cancelDocument = async () => {
   const target = cancelTarget
   const reason = cancelReason.trim()
@@ -361,9 +376,9 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     </>}
 
     {selected && <div className="detail-backdrop" onMouseDown={() => setSelected(null)}><section className="detail-sheet" onMouseDown={event => event.stopPropagation()}><div className="sheet-heading"><div><p className="eyebrow accent">APERÇU</p><h2>{selected.numero}</h2></div><button className="close-button" onClick={() => setSelected(null)} aria-label="Fermer"><X size={20} /></button></div><PdfViewer src={`/api/documents/${selected.id}/pdf`} title={selected.numero} initData={initData} downloadDisabled={selected.statut === 'annule'} watermarkText={selected.statut === 'annule' ? (selected.type_document === 'facture' || archiveKind === 'facture' ? 'ANNULÉE' : 'ANNULÉ') : undefined} /><div className="publication-meta" aria-label="Informations de publication"><span>Publié par : <strong>{publishedBy(selected, initData)}</strong></span><span>Le : <strong>{formatPublishedAt(selected.created_at)}</strong></span></div>{archiveKind === 'devis' && onCreateFromQuote && selected.statut !== 'annule' && <button className="primary-button invoice-from-quote" type="button" onClick={() => { onCreateFromQuote(selected); setSelected(null) }}>Générer la facture</button>}</section></div>}
-    {menu && <div className="context-backdrop" onMouseDown={() => setMenu(null)}><section className="context-menu" onMouseDown={event => event.stopPropagation()}><p className="action-sheet-title">{menu.numero}</p>{menu.statut !== 'annule' && <button disabled={editBusy} onClick={() => void editDocument(menu)}>{editBusy ? <><span className="inline-spinner" aria-hidden="true" /> Chargement…</> : <><Pencil size={17} /> Modifier</>}</button>}{menu.statut !== 'annule' && <button className="danger-action" disabled={staffRole !== 'admin'} onClick={() => { if (staffRole === 'admin') { setCancelTarget(menu); setCancelReason(''); setMenu(null) } }}>Annuler le document</button>}</section></div>}
+    {menu && <div className="context-backdrop" onMouseDown={() => setMenu(null)}><section className="context-menu" onMouseDown={event => event.stopPropagation()}><p className="action-sheet-title">{menu.numero}</p>{menu.statut !== 'annule' && menu.type_document !== 'avoir' && <button disabled={editBusy} onClick={() => void editDocument(menu)}>{editBusy ? <><span className="inline-spinner" aria-hidden="true" /> Chargement…</> : <><Pencil size={17} /> Modifier</>}</button>}{menu.statut !== 'annule' && <button className="danger-action" disabled={staffRole !== 'admin'} onClick={() => { if (staffRole === 'admin') { setCancelTarget(menu); setCancelReason(''); setMenu(null) } }}>{menu.type_document === 'avoir' ? 'Annuler l’avoir' : 'Annuler le document'}</button>}</section></div>}
 
-   {cancelTarget && <div className="detail-backdrop confirm-backdrop" onMouseDown={() => !cancelBusy && setCancelTarget(null)}><section className="confirm-sheet confirm-sheet-compact cancel-confirm-sheet" onMouseDown={event => event.stopPropagation()}><h2>Annuler le document ?</h2><p><strong>{cancelTarget.numero}</strong></p><label className="cancel-reason-label" htmlFor="document-cancel-reason">Motif</label><textarea className="cancel-reason-input" id="document-cancel-reason" aria-label="Motif d’annulation" maxLength={1000} value={cancelReason} onChange={event => setCancelReason(event.target.value)} /><div className="confirm-actions"><button type="button" className="secondary-button" disabled={cancelBusy} onClick={() => setCancelTarget(null)}>Retour</button><button type="button" className="danger-button" disabled={cancelBusy || !cancelReason.trim()} onClick={() => void (isInvoiceDocument(cancelTarget) ? issueCreditNote() : cancelDocument())}>{cancelBusy ? 'Annulation…' : 'Valider l’annulation'}</button></div></section></div>}
+   {cancelTarget && <div className="detail-backdrop confirm-backdrop" onMouseDown={() => !cancelBusy && setCancelTarget(null)}><section className="confirm-sheet confirm-sheet-compact cancel-confirm-sheet" onMouseDown={event => event.stopPropagation()}><h2>{cancelTarget.type_document === 'avoir' ? 'Annuler l’avoir ?' : 'Annuler le document ?'}</h2><p><strong>{cancelTarget.numero}</strong></p><label className="cancel-reason-label" htmlFor="document-cancel-reason">Motif</label><textarea className="cancel-reason-input" id="document-cancel-reason" aria-label="Motif d’annulation" maxLength={250} value={cancelReason} onChange={event => setCancelReason(event.target.value)} /><div className="confirm-actions"><button type="button" className="secondary-button" disabled={cancelBusy} onClick={() => setCancelTarget(null)}>Retour</button><button type="button" className="danger-button" disabled={cancelBusy || !cancelReason.trim()} onClick={() => void (isInvoiceDocument(cancelTarget) ? issueCreditNote() : cancelTarget.type_document === 'avoir' ? reverseCreditNote() : cancelDocument())}>{cancelBusy ? 'Annulation…' : 'Valider l’annulation'}</button></div></section></div>}
     {error && <div className={`toast notification-surface invoice-floating-notice ${noticeKind}`} role={noticeKind === 'error' ? 'alert' : 'status'} aria-live={noticeKind === 'error' ? 'assertive' : 'polite'}>{error}</div>}
    </section>
 }
