@@ -6,7 +6,6 @@ import { invalidateDocumentLists } from '../../../../../lib/document-cache'
 import { configuredServiceUrl, requestTimeout } from '../../../../../lib/external-service'
 import { recordAuditEvent } from '../../../../../modules/administration/server/repository'
 
-const reasons = new Set(['Erreur sur le montant', 'Mauvais client', 'Facture en double', 'Client ne veut plus / Service annulé'])
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const originError = requireSameOrigin(request)
@@ -26,7 +25,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     record = body as Record<string, unknown>
   } catch { return NextResponse.json({ error: 'Motif invalide.' }, { status: 400 }) }
   const reason = String(record.reason || '').trim()
-  if (Number(record.invoice_id) !== Number(id) || !reasons.has(reason)) return NextResponse.json({ error: 'Choisis un motif valide pour annuler.' }, { status: 400 })
+  if (Number(record.invoice_id) !== Number(id) || !reason || reason.length > 250) return NextResponse.json({ error: 'Saisis un motif valide (250 caractères maximum).' }, { status: 400 })
   const base = configuredServiceUrl(process.env.INVOICE_API_URL)
   const key = process.env.INVOICE_API_KEY || ''
   if (!base || !key) return NextResponse.json({ error: 'Service de documents non configuré.' }, { status: 503 })

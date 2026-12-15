@@ -228,7 +228,7 @@ describe('InvoiceCenter archive performance contract', () => {
     expect(await screen.findByRole('button', { name: /DEV-TEST-42/i })).toHaveClass('invoice-row-cancelled')
   })
 
-  it('cancels an invoice by issuing its credit note, closes the reason modal, and opens the credit-note archive', async () => {
+  it('cancels an invoice using its typed reason and shows a floating success notice', async () => {
     const invoice = { ...documentRow, type_document: 'document_facture', numero: 'FAC-TEST-42' }
     const creditNote = { ...documentRow, id: 99, type_document: 'avoir', numero: 'AVO-TEST-99', notes: JSON.stringify({ invoice_id: 42, items: [{ designation: 'Avoir FAC-TEST-42' }] }) }
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -246,16 +246,40 @@ describe('InvoiceCenter archive performance contract', () => {
     await user.click(screen.getByRole('button', { name: 'Mes factures' }))
     fireEvent.contextMenu(await screen.findByRole('button', { name: /FAC-TEST-42/i }))
     await user.click(await screen.findByRole('button', { name: /annuler le document/i }))
-    await user.type(screen.getByRole('textbox', { name: /motif d’annulation/i }), 'Facture en double')
+    await user.type(screen.getByRole('textbox', { name: /motif d’annulation/i }), 'Stop')
     await user.click(screen.getByRole('button', { name: /valider l’annulation/i }))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/documents/42/credit-note', expect.objectContaining({ method: 'POST' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/documents/42/credit-note', expect.objectContaining({ method: 'POST', body: JSON.stringify({ invoice_id: 42, reason: 'Stop' }) }))
     expect(screen.queryByRole('heading', { name: /annuler le document/i })).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Mes avoirs' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Mes avoirs' })).toHaveClass('active')
-    expect(await screen.findByRole('button', { name: /AVO-TEST-99/i })).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent(/Facture annulée.*AVO-TEST-99/)
+    expect(screen.getByRole('status')).toHaveClass('invoice-floating-notice')
   })
 
+
+  it('shows a failed credit-note response as a floating notice without claiming success', async () => {
+    const invoice = { ...documentRow, type_document: 'document_facture', numero: 'FAC-TEST-42' }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.startsWith('/api/documents?')) return Promise.resolve(new Response(JSON.stringify({ documents: [invoice] }), { status: 200 }))
+      if (url === '/api/documents/42/credit-note' && init?.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ error: 'Saisis un motif valide (250 caractères maximum).' }), { status: 400 }))
+      throw new Error(`unexpected request: ${url}`)
+    }) as unknown as typeof fetch
+    const user = userEvent.setup()
+    renderArchive(fetchMock, 'admin')
+    await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    await user.click(screen.getByRole('button', { name: 'Mes factures' }))
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /FAC-TEST-42/i }))
+    await user.click(await screen.findByRole('button', { name: /annuler le document/i }))
+    await user.type(screen.getByRole('textbox', { name: /motif d’annulation/i }), 'Stop')
+    await user.click(screen.getByRole('button', { name: /valider l’annulation/i }))
+
+    expect(await screen.findByRole('alert')).toHaveClass('invoice-floating-notice')
+    expect(screen.getByRole('alert')).toHaveTextContent('Saisis un motif valide')
+    expect(screen.getByRole('heading', { name: /annuler le document/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /valider l’annulation/i })).toBeEnabled()
+    expect(screen.queryByText(/Facture annulée/)).not.toBeInTheDocument()
+  })
   it('does not offer cancellation to an operator', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [documentRow] }), { status: 200 }))) as unknown as typeof fetch
     const user = await openArchive(fetchMock, { staffRole: 'operator' })
