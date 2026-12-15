@@ -280,6 +280,16 @@ describe('InvoiceCenter archive performance contract', () => {
     expect(screen.getByRole('button', { name: /valider l’annulation/i })).toBeEnabled()
     expect(screen.queryByText(/Facture annulée/)).not.toBeInTheDocument()
   })
+  it.each([['Mes devis', 'Aucun devis généré.'], ['Mes factures', 'Aucune facture générée.'], ['Mes avoirs', 'Aucun avoir généré.']])('uses the correct empty-state grammar for %s', async (tab, message) => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [] }), { status: 200 })))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<InvoiceCenter initData="telegram-init-data" onClose={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
+    await user.click(screen.getByRole('button', { name: tab }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
   it('does not offer cancellation to an operator', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ documents: [documentRow] }), { status: 200 }))) as unknown as typeof fetch
     const user = await openArchive(fetchMock, { staffRole: 'operator' })
