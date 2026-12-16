@@ -22,8 +22,8 @@ describe('Michelle floating chat dates', () => {
     expect(page).toContain("day: '2-digit', month: 'long'")
   })
 
-  it('keeps the overlay sticky at the top without changing bubble alignment', () => {
-    expect(css).toContain('.chat-floating-date { position:sticky; top:6px;')
+  it('keeps the overlay fixed above the scrolling message flow without changing bubble alignment', () => {
+    expect(css).toContain('.chat-floating-date { position:fixed; top:calc(var(--telegram-top-inset) + 92px); left:50%;')
     expect(css).toContain('.chat-message-row.user { justify-content:flex-end; }')
     expect(css).toContain('.chat-message-row.assistant { justify-content:flex-start; }')
   })
