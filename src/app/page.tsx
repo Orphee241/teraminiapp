@@ -152,6 +152,7 @@ export default function HomePage() {
   const [selectedMessage, setSelectedMessage] = useState<string>('')
   const [floatingDate, setFloatingDate] = useState('')
   const floatingDateTimer = useRef<number | null>(null)
+  const visibleFloatingDate = useRef('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatMessagesRef = useRef<HTMLDivElement>(null)
   const createGate = useRef(createActionGate())
@@ -276,14 +277,15 @@ export default function HomePage() {
   const updateFloatingDate = (container: HTMLDivElement) => {
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-message-date]'))
     const current = rows.filter(row => row.offsetTop <= container.scrollTop + 36).at(-1)
-    setFloatingDate(current?.dataset.messageDate || messageDateLabel(chatMessages.at(-1)?.sentAt))
+    const nextDate = current?.dataset.messageDate || messageDateLabel(chatMessages.at(-1)?.sentAt)
+    if (nextDate !== visibleFloatingDate.current) { visibleFloatingDate.current = nextDate; setFloatingDate(nextDate) }
   }
 
   const handleChatScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const container = event.currentTarget
     updateFloatingDate(container)
     if (floatingDateTimer.current) window.clearTimeout(floatingDateTimer.current)
-    floatingDateTimer.current = window.setTimeout(() => setFloatingDate(''), 800)
+    floatingDateTimer.current = window.setTimeout(() => { visibleFloatingDate.current = ''; setFloatingDate('') }, 800)
   }
 
   useEffect(() => { if (!michelleOpen) return; const node = chatMessagesRef.current; if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' }) }, [michelleOpen, chatMessages, chatBusy])

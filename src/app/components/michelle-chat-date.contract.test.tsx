@@ -11,7 +11,8 @@ describe('Michelle floating chat dates', () => {
     expect(page).toContain('className="chat-floating-date"')
     expect(page).toContain('data-message-date={dateLabel}')
     expect(page).toContain('updateFloatingDate(container)')
-    expect(page).toContain("window.setTimeout(() => setFloatingDate(''), 800)")
+    expect(page).toContain("window.setTimeout(() => { visibleFloatingDate.current = ''; setFloatingDate('') }, 800)")
+    expect(page).toContain("if (nextDate !== visibleFloatingDate.current)")
   })
 
   it('uses the requested labels for today, yesterday, day before yesterday and older dates', () => {
