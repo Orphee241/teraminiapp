@@ -93,3 +93,11 @@ npx vitest run src/app/components/michelle-tools.test.tsx
 npm run build
 git diff --check
 ```
+
+## Mémoire Mem0 et cloisonnement par organisation
+
+La mémoire persistante de Michelle est séparée par organisation, application et utilisateur via des identifiants dédiés (`tenant:<tenantId>:app:<applicationId>:user:<userId>`), un `agent_id` (`michelle`) et des métadonnées (`tenant_id`, `application_id`, `conversation_id`, `type`).
+
+Mem0 reste une mémoire conversationnelle ; les commandes, factures et statuts restent dans la base d'autorité (Turso).
+
+Voir le schéma complet et les règles de sécurité : [`docs/architecture/mem0-tenant-isolation.md`](architecture/mem0-tenant-isolation.md).
