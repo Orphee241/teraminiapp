@@ -25,11 +25,13 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
   try {
     if (request.tool === 'documents.create') {
       const confirmed = request.arguments.confirmed === true
-      const created = await createMichelleDocument(userId, request.arguments.payload, confirmed)
+      const payload = request.arguments.payload !== undefined ? request.arguments.payload : request.arguments
+      const created = await createMichelleDocument(userId, payload, confirmed)
       return created.ok ? { requestId: request.requestId, ok: true, result: created.result } : { requestId: request.requestId, ok: false, code: created.code, error: created.error }
     }
     if (request.tool === 'documents.prepare') {
-      const prepared = prepareMichelleDocument(request.arguments.payload)
+      const payload = request.arguments.payload !== undefined ? request.arguments.payload : request.arguments
+      const prepared = prepareMichelleDocument(payload)
       return prepared.ok ? { requestId: request.requestId, ok: true, result: prepared } : { requestId: request.requestId, ok: false, code: prepared.code, error: prepared.error }
     }
     if (request.tool === 'documents.list') {
