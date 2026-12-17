@@ -629,3 +629,5 @@ button { cursor:pointer; }
 .company-setting-row textarea{resize:vertical;line-height:1.5}
 .company-setting-save{white-space:nowrap;min-width:118px}
 @media (max-width:720px){.company-setting-row{grid-template-columns:1fr}.company-setting-save{width:100%}}
+
+.company-settings-save-all{align-self:flex-start}
