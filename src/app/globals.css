@@ -369,6 +369,8 @@ button { cursor:pointer; }
 .admin-notification-close:hover { color:#fff; border-color:var(--pink); background:rgba(212,46,91,.18); }
 .audit-item { scroll-margin-top:120px; transition:background .25s ease, box-shadow .25s ease; }
 .audit-item-highlighted { background:rgba(212,46,91,.2); box-shadow:inset 3px 0 0 var(--pink), 0 0 0 1px rgba(212,46,91,.35); }
+.admin-notification-menu > button { display:grid; gap:2px; width:100%; padding:10px 11px; text-align:left; color:#f2f4f8; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); font:inherit; }
+.admin-notification-menu > button { display:grid; gap:2px; width:100%; padding:10px 11px; text-align:left; color:#f2f4f8; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); font:inherit; }
 .admin-notification-menu > button:hover { background:rgba(212,46,91,.18); }
 .admin-notification-menu > button span { color:var(--muted); font-size:11px; }
 .audit-list { margin-top:10px; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.02); }

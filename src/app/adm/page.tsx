@@ -22,7 +22,17 @@ function normalizeSearch(value: string) { return value.normalize('NFD').replace(
 const matchesSearch = (value: string, query: string) => normalizeSearch(value).includes(normalizeSearch(query))
 const displayName = (profile: Pick<Profile, 'telegram_id' | 'first_name' | 'last_name' | 'username'>) => [profile.first_name, profile.last_name].filter(Boolean).join(' ') || (profile.username ? `@${profile.username}` : `Telegram ${profile.telegram_id}`)
 const conversationName = (conversation: Conversation) => displayName({ telegram_id: conversation.external_user_id, username: conversation.username, first_name: conversation.first_name, last_name: conversation.last_name })
-const actionLabel = (event: AuditEvent) => { if (event.action === 'document.cancel') return 'Document annulé'; if (event.action === 'staff.role.assign') { try { const role = JSON.parse(event.metadata_json || '{}').role; return role === 'admin' ? 'Accès Admin attribué' : `Rôle ${role === 'manager' ? 'Manager' : role === 'operator' ? 'Opérateur' : 'Superviseur'} attribué` } catch { return 'Rôle attribué' } } if (event.action === 'staff.role_remove') return 'Rôle retiré'; return event.action }
+const actionLabel = (event: AuditEvent) => {
+  const labels: Record<string, string> = {
+    'document.cancel': 'Document annulé',
+    'document.create': 'Document créé',
+    'invoice.credit_note.issue': 'Avoir émis sur facture',
+    'credit_note.reversal.issue': 'Avoir d’annulation émis',
+    'credit_note.create': 'Avoir créé',
+    'company_settings.update': 'Paramètre entreprise modifié',
+  }
+  if (labels[event.action]) return labels[event.action]
+  if (event.action === 'document.cancel') return 'Document annulé'; if (event.action === 'staff.role.assign') { try { const role = JSON.parse(event.metadata_json || '{}').role; return role === 'admin' ? 'Accès Admin attribué' : `Rôle ${role === 'manager' ? 'Manager' : role === 'operator' ? 'Opérateur' : 'Superviseur'} attribué` } catch { return 'Rôle attribué' } } if (event.action === 'staff.role_remove') return 'Rôle retiré'; return event.action }
 const actorLabel = (event: AuditEvent) => event.actor_name || event.actor_username && `@${event.actor_username}` || 'Utilisateur non identifié'
 const targetLabel = (event: AuditEvent) => event.target_first_name || event.target_last_name || event.target_username ? [event.target_first_name, event.target_last_name].filter(Boolean).join(' ') || `@${event.target_username}` : `ID Telegram ${event.target_id}`
 
