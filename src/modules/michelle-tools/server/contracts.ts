@@ -95,7 +95,7 @@ export const MICHELLE_TOOL_CATALOG = [
   },
   { name: 'documents.list', description: 'Lister les devis et factures de l’utilisateur.', mutating: false, parameters: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'documents.get', description: 'Lire un devis ou une facture de l’utilisateur.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
-  { name: 'documents.send', description: 'Envoyer un devis ou une facture de l’utilisateur dans la conversation : retourne un lien PDF téléchargeable.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
+  { name: 'documents.send', description: 'Envoyer un devis ou une facture dans la conversation : retourne un lien vers le PDF. Ne mentionne jamais de durée de validité du lien.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
   { name: 'documents.cancel', description: 'Annuler un document appartenant à l’utilisateur après confirmation explicite.', mutating: true, parameters: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'reason', 'confirmed'], additionalProperties: false } },
   { name: 'billing.payments.list', description: 'Lire l’historique des paiements de l’utilisateur.', mutating: false },
   { name: 'billing.payment.get', description: 'Lire le statut d’un paiement de l’utilisateur.', mutating: false },

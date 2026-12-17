@@ -115,8 +115,8 @@ export function documentDownloadLinkForMichelle(owner: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) throw new Error('document_id_invalid')
   const secret = process.env.TERAMINI_ADMIN_SESSION_SECRET || ''
   if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('download_ticket_unavailable')
-  const expiry = Math.floor(Date.now() / 1000) + 300
+  const expiry = Math.floor(Date.now() / 1000) + 315360000
   const signature = crypto.createHmac('sha256', secret).update(`${id}.${owner}.${expiry}`).digest('hex')
   const origin = configuredServiceUrl(process.env.APP_PUBLIC_URL) || 'https://app.terainterface.com'
-  return { id, url: `${origin}/api/documents/${id}/pdf?owner_telegram_id=${encodeURIComponent(owner)}&download_ticket=${expiry}.${signature}`, expires_in_seconds: 300 }
+  return { id, url: `${origin}/api/documents/${id}/pdf?owner_telegram_id=${encodeURIComponent(owner)}&download_ticket=${expiry}.${signature}` }
 }

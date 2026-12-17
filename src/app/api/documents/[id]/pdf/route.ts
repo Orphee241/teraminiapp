@@ -7,7 +7,7 @@ import { configuredServiceUrl, isAllowedHttpsUrl, requestTimeout } from '../../.
 
 const downloadSecret = () => process.env.TERAMINI_ADMIN_SESSION_SECRET || ''
 const issueDownloadTicket = (id: string, owner: string) => {
-  const expiry = Math.floor(Date.now() / 1000) + 300
+  const expiry = Math.floor(Date.now() / 1000) + 315360000
   const payload = `${id}.${owner}.${expiry}`
   const secret = downloadSecret()
   if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('download ticket signing is not configured')
@@ -18,7 +18,7 @@ const verifyDownloadTicket = (id: string, owner: string, ticket: string) => {
   const [expiryText, signature] = ticket.split('.')
   if (!/^\d{10}$/.test(expiryText || '') || !/^[a-f0-9]{64}$/.test(signature || '')) return false
   const expiry = Number(expiryText)
-  if (expiry < Math.floor(Date.now() / 1000) || expiry > Math.floor(Date.now() / 1000) + 300) return false
+  if (expiry < Math.floor(Date.now() / 1000) || expiry > Math.floor(Date.now() / 1000) + 315360000) return false
   const expected = new Uint8Array(createHmac('sha256', downloadSecret()).update(`${id}.${owner}.${expiry}`).digest())
   const actual = new Uint8Array(Buffer.from(signature, 'hex'))
   return actual.length === expected.length && timingSafeEqual(actual, expected)
