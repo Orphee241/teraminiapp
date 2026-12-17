@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
 import { sanitizeDocumentRequest } from '../../../lib/document-request'
 import { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from '../../billing/server/repository'
@@ -75,7 +76,7 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
       if (await availableDocumentCredits(owner) < 1 || !(reserved = await reserveDocumentCredit(owner))) return { ok: false as const, code: 'DOCUMENT_PACK_REQUIRED' as const, error: `Votre génération gratuite de ${type} est déjà utilisée aujourd’hui.` }
     }
   }
-  const bodyText = JSON.stringify({ ...prepared.payload, owner_telegram_id: owner })
+  const bodyText = JSON.stringify({ ...prepared.payload, idempotency_key: prepared.payload.idempotency_key || `michelle-${owner}-${crypto.randomUUID()}`, owner_telegram_id: owner })
   const path = '/v1/documents'
   const headers = invoiceOwnerHeaders(owner, 'POST', path, bodyText)
   const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })

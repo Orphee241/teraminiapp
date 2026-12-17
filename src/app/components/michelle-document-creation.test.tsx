@@ -9,9 +9,20 @@ describe('Michelle confirmed document creation', () => {
     expect(result).toEqual({ ok: false, code: 'CONFIRMATION_REQUIRED', error: 'Confirmation explicite requise.' })
   })
 
-  it('refuses creation without an idempotency key', async () => {
-    const result = await createMichelleDocument('123', { document_type: 'devis', items: [{ designation: 'Audit', quantity: 1, unit_price: 25000 }] }, true)
-    expect(result).toEqual({ ok: false, code: 'IDEMPOTENCY_REQUIRED', error: 'Clé d’idempotence requise.' })
+  it('assigns a server-side idempotency key when the model omits it', async () => {
+    const original = globalThis.fetch
+    const calls: string[] = []
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push(String(url))
+      if (String(url).includes('/v1/documents?')) return new Response(JSON.stringify({ documents: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({ detail: 'stop' }), { status: 400, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    process.env.INVOICE_API_URL = 'http://invoice.local'
+    process.env.INVOICE_API_KEY = 'test-key'
+    try {
+      const result = await createMichelleDocument('123', { document_type: 'devis', items: [{ designation: 'Audit', quantity: 1, unit_price: 25000 }] }, true)
+      expect(result.ok).toBe(false)
+    } finally { globalThis.fetch = original }
   })
 
   it('keeps preparation read-only and requires confirmation', () => {

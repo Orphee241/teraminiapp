@@ -18,12 +18,84 @@ export function verifyMichelleUserContext(token: string, secret: string, now = D
   return userId
 }
 
+const partySchema = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', description: 'Nom ou raison sociale.' },
+    company: { type: 'string' },
+    address: { type: 'string' },
+    phone: { type: 'string' },
+    tax_id: { type: 'string', description: 'NIF.' },
+    rccm: { type: 'string' },
+  },
+  additionalProperties: false,
+}
+
+const documentPayloadSchema = {
+  type: 'object',
+  properties: {
+    document_type: { type: 'string', enum: ['devis', 'facture'] },
+    issue_date: { type: 'string' },
+    number: { type: 'string' },
+    service_title: { type: 'string' },
+    service_type: { type: 'string' },
+    reference: { type: 'string' },
+    issuer: partySchema,
+    client: partySchema,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          designation: { type: 'string' },
+          quantity: { type: 'integer', minimum: 1 },
+          unit_price: { type: 'integer', minimum: 1 },
+        },
+        required: ['designation', 'quantity', 'unit_price'],
+        additionalProperties: false,
+      },
+    },
+    tax_enabled: { type: 'boolean' },
+    tax_rate: { type: 'number' },
+    logo_enabled: { type: 'boolean' },
+    idempotency_key: { type: 'string' },
+    currency: { type: 'string' },
+  },
+  required: ['document_type', 'items'],
+  additionalProperties: false,
+}
+
+const documentCreateParameters = {
+  type: 'object',
+  properties: {
+    payload: documentPayloadSchema,
+    confirmed: { type: 'boolean', description: 'Doit être true uniquement après confirmation explicite du client.' },
+  },
+  required: ['payload', 'confirmed'],
+  additionalProperties: false,
+}
+
 export const MICHELLE_TOOL_CATALOG = [
-  { name: 'documents.create', description: 'Créer un devis ou une facture après confirmation explicite.', mutating: true },
-  { name: 'documents.prepare', description: 'Préparer un devis ou une facture avant confirmation.', mutating: false },
-  { name: 'documents.list', description: 'Lister les devis et factures de l’utilisateur.', mutating: false },
-  { name: 'documents.get', description: 'Lire un devis ou une facture de l’utilisateur.', mutating: false },
-  { name: 'documents.cancel', description: 'Annuler un document appartenant à l’utilisateur après confirmation explicite.', mutating: true },
+  {
+    name: 'documents.create',
+    description: 'Créer un devis ou une facture après confirmation explicite. Le payload doit respecter exactement le schéma (document_type, client, items avec designation/quantity/unit_price).',
+    mutating: true,
+    parameters: documentCreateParameters,
+  },
+  {
+    name: 'documents.prepare',
+    description: 'Préparer un devis ou une facture avant confirmation, avec le même payload que documents.create.',
+    mutating: false,
+    parameters: {
+      type: 'object',
+      properties: { payload: documentPayloadSchema },
+      required: ['payload'],
+      additionalProperties: false,
+    },
+  },
+  { name: 'documents.list', description: 'Lister les devis et factures de l’utilisateur.', mutating: false, parameters: { type: 'object', properties: {}, additionalProperties: false } },
+  { name: 'documents.get', description: 'Lire un devis ou une facture de l’utilisateur.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
+  { name: 'documents.cancel', description: 'Annuler un document appartenant à l’utilisateur après confirmation explicite.', mutating: true, parameters: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'reason', 'confirmed'], additionalProperties: false } },
   { name: 'billing.payments.list', description: 'Lire l’historique des paiements de l’utilisateur.', mutating: false },
   { name: 'billing.payment.get', description: 'Lire le statut d’un paiement de l’utilisateur.', mutating: false },
   { name: 'billing.credits.get', description: 'Lire le nombre de crédits de documents disponibles.', mutating: false },
