@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
 import { sanitizeDocumentRequest } from '../../../lib/document-request'
+import { getProfile } from '../../profiles/server/repository'
 import { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from '../../billing/server/repository'
 import { DAILY_FREE_DOCUMENT_LIMITS } from '../billing-policy'
 import { getUserRole, recordAuditEvent } from '../../administration/server/repository'
@@ -61,6 +62,24 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   const prepared = prepareMichelleDocument(input)
   if (!prepared.ok) return prepared
   if (typeof prepared.payload.idempotency_key !== 'string' || !prepared.payload.idempotency_key) prepared.payload.idempotency_key = `michelle-${owner}-${crypto.randomUUID()}`
+  if (!prepared.payload.issuer) {
+    const profile = await getProfile(owner).catch(() => null)
+    const profileCompany = String(profile?.company_name || '').trim()
+    const fallbackName = [profile?.first_name, profile?.last_name].map(value => String(value || '').trim()).filter(Boolean).join(' ').trim()
+    if (profileCompany || fallbackName) {
+      prepared.payload.issuer = {
+        name: profileCompany || fallbackName,
+        company: profileCompany,
+        address: String(profile?.address || ''),
+        phone: String(profile?.phone || ''),
+        tax_id: String(profile?.nif || ''),
+        rccm: String(profile?.rccm || ''),
+      }
+    }
+  }
+  if (!prepared.payload.issuer || !String((prepared.payload.issuer as Record<string, unknown>).name || '').trim()) {
+    return { ok: false as const, code: 'ISSUER_REQUIRED' as const, error: 'Complétez le nom de votre entreprise dans Mon compte pour générer un document.' }
+  }
   const service = base()
   if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
   const type = String(prepared.payload.document_type) as 'devis' | 'facture'
