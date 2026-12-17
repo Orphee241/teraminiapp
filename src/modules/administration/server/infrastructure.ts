@@ -36,3 +36,26 @@ export async function upsertAdmin(admin: Record<string, string>) { await ensureA
 export async function assignUserRole(telegramId: string, role: string, assignedBy: string) { await ensureAdministrationSchema(); const now = new Date().toISOString(); await query("INSERT INTO miniapp_admins (telegram_id,username,first_name,last_name,role,role_assigned_by,role_updated_at,created_at,updated_at) SELECT telegram_id,username,first_name,last_name,?2,?3,?4,?4,?4 FROM miniapp_profiles WHERE telegram_id=?1 ON CONFLICT(telegram_id) DO UPDATE SET role=excluded.role,role_assigned_by=excluded.role_assigned_by,role_updated_at=excluded.role_updated_at,updated_at=excluded.updated_at", [telegramId, role, assignedBy, now]); const rows = await query('SELECT telegram_id,username,first_name,last_name,role,role_assigned_by,role_updated_at,created_at,updated_at FROM miniapp_admins WHERE telegram_id=?1 LIMIT 1', [telegramId]); if (!rows[0]) throw new Error('profile_not_found'); return rows[0] }
 export async function deleteAdminRole(telegramId: string) { await ensureAdministrationSchema(); const result = await query('DELETE FROM miniapp_admins WHERE telegram_id=?1', [telegramId]); if (!result) throw new Error('role_remove_failed'); return { ok: true } }
 export async function deleteAdmin(telegramId: string) { return deleteAdminRole(telegramId) }
+
+
+const SETTINGS_EDITABLE_KEYS = new Set([
+  'entreprise_nom','entreprise_quartier','entreprise_commune','entreprise_province','entreprise_pays','entreprise_telephone','entreprise_email','entreprise_site','entreprise_nif','entreprise_capital','entreprise_gerant','entreprise_associe','entreprise_annee_creation','entreprise_monnaie','entreprise_services',
+  'terainterface_offres_services_whatsapp','tarifs_terainterface_officiels','portrait_formats_tarifs','portrait_tarif_format_choisi_seulement',
+  'contact_direct_whatsapp','autorisation_contact_direct',
+])
+
+export async function listCompanySettings() {
+  await ensureAdministrationSchema()
+  const keys = Array.from(SETTINGS_EDITABLE_KEYS)
+  const placeholders = keys.map((_, i) => `?${i + 1}`).join(',')
+  const rows = await query(`SELECT cle, valeur, description FROM parametres WHERE cle IN (${placeholders})`, keys) as Array<{ cle: string; valeur: string; description: string }>
+  return rows.map(row => ({ key: row.cle, value: row.valeur || '', description: row.description || '' }))
+}
+
+export async function updateCompanySetting(key: string, value: string) {
+  if (!SETTINGS_EDITABLE_KEYS.has(key)) throw new Error('SETTING_NOT_ALLOWED')
+  await ensureAdministrationSchema()
+  const existing = await query('SELECT cle FROM parametres WHERE cle = ?1 LIMIT 1', [key]) as Array<{ cle: string }>
+  if (existing.length === 0) throw new Error('SETTING_NOT_FOUND')
+  await query('UPDATE parametres SET valeur = ?1 WHERE cle = ?2', [String(value ?? '').slice(0, 8000), key])
+}

@@ -615,3 +615,15 @@ button { cursor:pointer; }
 
 .chat-document-link { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:9px 14px; border:1px solid rgba(233,84,141,.45); border-radius:12px; background:rgba(233,84,141,.12); color:#ff8fb8; font-weight:600; font-size:14px; cursor:pointer; }
 .chat-document-link:active { transform:scale(.98); }
+
+.company-settings-panel{display:flex;flex-direction:column;gap:14px}
+.company-settings-hint{color:var(--muted);font-size:13px;margin:0}
+.company-settings-group{border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.02)}
+.company-settings-group h4{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8fb8}
+.company-setting-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr) auto;gap:10px;align-items:start}
+.company-setting-row label{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600}
+.company-setting-row label small{font-weight:400;font-size:11px;color:var(--muted);font-family:monospace;word-break:break-all}
+.company-setting-row input,.company-setting-row textarea{width:100%;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:14px}
+.company-setting-row textarea{resize:vertical;line-height:1.5}
+.company-setting-save{white-space:nowrap;min-width:118px}
+@media (max-width:720px){.company-setting-row{grid-template-columns:1fr}.company-setting-save{width:100%}}

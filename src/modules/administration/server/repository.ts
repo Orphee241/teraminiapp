@@ -18,3 +18,5 @@ export function adminAuditLog(limit?: number) { return administration.adminAudit
 export function recordAuditEvent(event: Parameters<typeof administration.recordAuditEvent>[0]) { return administration.recordAuditEvent(event) }
 export function markProfileOfflineBefore(cutoffIso: string) { return administration.markProfileOfflineBefore(cutoffIso) }
 export function isStoredAdmin(telegramId: string) { return administration.isStoredAdmin(telegramId) }
+export function listCompanySettings() { return administration.listCompanySettings() }
+export function updateCompanySetting(key: string, value: string) { return administration.updateCompanySetting(key, value) }
