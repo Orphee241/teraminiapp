@@ -612,3 +612,6 @@ button { cursor:pointer; }
 .teradoc-inline-notice { width:max-content; max-width:min(420px,calc(100vw - 32px)); overflow-wrap:anywhere; margin:12px 0 0; padding:10px 12px; color:#dfe3ea; border:1px solid rgba(212,46,91,.4); border-radius:10px; background:rgba(212,46,91,.08); font-size:12px; }
 @media (max-width:650px) { .notification-surface { font-size:calc(13px + 5px); } }
 @media (max-width:640px) { .teradoc-document-grid { grid-template-columns:1fr; } .teradoc-document-card { min-height:96px; } }
+
+.chat-document-link { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:9px 14px; border:1px solid rgba(233,84,141,.45); border-radius:12px; background:rgba(233,84,141,.12); color:#ff8fb8; font-weight:600; font-size:14px; cursor:pointer; }
+.chat-document-link:active { transform:scale(.98); }
