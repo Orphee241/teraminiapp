@@ -38,7 +38,7 @@ const documentPayloadSchema = {
     issue_date: { type: 'string' },
     number: { type: 'string' },
     service_title: { type: 'string' },
-    service_type: { type: 'string' },
+    service_type: { type: 'string', enum: ['Prestation', 'Vente', 'Prestation + Vente'], description: 'Type d’objet : Prestation, Vente ou Prestation + Vente. Obligatoire pour tout document.' },
     reference: { type: 'string' },
     issuer: partySchema,
     client: partySchema,
