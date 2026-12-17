@@ -44,7 +44,7 @@ export async function cancelMichelleDocument(owner: string, id: string, reason: 
   const bodyText = JSON.stringify({ reason: reason.trim() })
   const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'POST', path, bodyText), ...invoiceActorHeaders(owner, owner, 'POST', path, bodyText) }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
   const payload = await response.json().catch(() => ({}))
-  if (!response.ok) return { ok: false as const, code: response.status === 404 ? 'NOT_FOUND' as const : 'CANCEL_REJECTED' as const, error: 'Annulation impossible.' }
+  if (!response.ok) return { ok: false as const, code: response.status === 404 ? 'NOT_FOUND' as const : 'CANCEL_REJECTED' as const, error: `Annulation impossible (${response.status}).` }
   return { ok: true as const, result: payload }
 }
 
