@@ -26,8 +26,8 @@ const actionLabel = (event: AuditEvent) => {
   const labels: Record<string, string> = {
     'document.cancel': 'Document annulé',
     'document.create': 'Document créé',
-    'invoice.credit_note.issue': 'Avoir émis sur facture',
-    'credit_note.reversal.issue': 'Avoir d’annulation émis',
+    'invoice.credit_note.issue': 'Facture annulée',
+    'credit_note.reversal.issue': 'Avoir annulé',
     'credit_note.create': 'Avoir créé',
     'company_settings.update': 'Paramètre entreprise modifié',
   }

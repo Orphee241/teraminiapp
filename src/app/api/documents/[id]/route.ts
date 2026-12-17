@@ -154,7 +154,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const upstreamPayload = await response.json().catch(() => ({}))
     let auditRecorded = true
     try { await recordAuditEvent({ actorId: actor, actorRole: actorRole || 'admin', action: 'document.cancel', targetType: 'document', targetId: id, reason, metadata: { owner_telegram_id: owner } }) } catch { auditRecorded = false }
-    void notificationRecipientsForOwner(owner).then(recipients => enqueueTelegramNotificationForRecipients({ eventType: 'document.cancelled', entityType: 'document', entityId: id, idempotencyKey: `document.cancelled:${id}:${upstreamPayload.cancelled_at || reason}`, title: 'Document annulé', body: `Un document a été annulé. Motif : ${reason}`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }, recipients)).catch(() => undefined)
+    void notificationRecipientsForOwner(owner).then(recipients => enqueueTelegramNotificationForRecipients({ eventType: 'document.cancelled', entityType: 'document', entityId: id, idempotencyKey: `document.cancelled:${id}:${upstreamPayload.cancelled_at || reason}`, title: 'Facture annulée', body: `Une facture a été annulée. Motif : ${reason}`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }, recipients)).catch(() => undefined)
     return NextResponse.json({ ...upstreamPayload, audit_recorded: auditRecorded })
   } catch { return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 }) }
 }
