@@ -60,7 +60,7 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   if (!confirmed) return { ok: false as const, code: 'CONFIRMATION_REQUIRED' as const, error: 'Confirmation explicite requise.' }
   const prepared = prepareMichelleDocument(input)
   if (!prepared.ok) return prepared
-  if (typeof prepared.payload.idempotency_key !== 'string' || !prepared.payload.idempotency_key) return { ok: false as const, code: 'IDEMPOTENCY_REQUIRED' as const, error: 'Clé d’idempotence requise.' }
+  if (typeof prepared.payload.idempotency_key !== 'string' || !prepared.payload.idempotency_key) prepared.payload.idempotency_key = `michelle-${owner}-${crypto.randomUUID()}`
   const service = base()
   if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
   const type = String(prepared.payload.document_type) as 'devis' | 'facture'
