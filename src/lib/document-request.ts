@@ -35,8 +35,9 @@ export function sanitizeDocumentRequest(input: unknown): Record<string, unknown>
     const row = plainRecord(item); const keys = Object.keys(row)
     if (keys.some(key => PROTOTYPE_KEYS.has(key) || !['designation','quantity','unit_price'].includes(key))) throw new Error('document_schema_invalid')
     const designation = boundedString(row.designation, 180, true)
-    const quantity = row.quantity; const unitPrice = row.unit_price
-    if (typeof quantity !== 'number' || typeof unitPrice !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000 || !Number.isInteger(unitPrice) || unitPrice < 1 || unitPrice > 2_000_000_000) throw new Error('document_schema_invalid')
+    const toNumber = (value: unknown) => typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d{1,12}\s*$/.test(value) ? Number(value) : NaN
+    const quantity = toNumber(row.quantity); const unitPrice = toNumber(row.unit_price)
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000 || !Number.isInteger(unitPrice) || unitPrice < 1 || unitPrice > 2_000_000_000) throw new Error('document_schema_invalid')
     return { designation, quantity, unit_price: unitPrice }
   })
   for (const key of ['vat_applied','tax_enabled','logo_enabled','persist_crm'] as const) if (source[key] !== undefined) { if (typeof source[key] !== 'boolean') throw new Error('document_schema_invalid'); output[key] = source[key] }

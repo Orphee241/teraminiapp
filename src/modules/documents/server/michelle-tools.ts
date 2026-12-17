@@ -8,6 +8,7 @@ import { getUserRole, recordAuditEvent } from '../../administration/server/repos
 import { notificationRecipientsForOwner } from '../../teams/server/repository'
 import { enqueueTelegramNotificationForRecipients } from '../../notifications/server/repository'
 import { configuredServiceUrl, requestTimeout } from '../../../lib/external-service'
+import { query } from '../../shared/server/database'
 
 const librevilleDay = (value: Date | string) => { const date = typeof value === 'string' ? new Date(value) : value; const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Libreville', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date); return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}` }
 
@@ -119,4 +120,12 @@ export function documentDownloadLinkForMichelle(owner: string, id: string) {
   const signature = crypto.createHmac('sha256', secret).update(`${id}.${owner}.${expiry}`).digest('hex')
   const origin = configuredServiceUrl(process.env.APP_PUBLIC_URL) || 'https://app.terainterface.com'
   return { id, url: `${origin}/api/documents/${id}/pdf?owner_telegram_id=${encodeURIComponent(owner)}&download_ticket=${expiry}.${signature}` }
+}
+
+export async function resolveMichelleDocumentId(owner: string, reference: string) {
+  const ref = reference.trim()
+  if (/^\d{1,18}$/.test(ref)) return ref
+  if (!/^[A-Za-z0-9-]{4,40}$/.test(ref)) return ''
+  const rows = (await query('SELECT id FROM documents WHERE owner_telegram_id = ?1 AND UPPER(numero) = UPPER(?2) AND statut != ?3 ORDER BY id DESC LIMIT 1', [owner, ref, 'supprime']).catch(() => [])) as Array<{ id: number }>
+  return rows[0]?.id ? String(rows[0].id) : ''
 }

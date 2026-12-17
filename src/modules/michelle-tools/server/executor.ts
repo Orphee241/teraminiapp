@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
-import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument, cancelMichelleDocument, documentDownloadLinkForMichelle } from '../../documents/server/repository'
+import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument, cancelMichelleDocument, documentDownloadLinkForMichelle, resolveMichelleDocumentId } from '../../documents/server/repository'
 import { availableDocumentCredits, getPayment, listPayments } from '../../billing/server/repository'
 import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
@@ -43,17 +43,20 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
       return { requestId: request.requestId, ok: true, result: await listDocumentsForMichelle(userId, { type: String(value.type || ''), status: String(value.status || ''), search: String(value.search || '') }) }
     }
     if (request.tool === 'documents.get') {
-      const id = stringArgument(request.arguments, 'id')
+      const rawId = stringArgument(request.arguments, 'id')
+      const id = rawId ? await resolveMichelleDocumentId(userId, rawId).catch(() => '') : ''
       if (!id) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }
       try { return { requestId: request.requestId, ok: true, result: await getDocumentForMichelle(userId, id) } } catch (error) { if (error instanceof Error && error.message === 'document_id_invalid') return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }; throw error }
     }
     if (request.tool === 'documents.send') {
-      const id = stringArgument(request.arguments, 'id')
+      const rawId = stringArgument(request.arguments, 'id')
+      const id = rawId ? await resolveMichelleDocumentId(userId, rawId).catch(() => '') : ''
       if (!id) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }
       try { return { requestId: request.requestId, ok: true, result: documentDownloadLinkForMichelle(userId, id) } } catch (error) { if (error instanceof Error && error.message === 'document_id_invalid') return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }; throw error }
     }
     if (request.tool === 'documents.cancel') {
-      const id = stringArgument(request.arguments, 'id')
+      const rawId = stringArgument(request.arguments, 'id')
+      const id = rawId ? await resolveMichelleDocumentId(userId, rawId).catch(() => '') : ''
       const reason = stringArgument(request.arguments, 'reason')
       if (!id || !reason || reason.length > 1000) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant ou motif d’annulation invalide.' }
       if (request.arguments.confirmed !== true) return { requestId: request.requestId, ok: false, code: 'CONFIRMATION_REQUIRED', error: 'Confirmation explicite requise.' }
