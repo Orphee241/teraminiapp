@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
+import { invoiceActorHeaders, invoiceOwnerHeaders } from '../../../lib/invoice-owner-signature'
 import { sanitizeDocumentRequest } from '../../../lib/document-request'
 import { getProfile } from '../../profiles/server/repository'
 import { availableDocumentCredits, reserveDocumentCredit, refundDocumentCredit } from '../../billing/server/repository'
@@ -42,7 +42,7 @@ export async function cancelMichelleDocument(owner: string, id: string, reason: 
   if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
   const path = `/v1/documents/${id}/cancel?owner_telegram_id=${encodeURIComponent(owner)}`
   const bodyText = JSON.stringify({ reason: reason.trim() })
-  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'POST', path, bodyText) }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
+  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'POST', path, bodyText), ...invoiceActorHeaders(owner, owner, 'POST', path, bodyText) }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) return { ok: false as const, code: response.status === 404 ? 'NOT_FOUND' as const : 'CANCEL_REJECTED' as const, error: 'Annulation impossible.' }
   return { ok: true as const, result: payload }
