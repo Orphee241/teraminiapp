@@ -44,7 +44,7 @@ export async function deleteAdmin(telegramId: string) { return deleteAdminRole(t
 
 const SETTINGS_EDITABLE_KEYS = new Set([
   'entreprise_nom','entreprise_quartier','entreprise_commune','entreprise_province','entreprise_pays','entreprise_telephone','entreprise_email','entreprise_site','entreprise_nif','entreprise_capital','entreprise_gerant','entreprise_associe','entreprise_annee_creation','entreprise_monnaie','entreprise_services',
-  'terainterface_offres_services_whatsapp','tarifs_terainterface_officiels','portrait_formats_tarifs','portrait_tarif_format_choisi_seulement',
+  'terainterface_offres_services_whatsapp','tarifs_terainterface_officiels',
   'contact_direct_whatsapp','autorisation_contact_direct',
 ])
 

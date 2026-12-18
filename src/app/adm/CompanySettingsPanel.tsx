@@ -25,8 +25,6 @@ const FIELDS: Array<{ key: string; label: string; group: string; multiline?: boo
   { key: 'entreprise_services', label: 'Services (liste courte)', group: 'Services & tarifs', multiline: true },
   { key: 'terainterface_offres_services_whatsapp', label: 'Offres détaillées présentées par Michelle', group: 'Services & tarifs', multiline: true },
   { key: 'tarifs_terainterface_officiels', label: 'Grille tarifaire officielle', group: 'Services & tarifs', multiline: true },
-  { key: 'portrait_formats_tarifs', label: 'Tarifs portraits', group: 'Services & tarifs', multiline: true },
-  { key: 'portrait_tarif_format_choisi_seulement', label: 'Règle affichage tarif portrait', group: 'Services & tarifs', multiline: true },
 ]
 
 const GROUPS = ['Identité', 'Localisation', 'Contact', 'Services & tarifs']
