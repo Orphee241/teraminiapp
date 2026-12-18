@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, userStaffRole, isTelegramAdmin, hasAdminSession, requireSameOrigin } from '../../_auth'
 import { adminConversations, adminMessages, adminProfiles, adminConversationStats, listAdmins, lookupTelegramUser, upsertAdmin, assignUserRole, markProfileOfflineBefore, recordAuditEvent, deleteAdminRole, canAssignRole, isStaffRole } from '../../../../modules/administration/server/repository'
+import type { StaffRole } from '../../../../modules/administration/permissions'
 import { validTelegramId } from '../../../../lib/input-security'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { takeRateLimit } from '../../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../../lib/request-security'
 import { enqueueTelegramNotification } from '../../../../modules/notifications/server/repository'
+import { setUserPassword, userHasPassword } from '../../../../modules/client-dashboard/server/repository'
 export async function GET(request: NextRequest) {
   const auth = await authenticate(request)
   if (auth.response) return auth.response
@@ -43,8 +45,16 @@ export async function PATCH(request: NextRequest) {
   try { telegramId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
   if (telegramId === actorId) return NextResponse.json({ error: 'Vous ne pouvez pas modifier votre propre rôle.' }, { status: 403 })
   if (isTelegramAdmin(telegramId)) return NextResponse.json({ error: 'Le rôle du titulaire principal ne peut pas être modifié ici.' }, { status: 403 })
+  const newPassword = typeof payload.password === 'string' ? payload.password : ''
+  if (newPassword && (newPassword.length < 6 || newPassword.length > 128)) return NextResponse.json({ error: 'Le mot de passe doit contenir entre 6 et 128 caractères.' }, { status: 400 })
+  // Modification du mot de passe d'un utilisateur (sans changer son rôle).
+  if (newPassword && !payload.role) {
+    if (actorRole !== 'admin') return NextResponse.json({ error: 'Seul un Admin peut modifier un mot de passe.' }, { status: 403 })
+    try { await setUserPassword(telegramId, newPassword); await recordAuditEvent({ actorId, actorRole, action: 'staff.password.change', targetType: 'user', targetId: telegramId, metadata: {} }); return NextResponse.json({ ok: true, telegram_id: telegramId, password_changed: true }) }
+    catch { return NextResponse.json({ error: 'Mot de passe impossible à enregistrer.' }, { status: 503 }) }
+  }
   if (!isStaffRole(payload.role) || !canAssignRole(actorRole, payload.role)) return NextResponse.json({ error: 'Vous ne pouvez pas attribuer ce rôle.' }, { status: 403 })
-  try { const result = await assignUserRole(telegramId, payload.role, actorId); await recordAuditEvent({ actorId, actorRole, action: 'staff.role.assign', targetType: 'user', targetId: telegramId, metadata: { role: payload.role } }); void enqueueTelegramNotification({ recipientId: telegramId, eventType: 'role.changed', entityType: 'user', entityId: telegramId, idempotencyKey: `role.changed:${telegramId}:${String((result as { role_updated_at?: string })?.role_updated_at || payload.role)}`, title: 'Rôle mis à jour', body: `Votre rôle Terainterface est maintenant : ${payload.role}.`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ user: result }) }
+  try { const result = await assignUserRole(telegramId, payload.role, actorId); if (newPassword) { await setUserPassword(telegramId, newPassword) } await recordAuditEvent({ actorId, actorRole, action: 'staff.role.assign', targetType: 'user', targetId: telegramId, metadata: { role: payload.role, password_set: Boolean(newPassword) } }); void enqueueTelegramNotification({ recipientId: telegramId, eventType: 'role.changed', entityType: 'user', entityId: telegramId, idempotencyKey: `role.changed:${telegramId}:${String((result as { role_updated_at?: string })?.role_updated_at || payload.role)}`, title: 'Rôle mis à jour', body: `Votre rôle Terainterface est maintenant : ${payload.role}.`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ user: result }) }
   catch { return NextResponse.json({ error: 'Utilisateur introuvable ou rôle impossible à enregistrer.' }, { status: 404 }) }
 }
 export async function POST(request: NextRequest) {
@@ -59,7 +69,12 @@ export async function POST(request: NextRequest) {
   let body: unknown
   try { body = await readBoundedJson(request, 4096) } catch (error) { const tooLarge = error instanceof RequestBodyLimitError; return NextResponse.json({ error: tooLarge ? 'Demande trop volumineuse.' : 'Données invalides.' }, { status: tooLarge ? 413 : 400 }) }
   let telegramId = ''; try { telegramId = validTelegramId(body && typeof body === 'object' && 'telegram_id' in body ? body.telegram_id : undefined) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
-  try { const profile = await lookupTelegramUser(telegramId); const admin = await upsertAdmin(profile); const auditId = await recordAuditEvent({ actorId: userId, actorRole: 'admin', action: 'staff.role.assign', targetType: 'user', targetId: telegramId, metadata: { role: 'admin', source: 'admin_access' } }); void enqueueTelegramNotification({ recipientId: telegramId, eventType: 'role.changed', entityType: 'user', entityId: telegramId, idempotencyKey: `role.changed:${telegramId}:${auditId}`, title: 'Accès Administration accordé', body: 'Votre accès Admin Terainterface a été activé.', appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ admin }) } catch { return NextResponse.json({ error: 'Administrateur impossible à enregistrer.' }, { status: 503 }) }
+  const initialPassword = body && typeof body === 'object' && typeof (body as Record<string, unknown>).password === 'string' ? String((body as Record<string, unknown>).password) : ''
+  if (!initialPassword) return NextResponse.json({ error: 'Attribuez un mot de passe à cet utilisateur.' }, { status: 400 })
+  if (initialPassword.length < 6 || initialPassword.length > 128) return NextResponse.json({ error: 'Le mot de passe doit contenir entre 6 et 128 caractères.' }, { status: 400 })
+  const requestedRole = (body && typeof body === "object" && isStaffRole((body as Record<string, unknown>).role) ? String((body as Record<string, unknown>).role) : "admin") as StaffRole
+  if (!canAssignRole('admin', requestedRole)) return NextResponse.json({ error: 'Rôle invalide.' }, { status: 400 })
+  try { const profile = await lookupTelegramUser(telegramId); const admin = requestedRole === 'admin' ? await upsertAdmin(profile) : await assignUserRole(telegramId, requestedRole, userId); await setUserPassword(telegramId, initialPassword); const auditId = await recordAuditEvent({ actorId: userId, actorRole: 'admin', action: 'staff.role.assign', targetType: 'user', targetId: telegramId, metadata: { role: requestedRole, source: 'admin_access', password_set: true } }); void enqueueTelegramNotification({ recipientId: telegramId, eventType: 'role.changed', entityType: 'user', entityId: telegramId, idempotencyKey: `role.changed:${telegramId}:${auditId}`, title: 'Accès Administration accordé', body: 'Votre accès Admin Terainterface a été activé.', appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ admin }) } catch { return NextResponse.json({ error: 'Administrateur impossible à enregistrer.' }, { status: 503 }) }
 }
 export async function DELETE(request: NextRequest) {
   const originError = requireSameOrigin(request); if (originError) return originError

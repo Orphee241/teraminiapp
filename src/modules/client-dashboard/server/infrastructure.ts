@@ -110,7 +110,7 @@ export async function touchClientLogin(telegramId: string) {
 
 export async function listOrganizationMembers(organizationId: string) {
   await ensureClientDashboardSchema()
-  return query(`SELECT m.telegram_id,m.role,m.status,m.assigned_by,m.created_at,m.updated_at,p.username,p.first_name,p.last_name,p.phone,p.photo_url
+  return query(`SELECT m.telegram_id,m.role,m.status,m.assigned_by,m.created_at,m.updated_at,p.username,p.first_name,p.last_name,p.phone,p.photo_url,p.language_code,p.last_app_visit_at,p.is_online,p.created_at AS profile_created_at
     FROM miniapp_organization_memberships m LEFT JOIN miniapp_profiles p ON p.telegram_id=m.telegram_id
     WHERE m.organization_id=?1 AND m.status='active' ORDER BY m.created_at ASC`, [organizationId])
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, isAdmin, userStaffRole, adminSessionValue, ADMIN_SESSION_COOKIE, telegramProfile, requireSameOrigin, isAdminSessionConfigured } from '../../_auth'
 import { listAdmins, upsertAdmin } from '../../../../modules/administration/server/repository'
 import { upsertProfile } from '../../../../modules/profiles/server/repository'
+import { verifyUserPassword, userHasPassword } from '../../../../modules/client-dashboard/server/repository'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { resetRateLimit, takeRateLimit } from '../../../../lib/rate-limit'
 import { verifyAdminPassword, isAdminPasswordConfigured } from '../../../../lib/admin-password'
@@ -41,16 +42,20 @@ export async function POST(request: NextRequest) {
   if (!persistedLimit.allowed) return NextResponse.json({ error: 'Accès administrateur momentanément limité. Réessayez plus tard.' }, { status: 429 })
   const supplied = body && typeof body === 'object' && 'password' in body && typeof body.password === 'string' ? body.password : ''
   const allowed = await isAdmin(userId)
+  const configuredIds = String(process.env.TERAMINI_ADMIN_TELEGRAM_IDS || '').split(',').map(value => value.trim()).filter(Boolean)
   let bootstrapAllowed = false
   if (!allowed) {
-    const configuredIds = String(process.env.TERAMINI_ADMIN_TELEGRAM_IDS || '').split(',').map(value => value.trim()).filter(Boolean)
     const existingAdmins = await listAdmins()
     // Secure first-admin bootstrap: only the holder of the server-side admin
     // password can claim an empty administrator table. Existing admin setups
     // remain closed to unknown Telegram accounts.
     bootstrapAllowed = !configuredIds.length && existingAdmins.length === 0
   }
-  const passwordMatches = verifyAdminPassword(supplied)
+  // Chaque utilisateur a son propre mot de passe, attribué par le titulaire principal.
+  // Repli sur le mot de passe serveur unique uniquement pour le titulaire principal (liste serveur).
+  const ownedPassword = await userHasPassword(userId).catch(() => false)
+  const isPrimaryHolder = configuredIds.includes(userId)
+  const passwordMatches = ownedPassword ? await verifyUserPassword(userId, supplied).catch(() => false) : (isPrimaryHolder && verifyAdminPassword(supplied))
 
   if (!passwordMatches || (!allowed && !bootstrapAllowed)) return NextResponse.json({ error: 'Identifiants administrateur invalides.' }, { status: 401 })
   if (!allowed) await upsertAdmin({ telegram_id: userId, username: auth.user?.username || '', first_name: auth.user?.first_name || '', last_name: auth.user?.last_name || '' })
