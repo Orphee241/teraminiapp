@@ -405,10 +405,12 @@ export default function HomePage() {
     return messageGate.current.run(async () => {
     setChatInput(''); setChatBusy(true)
     try {
-      const saved = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ text }) }); const savedData = await saved.json()
+      const saved = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ text, conversation_id: activeConversationId || undefined }) }); const savedData = await saved.json()
       if (!saved.ok) throw new Error(savedData.error || 'Le message n’a pas été enregistré.')
+      const conversationId = savedData.conversation_id || activeConversationId || ''
       setChatMessages(previous => [...previous, { id: savedData.id, role: 'user', text, sentAt: savedData.sent_at }])
-      const response = await fetch('/api/michelle', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ message: text }) }); const data = await response.json()
+      if (conversationId) { setActiveConversationId(conversationId); setConversations(previous => { const title = savedData.conversation_title || 'Nouvelle conversation'; const existing = previous.some(value => value.id === conversationId); const next = existing ? previous.map(value => value.id === conversationId ? { ...value, title, updated_at: savedData.sent_at } : value) : [{ id: conversationId, title, status: 'active', created_at: savedData.sent_at, updated_at: savedData.sent_at }, ...previous]; return next }) }
+      const response = await fetch('/api/michelle', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData, ...(conversationId ? { 'x-conversation-id': conversationId } : {}) }, body: JSON.stringify({ message: text }) }); const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Michelle est momentanément indisponible.')
       setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply || 'Je vous écoute.', sentAt: new Date().toISOString() }])
     } catch (error) { setChatMessages(previous => [...previous, { role: 'assistant', text: error instanceof Error ? error.message : 'Une erreur est survenue.', sentAt: new Date().toISOString() }]) } finally { setChatBusy(false) }
