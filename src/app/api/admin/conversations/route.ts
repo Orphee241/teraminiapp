@@ -43,16 +43,17 @@ export async function PATCH(request: NextRequest) {
   const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
   let telegramId = ''
   try { telegramId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
-  if (telegramId === actorId) return NextResponse.json({ error: 'Vous ne pouvez pas modifier votre propre rôle.' }, { status: 403 })
-  if (isTelegramAdmin(telegramId)) return NextResponse.json({ error: 'Le rôle du titulaire principal ne peut pas être modifié ici.' }, { status: 403 })
   const newPassword = typeof payload.password === 'string' ? payload.password : ''
   if (newPassword && (newPassword.length < 6 || newPassword.length > 128)) return NextResponse.json({ error: 'Le mot de passe doit contenir entre 6 et 128 caractères.' }, { status: 400 })
+  if (isTelegramAdmin(telegramId) && !newPassword) return NextResponse.json({ error: 'Le rôle du titulaire principal ne peut pas être modifié ici.' }, { status: 403 })
+  if (isTelegramAdmin(telegramId) && payload.role) return NextResponse.json({ error: 'Le rôle du titulaire principal ne peut pas être modifié ici.' }, { status: 403 })
   // Modification du mot de passe d'un utilisateur (sans changer son rôle).
   if (newPassword && !payload.role) {
     if (actorRole !== 'admin') return NextResponse.json({ error: 'Seul un Admin peut modifier un mot de passe.' }, { status: 403 })
     try { await setUserPassword(telegramId, newPassword); await recordAuditEvent({ actorId, actorRole, action: 'staff.password.change', targetType: 'user', targetId: telegramId, metadata: {} }); return NextResponse.json({ ok: true, telegram_id: telegramId, password_changed: true }) }
     catch { return NextResponse.json({ error: 'Mot de passe impossible à enregistrer.' }, { status: 503 }) }
   }
+  if (telegramId === actorId) return NextResponse.json({ error: 'Vous ne pouvez pas modifier votre propre rôle.' }, { status: 403 })
   if (!isStaffRole(payload.role) || !canAssignRole(actorRole, payload.role)) return NextResponse.json({ error: 'Vous ne pouvez pas attribuer ce rôle.' }, { status: 403 })
   try { const result = await assignUserRole(telegramId, payload.role, actorId); if (newPassword) { await setUserPassword(telegramId, newPassword) } await recordAuditEvent({ actorId, actorRole, action: 'staff.role.assign', targetType: 'user', targetId: telegramId, metadata: { role: payload.role, password_set: Boolean(newPassword) } }); void enqueueTelegramNotification({ recipientId: telegramId, eventType: 'role.changed', entityType: 'user', entityId: telegramId, idempotencyKey: `role.changed:${telegramId}:${String((result as { role_updated_at?: string })?.role_updated_at || payload.role)}`, title: 'Rôle mis à jour', body: `Votre rôle Terainterface est maintenant : ${payload.role}.`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ user: result }) }
   catch { return NextResponse.json({ error: 'Utilisateur introuvable ou rôle impossible à enregistrer.' }, { status: 404 }) }
