@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ChevronRight, Clock3, Eye, EyeOff, LockKeyhole, MessageCircle, RefreshCw, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { canAssignRole, type StaffRole } from '../../modules/administration/permissions'
 import { ConfirmDialog } from '../components/AppDialogs'
@@ -45,6 +45,8 @@ export default function ClientDashboardPage() {
   const [memberRole, setMemberRole] = useState<StaffRole>('operator')
   const [memberBusy, setMemberBusy] = useState(false)
   const [memberMessage, setMemberMessage] = useState('')
+  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null)
   const [conversationPage, setConversationPage] = useState(1)
   const [memberPage, setMemberPage] = useState(1)
@@ -59,6 +61,12 @@ export default function ClientDashboardPage() {
   const [noPassword, setNoPassword] = useState(false)
   const [viewTarget, setViewTarget] = useState<Member | null>(null)
   const PAGE_SIZE = 4
+  const showToast = (message: string, kind: 'success' | 'error' = 'success') => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ message, kind })
+    toastTimer.current = setTimeout(() => { setToast(null); toastTimer.current = null }, 8000)
+  }
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   useEffect(() => {
     const webApp = window.Telegram?.WebApp
@@ -131,12 +139,12 @@ export default function ClientDashboardPage() {
       const body: Record<string, unknown> = { telegram_id: editTarget.telegram_id }
       if (editRole && editRole !== editTarget.role) body.role = editRole
       if (editPassword) body.password = editPassword
-      if (!body.role && !body.password) { setEditMessage('Modifiez le rôle ou le mot de passe.'); return }
+      if (!body.role && !body.password) { showToast('Modifiez le rôle ou le mot de passe.', 'error'); return }
       const response = await fetch('/api/dashboard/overview', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify(body) })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) { setEditMessage(payload.error || 'Compte impossible à modifier.'); return }
-      setEditTarget(null); await refresh(); setMemberMessage('Compte modifié.')
-    } catch { setEditMessage('Compte impossible à modifier.') } finally { setEditBusy(false) }
+      if (!response.ok) { showToast(payload.error || 'Compte impossible à modifier.', 'error'); return }
+      setEditTarget(null); await refresh(); showToast(editPassword ? 'Mot de passe modifié avec succès.' : 'Compte modifié avec succès.')
+    } catch { showToast('Compte impossible à modifier.', 'error') } finally { setEditBusy(false) }
   }
 
   async function openConversation(conversation: Conversation) {
@@ -148,14 +156,14 @@ export default function ClientDashboardPage() {
 
   async function saveMember(event: React.FormEvent) {
     event.preventDefault()
-    if (memberBusy || memberId.trim().length < 2) { setMemberMessage('Saisissez un identifiant, un nom ou un pseudo.'); return }
+    if (memberBusy || memberId.trim().length < 2) { showToast('Saisissez un identifiant, un nom ou un pseudo.', 'error'); return }
     setMemberBusy(true); setMemberMessage('')
     try {
       const response = await fetch('/api/dashboard/overview', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ telegram_id: memberId.trim(), role: memberRole, password: memberPassword }) })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) { setMemberMessage(payload.error || 'Ajout impossible.'); return }
-      setMemberId(''); setMemberPassword(''); await refresh(); setMemberMessage('Membre enregistré.')
-    } catch { setMemberMessage('Ajout impossible.') } finally { setMemberBusy(false) }
+      if (!response.ok) { showToast(payload.error || 'Ajout impossible.', 'error'); return }
+      setMemberId(''); setMemberPassword(''); await refresh(); setMemberMessage(''); showToast('Utilisateur ajouté avec succès.')
+    } catch { showToast('Ajout impossible.', 'error') } finally { setMemberBusy(false) }
   }
 
   async function changeMemberRole(member: Member, nextRole: StaffRole) {
@@ -164,9 +172,9 @@ export default function ClientDashboardPage() {
     try {
       const response = await fetch('/api/dashboard/overview', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ telegram_id: member.telegram_id, role: nextRole }) })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) { setMemberMessage(payload.error || 'Modification impossible.'); return }
-      await refresh(); setMemberMessage('Rôle mis à jour.')
-    } catch { setMemberMessage('Modification impossible.') } finally { setMemberBusy(false) }
+      if (!response.ok) { showToast(payload.error || 'Modification impossible.', 'error'); return }
+      await refresh(); showToast('Rôle mis à jour.')
+    } catch { showToast('Modification impossible.', 'error') } finally { setMemberBusy(false) }
   }
 
   async function confirmRemoveMember() {
@@ -176,9 +184,9 @@ export default function ClientDashboardPage() {
     try {
       const response = await fetch(`/api/dashboard/overview?telegram_id=${encodeURIComponent(target.telegram_id)}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) { setMemberMessage(payload.error || 'Retrait impossible.'); return }
-      setRemoveTarget(null); await refresh()
-    } catch { setMemberMessage('Retrait impossible.') } finally { setMemberBusy(false) }
+      if (!response.ok) { showToast(payload.error || 'Retrait impossible.', 'error'); return }
+      setRemoveTarget(null); await refresh(); showToast('Membre retiré.')
+    } catch { showToast('Retrait impossible.', 'error') } finally { setMemberBusy(false) }
   }
 
   const selectedOwnerId = memberOwnerId
@@ -222,7 +230,6 @@ export default function ClientDashboardPage() {
       </>}
       {section === 'members' && <section className="admin-panel"><div className="panel-heading"><div><p className="eyebrow accent">MEMBRES</p><h3>Membres et rôles</h3></div><span>{members.length}</span></div><div className="admin-search"><Search size={16} /><input aria-label="Rechercher un membre" value={memberQuery} onChange={event => setMemberQuery(event.target.value)} placeholder="Rechercher un membre…" /></div>
         {owner && <form noValidate className="admin-admin-form admin-member-form" onSubmit={saveMember}><input aria-label="Identifiant, nom ou pseudo" placeholder="ID, nom ou pseudo" value={memberId} onChange={event => setMemberId(event.target.value)} /><select className="dashboard-select" aria-label="Rôle du membre" value={memberRole} onChange={event => setMemberRole(event.target.value as StaffRole)}>{assignableRoles.map(value => <option key={value} value={value}>{roleLabel(value)}</option>)}</select><input aria-label="Mot de passe du membre" type="password" autoComplete="new-password" placeholder="Mot de passe du membre" value={memberPassword} onChange={event => setMemberPassword(event.target.value)} /><button className="primary-button" type="submit" disabled={memberBusy}><UserPlus size={17} /> Ajouter</button></form>}
-        {memberMessage && <p className="form-message" role="status">{memberMessage}</p>}
         {members.length === 0 ? <div className="admin-empty">Aucun membre.</div> : <div className="admin-table"><div className="admin-table-head admin-members-head"><span>Membre</span><span>Rôle</span><span>Action</span></div>{pagedMembers.map(member => <div className="admin-table-row" key={member.telegram_id}><span className="member-cell" role="button" tabIndex={0} onClick={() => setViewTarget(member)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setViewTarget(member) }}><span className="profile-avatar member-avatar">{member.photo_url ? <img src={member.photo_url} alt="" /> : (member.first_name || member.last_name || 'M').slice(0, 1).toUpperCase()}</span><span className="member-main"><strong>{displayName(member)}</strong><small>{member.username ? `@${member.username}` : `ID ${member.telegram_id}`}</small></span></span><span><b>{roleLabel(member.role)}</b></span><span className="admin-row-actions">{owner ? <button type="button" className="secondary-button" disabled={memberBusy} onClick={() => startEdit(member)}>Modifier</button> : null}{owner && member.role !== 'admin' ? <button type="button" className="secondary-button" disabled={memberBusy} onClick={() => setRemoveTarget(member)}>Retirer</button> : null}</span></div>)}</div>}{pageCount(filteredMembers.length) > 1 && <div className="billing-pagination" aria-label="Pagination des membres"><button type="button" disabled={memberPage === 1} onClick={() => setMemberPage(page => Math.max(1, page - 1))}>Précédent</button><span>Page {memberPage} sur {pageCount(filteredMembers.length)}</span><button type="button" disabled={memberPage === pageCount(filteredMembers.length)} onClick={() => setMemberPage(page => Math.min(pageCount(filteredMembers.length), page + 1))}>Suivant</button></div>}</section>}
       {section === 'journal' && <section className="admin-panel admin-audit-panel"><div className="panel-heading"><h3>Journal des opérations</h3><span>{audit.length}</span></div>{audit.length === 0 ? <div className="admin-empty">Aucune opération enregistrée.</div> : <div className="audit-list">{pagedAudit.map(event => <div className="audit-item" key={event.id}><strong>{actionLabel(event)}</strong><div className="audit-grid"><span><b>Opérateur</b>ID {event.actor_telegram_id} · rôle {roleLabel(event.actor_role)}</span><span><b>Cible</b>{event.target_id}</span><span><b>Date</b>{date(event.created_at)}</span><span><b>Modification</b>{event.reason || actionLabel(event)}</span></div></div>)}</div>}{pageCount(audit.length) > 1 && <div className="billing-pagination" aria-label="Pagination du journal"><button type="button" disabled={auditPage === 1} onClick={() => setAuditPage(page => Math.max(1, page - 1))}>Précédent</button><span>Page {auditPage} sur {pageCount(audit.length)}</span><button type="button" disabled={auditPage === pageCount(audit.length)} onClick={() => setAuditPage(page => Math.min(pageCount(audit.length), page + 1))}>Suivant</button></div>}</section>}
     </div>
@@ -244,10 +251,10 @@ export default function ClientDashboardPage() {
       <form noValidate className="edit-member-form" onSubmit={saveEdit}>
         <label className="edit-field">Rôle<select className="dashboard-select" aria-label="Rôle du membre" value={editRole} onChange={event => setEditRole(event.target.value as StaffRole)}>{assignableRoles.map(value => <option key={value} value={value}>{roleLabel(value)}</option>)}</select></label>
         <label className="edit-field">Nouveau mot de passe<input type="password" autoComplete="new-password" placeholder="Laisser vide pour ne pas changer" value={editPassword} onChange={event => setEditPassword(event.target.value)} /></label>
-        {editMessage && <p className="form-message error" role="status">{editMessage}</p>}
         <button className="primary-button" type="submit" disabled={editBusy}>Enregistrer</button>
       </form>
     </section></div>}
     <ConfirmDialog open={Boolean(removeTarget)} title="Retirer ce membre ?" message={removeTarget ? `${displayName(removeTarget)} n’aura plus accès à la structure.` : undefined} confirmLabel="Retirer" cancelLabel="Annuler" danger busy={memberBusy} onConfirm={() => void confirmRemoveMember()} onCancel={() => { if (!memberBusy) setRemoveTarget(null) }} />
+    {toast && <div className={`toast notification-surface ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}>{toast.message}</div>}
   </main>
 }
