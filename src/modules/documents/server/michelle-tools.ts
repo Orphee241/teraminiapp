@@ -99,7 +99,7 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   const bodyText = JSON.stringify({ ...prepared.payload, idempotency_key: prepared.payload.idempotency_key || `michelle-${owner}-${crypto.randomUUID()}`, owner_telegram_id: owner })
   const path = '/v1/documents'
   const headers = invoiceOwnerHeaders(owner, 'POST', path, bodyText)
-  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
+  const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(30_000) })
   const payload = await response.json().catch(() => ({}))
   if (response.ok) {
     const generated = payload as { id?: number | string; numero?: string }
