@@ -7,7 +7,7 @@ export type TeamScope = 'client'
 
 let teamSchemaReady: Promise<void> | null = null
 
-async function ensureTeamSchema() {
+export async function ensureTeamSchema() {
   if (teamSchemaReady) return teamSchemaReady
   teamSchemaReady = (async () => {
     await ensureProfileSchema()

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticate, requireSameOrigin, staffPermission, userStaffRole } from '../../../_auth'
+import { authenticate, requireSameOrigin, effectivePermission, userStaffRole } from '../../../_auth'
 import { takeRateLimit } from '../../../../../lib/rate-limit'
 import { invoiceActorHeaders, invoiceOwnerHeaders } from '../../../../../lib/invoice-owner-signature'
 import { invalidateDocumentLists } from '../../../../../lib/document-cache'
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (auth.response) return auth.response
   const actor = String(auth.user?.id || '')
   const actorRole = await userStaffRole(actor)
-  if (await staffPermission(actor, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut annuler un avoir.' }, { status: 403 })
+  if (await effectivePermission(actor, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut annuler un avoir.' }, { status: 403 })
   if (!takeRateLimit(`document-credit-note-reversal:user:${actor}`, 5, 60_000)) return NextResponse.json({ error: 'Trop de demandes rapprochées.' }, { status: 429 })
   const { id } = await params
   if (!/^\d{1,18}$/.test(id)) return NextResponse.json({ error: 'Avoir introuvable.' }, { status: 404 })

@@ -10,7 +10,7 @@ const { authenticateMock, sameOriginMock, roleMock, permissionMock, resolveOwner
   resolveOwnerMock: vi.fn((actor: string) => ({ allowed: true, owner: actor })),
 }))
 
-vi.mock('../api/_auth', () => ({ authenticate: authenticateMock, requireSameOrigin: sameOriginMock, userStaffRole: roleMock, staffPermission: permissionMock }))
+vi.mock('../api/_auth', () => ({ authenticate: authenticateMock, requireSameOrigin: sameOriginMock, userStaffRole: roleMock, effectivePermission: permissionMock }))
 vi.mock('../../lib/rate-limit', () => ({ takeRateLimit: vi.fn(() => true) }))
 vi.mock('../../modules/documents/server/repository', () => ({ DAILY_FREE_DOCUMENT_LIMITS: { devis: 1, facture: 1 }, DOCUMENT_PACKS: [], resolveDocumentOwner: resolveOwnerMock }))
 vi.mock('../../modules/billing/server/billing-repository', () => ({ availableDocumentCredits: vi.fn(), refundDocumentCredit: vi.fn(), reserveDocumentCredit: vi.fn() }))

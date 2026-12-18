@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'node:crypto'
 import { canPerform, getUserRole, isStaffRole, type StaffAction, type StaffRole } from '../../modules/administration/server/repository'
+import { memberOrganization, organizationRole } from '../../modules/client-dashboard/server/repository'
 
 export type TelegramUser = { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string; photo_url?: string }
 
@@ -64,16 +65,26 @@ const adminCookie = 'teramini_admin_session'
 const adminSessionSecret = () => process.env.TERAMINI_ADMIN_SESSION_SECRET || ''
 export function isAdminSessionConfigured() { return Buffer.byteLength(adminSessionSecret(), 'utf8') >= 32 }
 export function isTelegramAdmin(id: string) { return (process.env.TERAMINI_ADMIN_TELEGRAM_IDS || '').split(',').map(value => value.trim()).includes(id) }
+/** Terainterface staff role only: clients (organization owners/members) are never platform staff. */
+/** Terainterface staff: the server-side allow-list owns platform access; database rows never grant it to a client-organization account. */
 export async function userStaffRole(id: string): Promise<StaffRole | null> {
   if (isTelegramAdmin(id)) return 'admin'
+  try { if (await memberOrganization(id)) return null } catch { /* schema unavailable: fall back to stored staff role */ }
   const role = await getUserRole(id)
   return isStaffRole(role) ? role : null
 }
-export async function isAdmin(id: string) { return Boolean(await userStaffRole(id)) }
-export async function staffPermission(id: string, action: StaffAction): Promise<boolean | null> {
-  const role = await userStaffRole(id)
+/** Effective role for product permissions: Terainterface staff or the user's client-organization role (never cross-tenant). */
+export async function effectiveRole(id: string): Promise<StaffRole | null> {
+  const staff = await userStaffRole(id)
+  if (staff) return staff
+  return organizationRole(id)
+}
+export async function effectivePermission(id: string, action: StaffAction): Promise<boolean | null> {
+  const role = await effectiveRole(id)
   return role ? canPerform(role, action) : null
 }
+export async function isAdmin(id: string) { return Boolean(await userStaffRole(id)) }
+/** Client-organization dashboard access (owner or active member). */
 export function adminSessionValue(userId: string, expiresAt: number) { const payload = `${userId}.${expiresAt}`; return `${payload}.${crypto.createHmac('sha256', adminSessionSecret()).update(payload).digest('hex')}` }
 export function hasAdminSession(request: NextRequest, userId: string) { if (!isAdminSessionConfigured()) return false; const raw = request.cookies.get(adminCookie)?.value || ''; const [sessionUser, expiry, signature] = raw.split('.'); if (!sessionUser || sessionUser !== userId || !expiry || !signature || !/^\d+$/.test(expiry) || Number(expiry) < Date.now()) return false; const expected = adminSessionValue(sessionUser, Number(expiry)).split('.').pop() || ''; const actualBytes = Uint8Array.from(Buffer.from(signature)); const expectedBytes = Uint8Array.from(Buffer.from(expected)); return actualBytes.length === expectedBytes.length && crypto.timingSafeEqual(actualBytes, expectedBytes) }
 export const ADMIN_SESSION_COOKIE = adminCookie

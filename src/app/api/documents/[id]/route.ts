@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticate, staffPermission, requireSameOrigin } from '../../_auth'
+import { authenticate, effectivePermission, requireSameOrigin } from '../../_auth'
 import { documentOperationError } from '../../../../lib/document-errors'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { takeRateLimit } from '../../../../lib/rate-limit'
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const owner = String(auth.user?.id || '')
   const id = (await params).id
   if (!validDocumentId(id)) return NextResponse.json({ error: 'Document introuvable.' }, { status: 404 })
-  if (await staffPermission(owner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
+  if (await effectivePermission(owner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
   if (!takeRateLimit(`document-detail:user:${owner}`, 120, 60_000)) return NextResponse.json({ error: 'Trop de consultations rapprochées.' }, { status: 429 })
   const access = resolveDocumentOwner(owner, request.nextUrl.searchParams.get('owner_telegram_id'), await userStaffRole(owner), 'read')
   if (!access.allowed) return NextResponse.json({ error: 'Votre rôle ou le propriétaire demandé ne permet pas cette consultation.' }, { status: 403 })
@@ -70,7 +70,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const owner = String(auth.user?.id || '')
   const id = (await params).id
   if (!validDocumentId(id)) return NextResponse.json({ error: 'Document introuvable.' }, { status: 404 })
-  if (await staffPermission(owner, 'update') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de modifier les documents.' }, { status: 403 })
+  if (await effectivePermission(owner, 'update') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de modifier les documents.' }, { status: 403 })
   if (!takeRateLimit(`document-mutate:user:${owner}`, 20, 60_000)) return NextResponse.json({ error: 'Trop de modifications rapprochées.' }, { status: 429 })
   let body: any
   try { body = await readBoundedJson(request, 64 * 1024) } catch (error) { return bodyFailure(error) }
@@ -97,7 +97,7 @@ export async function POST_CREDIT_NOTE(request: NextRequest, { params }: { param
   const owner = String(auth.user?.id || '')
   const id = (await params).id
   if (!validDocumentId(id)) return NextResponse.json({ error: 'Facture introuvable.' }, { status: 404 })
-  if (await staffPermission(owner, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut créer un avoir.' }, { status: 403 })
+  if (await effectivePermission(owner, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut créer un avoir.' }, { status: 403 })
   if (!takeRateLimit(`document-credit-note:user:${owner}`, 5, 60_000)) return NextResponse.json({ error: 'Trop de demandes rapprochées.' }, { status: 429 })
   let body: unknown
   try { body = await readBoundedJson(request, 4096) } catch (error) { return bodyFailure(error) }
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const auth = await authenticate(request)
   if (auth.response) return auth.response
   const actor = String(auth.user?.id || '')
-  if (await staffPermission(actor, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut annuler un document.' }, { status: 403 })
+  if (await effectivePermission(actor, 'cancel') !== true) return NextResponse.json({ error: 'Seul un Admin peut annuler un document.' }, { status: 403 })
   if (!takeRateLimit(`document-cancel:user:${actor}`, 10, 60_000)) return NextResponse.json({ error: 'Trop d’annulations rapprochées.' }, { status: 429 })
   const id = (await params).id
   if (!validDocumentId(id)) return NextResponse.json({ error: 'Document introuvable.' }, { status: 404 })

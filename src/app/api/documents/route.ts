@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticate, staffPermission, requireSameOrigin } from '../_auth'
+import { authenticate, effectivePermission, requireSameOrigin } from '../_auth'
 import { documentOperationError } from '../../../lib/document-errors'
 import { readBoundedJson, RequestBodyLimitError } from '../../../lib/request-body'
 import { takeRateLimit } from '../../../lib/rate-limit'
@@ -89,7 +89,7 @@ async function auth(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const checked = await auth(request)
   if (checked.response) return checked.response
-  if (await staffPermission(checked.owner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
+  if (await effectivePermission(checked.owner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
   if (!takeRateLimit(`documents-read:user:${checked.owner}`, 90, 60_000) || !takeRateLimit('documents-read:global', 3000, 60_000)) return NextResponse.json({ error: 'Trop de consultations rapprochées. Réessayez dans un instant.' }, { status: 429 })
   const params = request.nextUrl.searchParams
   const access = resolveDocumentOwner(checked.owner, params.get('owner_telegram_id'), await userStaffRole(checked.owner), 'read')
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request); if (originError) return originError
   const checked = await auth(request)
   if (checked.response) return checked.response
-  if (await staffPermission(checked.owner, 'create') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de créer des documents.' }, { status: 403 })
+  if (await effectivePermission(checked.owner, 'create') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de créer des documents.' }, { status: 403 })
   if (!takeRateLimit(`documents-create:user:${checked.owner}`, 8, 60 * 60_000) || !takeRateLimit('documents-create:global', 600, 60 * 60_000)) return NextResponse.json({ error: 'Trop de créations rapprochées. Réessayez plus tard.' }, { status: 429 })
   let body: any
   try { body = await readBoundedJson(request, 64 * 1024) } catch (error) { const tooLarge = error instanceof RequestBodyLimitError; return NextResponse.json({ error: tooLarge ? 'Document trop volumineux.' : 'Données du document invalides.' }, { status: tooLarge ? 413 : 400 }) }

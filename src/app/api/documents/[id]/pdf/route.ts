@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { authenticate, staffPermission, userStaffRole } from '../../../_auth'
+import { authenticate, effectivePermission, userStaffRole } from '../../../_auth'
 import { takeRateLimit } from '../../../../../lib/rate-limit'
 import { invoiceOwnerHeaders } from '../../../../../lib/invoice-owner-signature'
 import { configuredServiceUrl, isAllowedHttpsUrl, requestTimeout } from '../../../../../lib/external-service'
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!/^\d{1,18}$/.test(id)) return NextResponse.json({ error: 'Document indisponible.' }, { status: 404 })
   const actor = String(checked.user?.id || '')
   const owner = String(request.nextUrl.searchParams.get('owner_telegram_id') || actor)
-  if (await staffPermission(actor, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
+  if (await effectivePermission(actor, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
   if (!/^\d{1,20}$/.test(owner) || (owner !== actor && !await userStaffRole(actor))) return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   if (!takeRateLimit(`document-download-ticket:user:${actor}`, 10, 60_000)) return NextResponse.json({ error: 'Trop de demandes rapprochées.' }, { status: 429 })
   const base = configuredServiceUrl(process.env.INVOICE_API_URL)
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (checked.response) return checked.response
   const authenticatedOwner = String(checked.user?.id || '')
   const requestedOwner = String(request.nextUrl.searchParams.get('owner_telegram_id') || authenticatedOwner)
-  if (await staffPermission(authenticatedOwner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
+  if (await effectivePermission(authenticatedOwner, 'read') === false) return NextResponse.json({ error: 'Votre rôle ne permet pas de consulter les documents.' }, { status: 403 })
   if (!/^\d{1,20}$/.test(requestedOwner) || (requestedOwner !== authenticatedOwner && !await userStaffRole(authenticatedOwner))) return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   return streamPdf(request, id, requestedOwner)
 }

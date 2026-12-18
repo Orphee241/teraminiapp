@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const auth = readFileSync(resolve(process.cwd(), 'src/app/api/_auth.ts'), 'utf8')
+const access = readFileSync(resolve(process.cwd(), 'src/app/api/dashboard/access/route.ts'), 'utf8')
+const overview = readFileSync(resolve(process.cwd(), 'src/app/api/dashboard/overview/route.ts'), 'utf8')
+const page = readFileSync(resolve(process.cwd(), 'src/app/dashboard/page.tsx'), 'utf8')
+const clientRepo = readFileSync(resolve(process.cwd(), 'src/modules/client-dashboard/server/infrastructure.ts'), 'utf8')
+const home = readFileSync(resolve(process.cwd(), 'src/app/page.tsx'), 'utf8')
+
+describe('Espace tableau de bord client (séparé de l’administration Terainterface)', () => {
+  it('le propriétaire de la structure est administrateur de sa structure, jamais staff Terainterface', () => {
+    expect(auth).toContain("export async function userStaffRole")
+    expect(auth).toContain("if (isTelegramAdmin(id)) return 'admin'")
+    expect(auth).toContain("if (await memberOrganization(id)) return null")
+    expect(auth).toContain('export async function effectiveRole')
+    expect(auth).toContain('organizationRole(id)')
+  })
+
+  it('le premier accès crée l’organisation et propose de définir un mot de passe', () => {
+    expect(access).toContain("if (payload.action === 'setup')")
+    expect(access).toContain('has_password')
+    expect(clientRepo).toContain("if (String(membership.owner_telegram_id) === telegramId) return 'admin'")
+    expect(page).toContain("Définir votre mot de passe")
+  })
+
+  it('gère les rôles admin/manager/operator/supervisor et les conversations de la structure uniquement', () => {
+    expect(overview).toContain('listOrganizationConversations')
+    expect(overview).toContain('organizationPermission(userId, \'assign-role\')')
+    expect(overview).toContain('changeOrganizationMemberRole')
+    expect(overview).toContain('revokeOrganizationMember')
+    expect(page).toContain("const ROLE_LABELS: Record<string, string> = { admin: 'Administrateur', manager: 'Manager', operator: 'Opérateur', supervisor: 'Superviseur' }")
+    expect(home).toContain('Tableau de bord de la structure')
+    expect(home).toContain("window.location.href = '/dashboard'")
+  })
+
+  it('la session dashboard est distincte de la session administration', () => {
+    expect(clientRepo).toContain('miniapp_client_sessions')
+    expect(access).toContain('hasDashboardSession')
+    expect(access).not.toContain('ADMIN_SESSION_COOKIE')
+  })
+})
