@@ -813,3 +813,13 @@ select, textarea) {
   .admin-header .admin-refresh,
   .admin-notification-button { border-radius:6px; }
 }
+
+/* Desktop : logo -15 %, une seule ligne verticale pleine hauteur, contenu aligné sur « Accueil ». */
+@media (min-width:900px) {
+  .app-shell { grid-template-rows:auto minmax(0,1fr); }
+  .app-header .brand-mark.brand-logo { width:39px; height:39px; }
+  .app-header { grid-column:2; grid-row:1; border-bottom:0; }
+  .bottom-nav { grid-column:1; grid-row:1 / -1; padding-top:72px; }
+  .content { grid-column:2; grid-row:2; padding-top:4px; }
+}
+@media (min-width:900px) and (max-height:700px) { .content { padding-top:4px; } }
