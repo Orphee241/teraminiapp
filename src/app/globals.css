@@ -697,3 +697,8 @@ button { cursor:pointer; }
 .detail-item { display:grid; gap:3px; }
 .detail-item small { color:var(--muted); font-size:12px; }
 .detail-item span { color:#f7f8fa; overflow-wrap:anywhere; }
+
+.profile-password-inline { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+.profile-password-inline .admin-password-form { gap:10px; }
+.profile-password-inline .edit-field input { min-height:42px; }
+.profile-password-inline .primary-button { min-height:42px; }
