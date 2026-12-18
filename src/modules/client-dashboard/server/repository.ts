@@ -21,3 +21,4 @@ export function listOrganizationMessages(organizationId: string, conversationId:
 export function organizationStats(organizationId: string, memberIds: string[]) { return client.organizationStats(organizationId, memberIds) }
 export function recordOrganizationAudit(event: Parameters<typeof client.recordOrganizationAudit>[0]) { return client.recordOrganizationAudit(event) }
 export function organizationAuditLog(organizationId: string, limit?: number) { return client.organizationAuditLog(organizationId, limit) }
+export function resolveMemberIdentifier(input: string) { return client.resolveMemberIdentifier(input) }

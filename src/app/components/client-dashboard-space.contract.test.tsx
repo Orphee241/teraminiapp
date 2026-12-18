@@ -31,7 +31,7 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
     expect(overview).toContain('changeOrganizationMemberRole')
     expect(overview).toContain('revokeOrganizationMember')
     expect(page).toContain("const ROLE_LABELS: Record<string, string> = { admin: 'Administrateur', manager: 'Manager', operator: 'Opérateur', supervisor: 'Superviseur' }")
-    expect(home).toContain('Tableau de bord de la structure')
+    expect(home).toContain('title="ADMINISTRATION"')
     expect(home).toContain("window.location.href = '/dashboard'")
   })
 
@@ -39,5 +39,15 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
     expect(clientRepo).toContain('miniapp_client_sessions')
     expect(access).toContain('hasDashboardSession')
     expect(access).not.toContain('ADMIN_SESSION_COOKIE')
+  })
+
+  it('pagine les listes tous les 4 éléments et accepte id, nom ou pseudo pour ajouter un membre', () => {
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/app/dashboard/page.tsx'), 'utf8')
+    expect(dashboard).toContain('const PAGE_SIZE = 4')
+    expect(dashboard).toContain('pageCount(filteredConversations.length) > 1')
+    expect(dashboard).toContain('pageCount(filteredMembers.length) > 1')
+    expect(dashboard).toContain('pageCount(audit.length) > 1')
+    expect(dashboard).toContain('placeholder="ID, nom ou pseudo"')
+    expect(dashboard).toContain('className="dashboard-select"')
   })
 })

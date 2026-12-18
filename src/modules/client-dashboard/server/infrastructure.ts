@@ -120,6 +120,22 @@ export async function listOrganizationProfiles(organizationId: string) {
     WHERE m.organization_id=?1 AND m.status='active' ORDER BY p.last_app_visit_at DESC`, [organizationId])
 }
 
+/** Résout un membre par identifiant, pseudo ou nom (insensible à la casse). */
+export async function resolveMemberIdentifier(input: string) {
+  const value = String(input || '').trim()
+  if (/^\d{1,20}$/.test(value)) return { telegram_id: value, multiple: false }
+  if (!value) throw new Error('invalid_member')
+  const needle = value.replace(/^@/, '').toLowerCase()
+  const rows = await query(`SELECT telegram_id,username,first_name,last_name FROM miniapp_profiles
+    WHERE lower(COALESCE(username,''))=?1 OR lower(trim(COALESCE(first_name,'') || ' ' || COALESCE(last_name,''))) LIKE ?2 OR lower(COALESCE(first_name,''))=?1 OR lower(COALESCE(last_name,''))=?1
+    LIMIT 10`, [needle, `%${needle}%`])
+  if (!rows.length) throw new Error('member_not_found')
+  const exact = rows.find((row: Record<string, unknown>) => String(row.username || '').toLowerCase() === needle || `${row.first_name || ''} ${row.last_name || ''}`.trim().toLowerCase() === needle)
+  const chosen = exact || (rows.length === 1 ? rows[0] : null)
+  if (!chosen) throw new Error('member_ambiguous')
+  return { telegram_id: String(chosen.telegram_id), multiple: false }
+}
+
 export async function inviteOrganizationMember(ownerTelegramId: string, actorTelegramId: string, actorRole: StaffRole, memberTelegramId: string, role: StaffRole) {
   if (!/^\d{1,20}$/.test(memberTelegramId)) throw new Error('invalid_member')
   if (!isStaffRole(role) || !canAssignRole(actorRole, role)) throw new Error('role_not_allowed')

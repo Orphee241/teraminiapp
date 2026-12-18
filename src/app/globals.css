@@ -651,3 +651,11 @@ button { cursor:pointer; }
 .app-dialog-confirm.is-danger:hover{background:#a51d33}
 .app-dialog-actions button:disabled{opacity:.55}
 @media (max-width:380px){.app-dialog{padding:16px}.app-dialog-actions{flex-direction:column-reverse}}
+
+/* Tableau de bord client : selects sombres, cohérents avec l'identité Terainterface. */
+.dashboard-select, .admin-admin-form select, .admin-table-row select { min-width:0; color:#f7f8fa; border:1px solid var(--line); border-radius:10px; background:#080a0f; outline:none; }
+.dashboard-select, .admin-admin-form select { min-height:44px; padding:10px 34px 10px 12px; font:inherit; appearance:none; -webkit-appearance:none; background-image:linear-gradient(45deg,transparent 50%,#9aa1ad 50%),linear-gradient(135deg,#9aa1ad 50%,transparent 50%); background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; }
+.admin-table-row select { padding:8px 10px; font:inherit; color:#f7f8fa; background:#080a0f; }
+.dashboard-select:focus, .admin-admin-form select:focus, .admin-table-row select:focus { border-color:var(--pink); }
+.dashboard-select option, .admin-table-row select option, .admin-admin-form select option { color:#f7f8fa; background:#0c0e14; }
+@media (max-width:650px) { .admin-admin-form select { width:100%; min-height:46px; box-sizing:border-box; } }

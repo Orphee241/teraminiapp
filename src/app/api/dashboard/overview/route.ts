@@ -5,7 +5,7 @@ import {
   ownedOrganization, memberOrganization, organizationRole, organizationPermission,
   listOrganizationMembers, listOrganizationProfiles, listOrganizationConversations, listOrganizationMessages,
   organizationStats, organizationAuditLog, recordOrganizationAudit,
-  inviteOrganizationMember, changeOrganizationMemberRole, revokeOrganizationMember,
+  inviteOrganizationMember, changeOrganizationMemberRole, revokeOrganizationMember, resolveMemberIdentifier,
 } from '../../../../modules/client-dashboard/server/repository'
 import { isStaffRole } from '../../../../modules/administration/permissions'
 import { validTelegramId } from '../../../../lib/input-security'
@@ -67,7 +67,12 @@ export async function POST(request: NextRequest) {
   try { body = await readBoundedJson(request, 4096) } catch (error) { const tooLarge = error instanceof RequestBodyLimitError; return NextResponse.json({ error: tooLarge ? 'Demande trop volumineuse.' : 'Données invalides.' }, { status: tooLarge ? 413 : 400 }) }
   const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
   let memberId = ''
-  try { memberId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
+  const rawMember = payload.telegram_id ?? payload.member ?? payload.query
+  if (typeof rawMember === 'string' && rawMember.trim() && !/^\d{1,20}$/.test(rawMember.trim())) {
+    try { memberId = (await resolveMemberIdentifier(rawMember)).telegram_id } catch (error) { const code = error instanceof Error ? error.message : ''; return NextResponse.json({ error: code === 'member_ambiguous' ? 'Plusieurs utilisateurs correspondent. Préférez l’identifiant.' : 'Aucun utilisateur trouvé avec cet identifiant, ce nom ou ce pseudo.' }, { status: code === 'member_ambiguous' ? 409 : 404 }) }
+  } else {
+    try { memberId = validTelegramId(rawMember) } catch { return NextResponse.json({ error: 'Identifiant, nom ou pseudo invalide.' }, { status: 400 }) }
+  }
   if (!isStaffRole(payload.role)) return NextResponse.json({ error: 'Rôle invalide.' }, { status: 400 })
   if (memberId === userId) return NextResponse.json({ error: 'Vous ne pouvez pas modifier votre propre rôle.' }, { status: 403 })
   if (memberId === String(organization!.owner_telegram_id)) return NextResponse.json({ error: 'Le propriétaire de la structure reste Administrateur.' }, { status: 403 })
