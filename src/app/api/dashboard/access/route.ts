@@ -8,7 +8,7 @@ import {
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { takeRateLimit } from '../../../../lib/rate-limit'
 import { enforcePersistentRateLimit } from '../../../../lib/request-security'
-import { clearDashboardSessionCookie, dashboardSessionCookie, hasDashboardSession } from '../../../../lib/dashboard-session'
+import { clearDashboardSessionCookie, dashboardSessionCookie } from '../../../../lib/dashboard-session'
 
 export async function GET(request: NextRequest) {
   const auth = await authenticate(request)
@@ -23,7 +23,8 @@ export async function GET(request: NextRequest) {
   const organization = await ownedOrganization(userId).catch(() => null)
   const hasPassword = organization ? await orgHasPassword(userId).catch(() => false) : false
   const role = await organizationRole(userId).catch(() => null)
-  const unlocked = hasPassword ? hasDashboardSession(request, userId) : (role === 'admin')
+  // Le mot de passe est exigé à chaque accès : aucune session n'ouvre l'administration au chargement.
+  const unlocked = false
   return NextResponse.json({ allowed: Boolean(role), owner: Boolean(organization), has_password: hasPassword, unlocked, role }, { headers: { 'cache-control': 'no-store' } })
 }
 
@@ -52,6 +53,14 @@ export async function POST(request: NextRequest) {
     await setClientPassword(userId, password)
     await recordOrganizationAudit({ organizationId: String(organization.id), actorTelegramId: userId, actorRole: 'admin', action: 'dashboard.password.set', targetType: 'organization', targetId: String(organization.id) }).catch(() => undefined)
     await touchClientLogin(userId).catch(() => undefined)
+  } else if (payload.action === 'change') {
+    const current = typeof payload.currentPassword === 'string' ? payload.currentPassword : ''
+    if (!current) return NextResponse.json({ error: 'Saisissez votre mot de passe actuel.' }, { status: 400 })
+    if (password.length < 8 || password.length > 128) return NextResponse.json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' }, { status: 400 })
+    if (password === current) return NextResponse.json({ error: 'Le nouveau mot de passe doit être différent de l’actuel.' }, { status: 400 })
+    if (!await verifyClientPasswordForOwner(userId, current)) return NextResponse.json({ error: 'Mot de passe actuel incorrect.' }, { status: 401 })
+    await setClientPassword(userId, password)
+    await recordOrganizationAudit({ organizationId: String(organization.id), actorTelegramId: userId, actorRole: 'admin', action: 'dashboard.password.change', targetType: 'organization', targetId: String(organization.id) }).catch(() => undefined)
   } else {
     if (!await verifyClientPasswordForOwner(userId, password)) return NextResponse.json({ error: 'Mot de passe incorrect.' }, { status: 401 })
     await touchClientLogin(userId).catch(() => undefined)

@@ -37,7 +37,8 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
 
   it('la session dashboard est distincte de la session administration', () => {
     expect(clientRepo).toContain('miniapp_client_sessions')
-    expect(access).toContain('hasDashboardSession')
+    expect(access).toContain('dashboardSessionCookie')
+    expect(access).toContain('const unlocked = false')
     expect(access).not.toContain('ADMIN_SESSION_COOKIE')
   })
 

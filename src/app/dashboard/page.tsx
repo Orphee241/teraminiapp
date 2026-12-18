@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Activity, ArrowLeft, ChevronRight, Clock3, Eye, EyeOff, LockKeyhole, MessageCircle, RefreshCw, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { canAssignRole, type StaffRole } from '../../modules/administration/permissions'
 import { ConfirmDialog } from '../components/AppDialogs'
+import { configureTelegramBackButton } from '../../lib/telegram-window'
 
 type Member = { telegram_id: string; role: string; username?: string; first_name?: string; last_name?: string; assigned_by?: string; created_at?: string }
 type Conversation = { id: string; external_user_id: string; title: string; status: string; created_at: string; updated_at: string; username?: string; first_name?: string; last_name?: string }
@@ -48,6 +49,13 @@ export default function ClientDashboardPage() {
   const [memberPage, setMemberPage] = useState(1)
   const [auditPage, setAuditPage] = useState(1)
   const [memberQuery, setMemberQuery] = useState('')
+  const [hasPassword, setHasPassword] = useState(true)
+  const [passwordBusy, setPasswordBusy] = useState(false)
+  const [passwordMessage, setPasswordMessage] = useState('')
+  const [passwordMessageKind, setPasswordMessageKind] = useState<'success' | 'error'>('success')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const PAGE_SIZE = 4
 
   useEffect(() => {
@@ -61,12 +69,21 @@ export default function ClientDashboardPage() {
       .then(payload => {
         if (!payload?.allowed) { setState('denied'); return }
         setRole(payload.role || null)
+        setHasPassword(Boolean(payload.has_password))
         if (payload.owner && !payload.has_password) setState('setup')
-        else if (payload.unlocked) setState('open')
         else setState('locked')
       })
       .catch(() => setState('denied'))
   }, [])
+
+  useEffect(() => {
+    const webApp = window.Telegram?.WebApp
+    if (!webApp) return
+    const onBack = () => { if (selected) setSelected(null); else window.location.href = '/' }
+    return configureTelegramBackButton(webApp, true, onBack)
+  }, [selected])
+
+  function goBack() { if (selected) { setSelected(null); return } window.location.href = '/' }
 
   async function refresh() {
     const headers = { 'x-telegram-init-data': initData }
@@ -100,6 +117,28 @@ export default function ClientDashboardPage() {
   async function logout() {
     await fetch('/api/dashboard/access', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ action: 'logout' }) }).catch(() => undefined)
     setState('locked'); setPassword('')
+  }
+
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault()
+    if (passwordBusy) return
+    setPasswordMessage('')
+    if (!hasPassword) {
+      if (newPassword.length < 8) { setPasswordMessageKind('error'); setPasswordMessage('Le mot de passe doit contenir au moins 8 caractères.'); return }
+      if (newPassword !== confirmNewPassword) { setPasswordMessageKind('error'); setPasswordMessage('Les deux mots de passe ne correspondent pas.'); return }
+    } else {
+      if (!currentPassword) { setPasswordMessageKind('error'); setPasswordMessage('Saisissez votre mot de passe actuel.'); return }
+      if (newPassword.length < 8) { setPasswordMessageKind('error'); setPasswordMessage('Le nouveau mot de passe doit contenir au moins 8 caractères.'); return }
+      if (newPassword !== confirmNewPassword) { setPasswordMessageKind('error'); setPasswordMessage('Les deux mots de passe ne correspondent pas.'); return }
+    }
+    setPasswordBusy(true)
+    try {
+      const response = await fetch('/api/dashboard/access', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify(hasPassword ? { action: 'change', currentPassword, password: newPassword } : { action: 'setup', password: newPassword }) })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) { setPasswordMessageKind('error'); setPasswordMessage(payload.error || 'Mot de passe impossible à enregistrer.'); return }
+      setCurrentPassword(''); setNewPassword(''); setConfirmNewPassword(''); setHasPassword(true); setPasswordMessageKind('success'); setPasswordMessage(hasPassword ? 'Mot de passe modifié.' : 'Mot de passe créé.')
+      await refresh().catch(() => undefined)
+    } catch { setPasswordMessageKind('error'); setPasswordMessage('Mot de passe impossible à enregistrer.') } finally { setPasswordBusy(false) }
   }
 
   async function openConversation(conversation: Conversation) {
@@ -153,7 +192,7 @@ export default function ClientDashboardPage() {
   const pagedMembers = paged(filteredMembers, memberPage)
   const pagedAudit = paged(audit, auditPage)
 
-  if (state === 'loading') return <main className="admin-shell"><div className="admin-content"><section className="admin-panel"><p role="status">Chargement…</p></section></div></main>
+  if (state === 'loading') return <main className="admin-shell"><div className="dashboard-loading" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-hidden="true" /><span className="sr-only">Chargement…</span></div></main>
 
   if (state === 'denied') return <main className="admin-shell">
     <header className="admin-header"><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Tableau de bord</h1></div></header>
@@ -175,7 +214,7 @@ export default function ClientDashboardPage() {
   </main>
 
   return <main className="admin-shell">
-    <header className="admin-header"><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Tableau de bord</h1></div><div className="admin-header-actions"><button className="admin-refresh" onClick={() => { void refresh().catch(() => undefined) }} aria-label="Actualiser"><RefreshCw size={18} /></button><button className="admin-logout" type="button" onClick={() => void logout()}>Verrouiller</button></div></header>
+    <header className="admin-header"><button className="admin-back" type="button" onClick={goBack} aria-label="Retour"><ArrowLeft size={19} /></button><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Tableau de bord</h1></div><div className="admin-header-actions"><button className="admin-refresh" onClick={() => { void refresh().catch(() => undefined) }} aria-label="Actualiser"><RefreshCw size={18} /></button><button className="admin-logout" type="button" onClick={() => void logout()}>Verrouiller</button></div></header>
     <div className="admin-content">
       <section className="admin-intro"><div><h2>Votre structure</h2><p>Gérez vos membres, rôles et échanges avec Michelle.</p></div></section>
       <nav className="admin-section-tabs" role="tablist" aria-label="Onglets du tableau de bord"><button type="button" role="tab" aria-selected={section === 'overview'} className={section === 'overview' ? 'active' : ''} onClick={() => setSection('overview')}>Vue d’ensemble</button><button type="button" role="tab" aria-selected={section === 'members'} className={section === 'members' ? 'active' : ''} onClick={() => setSection('members')}>Membres</button><button type="button" role="tab" aria-selected={section === 'journal'} className={section === 'journal' ? 'active' : ''} onClick={() => { setSection('journal') }}>Journal</button></nav>
@@ -185,7 +224,17 @@ export default function ClientDashboardPage() {
       {section === 'members' && <section className="admin-panel"><div className="panel-heading"><div><p className="eyebrow accent">MEMBRES</p><h3>Membres et rôles</h3></div><span>{members.length}</span></div><div className="admin-search"><Search size={16} /><input aria-label="Rechercher un membre" value={memberQuery} onChange={event => setMemberQuery(event.target.value)} placeholder="Rechercher un membre…" /></div>
         {owner && <form noValidate className="admin-admin-form" onSubmit={saveMember}><input aria-label="Identifiant, nom ou pseudo" placeholder="ID, nom ou pseudo" value={memberId} onChange={event => setMemberId(event.target.value)} /><select className="dashboard-select" aria-label="Rôle du membre" value={memberRole} onChange={event => setMemberRole(event.target.value as StaffRole)}>{assignableRoles.map(value => <option key={value} value={value}>{roleLabel(value)}</option>)}</select><button className="primary-button" type="submit" disabled={memberBusy}><UserPlus size={17} /> Ajouter</button></form>}
         {memberMessage && <p className="form-message" role="status">{memberMessage}</p>}
-        {members.length === 0 ? <div className="admin-empty">Aucun membre.</div> : <div className="admin-table"><div className="admin-table-head"><span>Membre</span><span>Rôle</span><span>Action</span></div>{pagedMembers.map(member => <div className="admin-table-row" key={member.telegram_id}><span><strong>{displayName(member)}</strong><small>ID {member.telegram_id}</small></span><span>{owner && member.telegram_id !== members.find(item => item.role === 'admin' && item.telegram_id === member.telegram_id)?.telegram_id ? <select className="dashboard-select" aria-label={`Rôle de ${displayName(member)}`} value={member.role} disabled={memberBusy} onChange={event => void changeMemberRole(member, event.target.value as StaffRole)}>{(assignableRoles.includes(member.role as StaffRole) ? assignableRoles : [member.role as StaffRole, ...assignableRoles].filter(Boolean)).map(value => <option key={value} value={value}>{roleLabel(value)}</option>)}</select> : <b>{roleLabel(member.role)}</b>}</span><span>{owner && member.role !== 'admin' ? <button type="button" className="secondary-button" disabled={memberBusy} onClick={() => setRemoveTarget(member)}>Retirer</button> : null}</span></div>)}</div>}{pageCount(filteredMembers.length) > 1 && <div className="billing-pagination" aria-label="Pagination des membres"><button type="button" disabled={memberPage === 1} onClick={() => setMemberPage(page => Math.max(1, page - 1))}>Précédent</button><span>Page {memberPage} sur {pageCount(filteredMembers.length)}</span><button type="button" disabled={memberPage === pageCount(filteredMembers.length)} onClick={() => setMemberPage(page => Math.min(pageCount(filteredMembers.length), page + 1))}>Suivant</button></div>}</section>}
+        {members.length === 0 ? <div className="admin-empty">Aucun membre.</div> : <div className="admin-table"><div className="admin-table-head"><span>Membre</span><span>Rôle</span><span>Action</span></div>{pagedMembers.map(member => <div className="admin-table-row" key={member.telegram_id}><span><strong>{displayName(member)}</strong><small>ID {member.telegram_id}</small></span><span>{owner && member.telegram_id !== members.find(item => item.role === 'admin' && item.telegram_id === member.telegram_id)?.telegram_id ? <select className="dashboard-select" aria-label={`Rôle de ${displayName(member)}`} value={member.role} disabled={memberBusy} onChange={event => void changeMemberRole(member, event.target.value as StaffRole)}>{(assignableRoles.includes(member.role as StaffRole) ? assignableRoles : [member.role as StaffRole, ...assignableRoles].filter(Boolean)).map(value => <option key={value} value={value}>{roleLabel(value)}</option>)}</select> : <b>{roleLabel(member.role)}</b>}</span><span>{owner && member.role !== 'admin' ? <button type="button" className="secondary-button" disabled={memberBusy} onClick={() => setRemoveTarget(member)}>Retirer</button> : null}</span></div>)}</div>}{pageCount(filteredMembers.length) > 1 && <div className="billing-pagination" aria-label="Pagination des membres"><button type="button" disabled={memberPage === 1} onClick={() => setMemberPage(page => Math.max(1, page - 1))}>Précédent</button><span>Page {memberPage} sur {pageCount(filteredMembers.length)}</span><button type="button" disabled={memberPage === pageCount(filteredMembers.length)} onClick={() => setMemberPage(page => Math.min(pageCount(filteredMembers.length), page + 1))}>Suivant</button></div>}
+        {owner && <div className="dashboard-password-block"><div className="settings-section-title"><LockKeyhole size={19} /><span><strong>{hasPassword ? 'Mot de passe du tableau de bord' : 'Créer un mot de passe'}</strong><small>{hasPassword ? 'Modifiez votre mot de passe d’accès à l’administration.' : 'Définissez un mot de passe pour accéder à l’administration.'}</small></span></div>
+          <form noValidate className="dashboard-password-form" onSubmit={changePassword}>
+            {hasPassword && <input aria-label="Mot de passe actuel" type="password" autoComplete="current-password" placeholder="Mot de passe actuel" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} />}
+            <input aria-label="Nouveau mot de passe" type="password" autoComplete="new-password" placeholder="Nouveau mot de passe" value={newPassword} onChange={event => setNewPassword(event.target.value)} />
+            <input aria-label="Confirmer le nouveau mot de passe" type="password" autoComplete="new-password" placeholder="Confirmer le mot de passe" value={confirmNewPassword} onChange={event => setConfirmNewPassword(event.target.value)} />
+            <button className="primary-button" type="submit" disabled={passwordBusy}>{hasPassword ? 'Modifier le mot de passe' : 'Créer le mot de passe'}</button>
+          </form>
+          {passwordMessage && <p className={`form-message ${passwordMessageKind}`} role="status">{passwordMessage}</p>}
+        </div>}
+      </section>}
       {section === 'journal' && <section className="admin-panel admin-audit-panel"><div className="panel-heading"><h3>Journal des opérations</h3><span>{audit.length}</span></div>{audit.length === 0 ? <div className="admin-empty">Aucune opération enregistrée.</div> : <div className="audit-list">{pagedAudit.map(event => <div className="audit-item" key={event.id}><strong>{actionLabel(event)}</strong><div className="audit-grid"><span><b>Opérateur</b>ID {event.actor_telegram_id} · rôle {roleLabel(event.actor_role)}</span><span><b>Cible</b>{event.target_id}</span><span><b>Date</b>{date(event.created_at)}</span><span><b>Modification</b>{event.reason || actionLabel(event)}</span></div></div>)}</div>}{pageCount(audit.length) > 1 && <div className="billing-pagination" aria-label="Pagination du journal"><button type="button" disabled={auditPage === 1} onClick={() => setAuditPage(page => Math.max(1, page - 1))}>Précédent</button><span>Page {auditPage} sur {pageCount(audit.length)}</span><button type="button" disabled={auditPage === pageCount(audit.length)} onClick={() => setAuditPage(page => Math.min(pageCount(audit.length), page + 1))}>Suivant</button></div>}</section>}
     </div>
     {selected && <div className="admin-overlay" onMouseDown={() => setSelected(null)}><section className="profile-detail-sheet" onMouseDown={event => event.stopPropagation()}><div className="sheet-heading"><div><p className="eyebrow accent">CONVERSATION</p><h2>{displayName(selected)}</h2><small>{selected.title}</small></div><button className="close-button" onClick={() => setSelected(null)} aria-label="Fermer"><X size={20} /></button></div>{messages.length === 0 ? <div className="admin-empty">Aucun message visible pour votre rôle.</div> : <div className="audit-list">{messages.map(message => <div className="audit-item" key={message.id}><strong>{message.role === 'user' ? displayName(selected) : 'Michelle'}</strong><p>{message.text}</p><small>{date(message.sent_at)}</small></div>)}</div>}</section></div>}
