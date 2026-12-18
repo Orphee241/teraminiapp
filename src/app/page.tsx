@@ -407,7 +407,7 @@ export default function HomePage() {
     return messageGate.current.run(async () => {
     setChatInput(''); setChatBusy(true)
     if (typingTimer.current) window.clearTimeout(typingTimer.current)
-    setTypingVisible(false); typingTimer.current = window.setTimeout(() => setTypingVisible(true), 3000)
+    setTypingVisible(false); typingTimer.current = window.setTimeout(() => setTypingVisible(true), 5000)
     try {
       const saved = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ text, conversation_id: activeConversationId || undefined }) }); const savedData = await saved.json()
       if (!saved.ok) throw new Error(savedData.error || 'Le message n’a pas été enregistré.')
