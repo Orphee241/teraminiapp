@@ -698,10 +698,6 @@ button { cursor:pointer; }
 .detail-item small { color:var(--muted); font-size:12px; }
 .detail-item span { color:#f7f8fa; overflow-wrap:anywhere; }
 
-.profile-password-inline { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
-.profile-password-inline .admin-password-form { gap:10px; }
-.profile-password-inline .edit-field input { min-height:42px; }
-.profile-password-inline .primary-button { min-height:42px; }
 
 /* Fiche de détail des membres (tableau de bord client) : marges internes du texte et marge externe au-dessus du bord bas. */
 .admin-overlay { padding:calc(12px + var(--telegram-top-inset)) 12px calc(18px + env(safe-area-inset-bottom, 0px)); }

@@ -74,3 +74,34 @@ export function TextPromptDialog({ open, title, initialValue = '', placeholder =
     </div>
   )
 }
+
+export function SecretPromptDialog({ open, title, placeholder = 'Nouveau mot de passe', confirmLabel = 'Enregistrer', cancelLabel = 'Annuler', busy = false, error = '', onConfirm, onCancel }: { open: boolean; title: string; placeholder?: string; confirmLabel?: string; cancelLabel?: string; busy?: boolean; error?: string; onConfirm: (value: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (open) { setValue(''); setTimeout(() => inputRef.current?.focus(), 0) } }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, busy, onCancel])
+  if (!open) return null
+  return (
+    <div className="app-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel() }}>
+      <section className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-secret-title">
+        <div className="app-dialog-heading">
+          <h2 id="app-secret-title">{title}</h2>
+          <button type="button" className="close-button" aria-label="Fermer" onClick={onCancel} disabled={busy}><X size={18} /></button>
+        </div>
+        <form onSubmit={event => { event.preventDefault(); if (!busy && value.length >= 6) onConfirm(value) }}>
+          <input ref={inputRef} type="password" autoComplete="new-password" className="app-dialog-input" value={value} onChange={event => setValue(event.target.value)} placeholder={placeholder} aria-label={title} maxLength={128} />
+          {error && <p className="form-message error" role="status">{error}</p>}
+          <div className="app-dialog-actions">
+            <button type="button" className="app-dialog-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+            <button type="submit" className="app-dialog-confirm" disabled={busy || value.length < 6}>{confirmLabel}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
