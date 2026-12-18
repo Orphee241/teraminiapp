@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!response.ok) return NextResponse.json({ error: response.status === 409 ? 'Cette facture a déjà été annulée ou ne peut plus l’être.' : payload.detail || 'Création de l’avoir impossible.' }, { status: response.status })
     invalidateDocumentLists(actor)
     let auditRecorded = true
-    try { await recordAuditEvent({ actorId: actor, actorRole: actorRole || 'admin', action: 'invoice.credit_note.issue', targetType: 'document', targetId: id, reason }) } catch { auditRecorded = false }
+    try { await recordAuditEvent({ actorId: actor, actorRole: actorRole || 'admin', action: 'invoice.credit_note.issue', targetType: 'document', targetId: id, reason, metadata: { document_type: 'facture', document_number: String(payload?.invoice?.number || '') } }) } catch { auditRecorded = false }
     return NextResponse.json({ ...payload, audit_recorded: auditRecorded })
   } catch { return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 }) }
 }

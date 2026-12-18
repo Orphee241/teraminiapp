@@ -116,7 +116,7 @@ export async function POST_CREDIT_NOTE(request: NextRequest, { params }: { param
     const payload = await response.json().catch(() => ({}))
     if (!response.ok) return NextResponse.json({ error: response.status === 409 ? 'Cette facture a déjà été annulée ou ne peut plus l’être.' : payload.detail || 'Création de l’avoir impossible.' }, { status: response.status })
     invalidateDocumentLists(owner)
-    try { await recordAuditEvent({ actorId: owner, actorRole: 'admin', action: 'invoice.credit_note.issue', targetType: 'document', targetId: id, reason }) } catch { /* audit failure must not undo the committed document */ }
+    try { await recordAuditEvent({ actorId: owner, actorRole: 'admin', action: 'invoice.credit_note.issue', targetType: 'document', targetId: id, reason, metadata: { document_type: 'facture', document_number: String(payload?.invoice?.number || '') } }) } catch { /* audit failure must not undo the committed document */ }
     return NextResponse.json(payload)
   } catch { return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 }) }
 }
@@ -152,8 +152,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     invalidateDocumentLists(owner)
     const upstreamPayload = await response.json().catch(() => ({}))
+    const cancelledDocument = await fetch(`${base}/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`, { headers: { 'x-api-key': key, ...invoiceOwnerHeaders(owner, 'GET', `/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`) }, cache: 'no-store', signal: requestTimeout(5_000) }).then(value => value.ok ? value.json() : null).catch(() => null)
     let auditRecorded = true
-    try { await recordAuditEvent({ actorId: actor, actorRole: actorRole || 'admin', action: 'document.cancel', targetType: 'document', targetId: id, reason, metadata: { owner_telegram_id: owner } }) } catch { auditRecorded = false }
+    try { await recordAuditEvent({ actorId: actor, actorRole: actorRole || 'admin', action: 'document.cancel', targetType: 'document', targetId: id, reason, metadata: { owner_telegram_id: owner, document_type: String(cancelledDocument?.type_document || ''), document_number: String(cancelledDocument?.numero || '') } }) } catch { auditRecorded = false }
     void notificationRecipientsForOwner(owner).then(recipients => enqueueTelegramNotificationForRecipients({ eventType: 'document.cancelled', entityType: 'document', entityId: id, idempotencyKey: `document.cancelled:${id}:${upstreamPayload.cancelled_at || reason}`, title: 'Facture annulée', body: `Une facture a été annulée. Motif : ${reason}`, appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }, recipients)).catch(() => undefined)
     return NextResponse.json({ ...upstreamPayload, audit_recorded: auditRecorded })
   } catch { return NextResponse.json({ error: 'Service de documents momentanément indisponible.' }, { status: 503 }) }

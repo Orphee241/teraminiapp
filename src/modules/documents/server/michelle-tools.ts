@@ -45,6 +45,8 @@ export async function cancelMichelleDocument(owner: string, id: string, reason: 
   const response = await fetch(`${service}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'POST', path, bodyText), ...invoiceActorHeaders(owner, owner, 'POST', path, bodyText) }, body: bodyText, cache: 'no-store', signal: requestTimeout(10_000) })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) return { ok: false as const, code: response.status === 404 ? 'NOT_FOUND' as const : 'CANCEL_REJECTED' as const, error: `Annulation impossible (${response.status}).` }
+  const cancelled = await fetch(`${service}/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`, { headers: { 'x-api-key': key(), ...invoiceOwnerHeaders(owner, 'GET', `/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`) }, cache: 'no-store', signal: requestTimeout(5_000) }).then(value => value.ok ? value.json() : null).catch(() => null)
+  await recordAuditEvent({ actorId: owner, actorRole: 'staff', action: 'document.cancel', targetType: 'document', targetId: id, reason: reason.trim(), metadata: { source: 'michelle', document_type: String(cancelled?.type_document || ''), document_number: String(cancelled?.numero || '') } }).catch(() => undefined)
   return { ok: true as const, result: payload }
 }
 
