@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const auth = await authenticate(request); if (auth.response) return auth.response
   const owner = String(auth.user?.id || '')
   const readLimit = await enforcePersistentRateLimit(owner, 'teradoc-cv-detail-read', 120, 1200, 60_000)
-  if (!readLimit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!readLimit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!readLimit.allowed) return NextResponse.json({ error: 'Trop de consultations rapprochées.' }, { status: 429 })
   const { id } = await params
   if (!validId(id)) return NextResponse.json({ error: 'Identifiant de CV invalide.' }, { status: 400 })
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   if (!validId(id)) return NextResponse.json({ error: 'Identifiant de CV invalide.' }, { status: 400 })
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-write', 20, 600, 60 * 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de sauvegardes rapprochées.' }, { status: 429 })
   let body: unknown
   try { body = await readBoundedJson(request, 128 * 1024) }
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
   if (!validId(id)) return NextResponse.json({ error: 'Identifiant de CV invalide.' }, { status: 400 })
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-generate', 10, 300, 60 * 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de générations rapprochées.' }, { status: 429 })
   const generated = await markCvGenerated(owner, id)
   return generated ? NextResponse.json({ success: true, status: 'GENERATED' }) : NextResponse.json({ error: 'CV introuvable.' }, { status: 404 })

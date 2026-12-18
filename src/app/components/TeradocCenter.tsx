@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Download, FileText, Save } from 'lucide-react'
 import PdfViewer from './PdfViewer'
 import { pickPdfFile, savePdf } from '../../lib/document-download'
-import { TERADOC_TEMPLATES, type TeraDocTemplateId } from '../../modules/teradoc/templates'
-import { validateExperienceDates, validateTeraDocForm, type TeraDocFormErrors } from '../../lib/teradoc-form-validation'
-import { isValidTeraDocPhone } from '../../modules/teradoc/cv-schema'
+import { TERADOC_TEMPLATES, type TeradocTemplateId } from '../../modules/teradoc/templates'
+import { validateExperienceDates, validateTeradocForm, type TeradocFormErrors } from '../../lib/teradoc-form-validation'
+import { isValidTeradocPhone } from '../../modules/teradoc/cv-schema'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import type { TelegramWindow } from '../../lib/telegram-window'
-import { readTeraDocSession, saveTeraDocSession } from '../../lib/teradoc-session'
+import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void; documentId?: string; onDocumentSaved?: (id: string) => void }
 
 type CvDraft = {
-  templateId: TeraDocTemplateId; fullName: string; headline: string; email: string; phone: string; location: string; dateOfBirth: string; summary: string
+  templateId: TeradocTemplateId; fullName: string; headline: string; email: string; phone: string; location: string; dateOfBirth: string; summary: string
   experience: { role: string; company: string; startDate: string; endDate: string; description: string }[]
   education: { degree: string; institution: string }[]; skills: string[]; languages: { language: string; level: string }[]; interests: string[]; certifications: string[]
   separatorColor: string; hideVerticalSeparator: boolean; displaySettings: { sectionStyles: Record<string, CvSectionStyle>; nameStyle?: CvSectionStyle; headlineStyle?: CvSectionStyle; sectionTitleStyle?: CvSectionStyle; leftSectionTitleStyle?: CvSectionStyle; rightSectionTitleStyle?: CvSectionStyle; rightSubtitleStyle?: CvSectionStyle; sidebarBackground?: string; leftColumnBorderColor?: string; rightColumnBorderColor?: string }
@@ -37,7 +37,7 @@ function restoreDraft(value: unknown): CvDraft {
     const row = item as Record<string, unknown>
     return { degree: textValue(row.degree, 180), institution: textValue(row.institution, 180) }
   }) : []
-  const templateId = TERADOC_TEMPLATES.some(item => item.id === source.templateId) ? source.templateId as TeraDocTemplateId : emptyDraft.templateId
+  const templateId = TERADOC_TEMPLATES.some(item => item.id === source.templateId) ? source.templateId as TeradocTemplateId : emptyDraft.templateId
   return {
     templateId, fullName: textValue(source.fullName, 120), headline: textValue(source.headline, 180), email: textValue(source.email, 180), phone: textValue(source.phone, 180), location: textValue(source.location, 180), dateOfBirth: textValue(source.dateOfBirth, 10), summary: textValue(source.summary, 2400),
     experience: experiences.length ? experiences : [blankExperience()], education: education.length ? education : [blankEducation()],
@@ -67,16 +67,16 @@ function SectionStyleControls({ draft, setDraft }: { draft: CvDraft; setDraft: R
   return <fieldset className="teradoc-section-style-controls"><legend>Styles par colonne</legend><fieldset><legend>Colonne de gauche</legend>{row('nameStyle', 'Nom du CV')}{row('headlineStyle', 'Titre professionnel')}{row('leftSectionTitleStyle', 'Titres des sections gauche')}{row('contact', 'Coordonnées')}{row('education', 'Formation')}{row('skills', 'Compétences')}{row('languages', 'Langues')}<label>Couleur de fond<input aria-label="Couleur de fond de la colonne gauche" type="color" value={draft.displaySettings.sidebarBackground || '#f6f3f1'} onChange={event => setDraft(previous => ({ ...previous, displaySettings: { ...previous.displaySettings, sectionStyles: previous.displaySettings.sectionStyles, sidebarBackground: event.target.value } }))} /></label><label>Couleur des bordures<input aria-label="Colonne gauche — couleur des bordures" type="color" value={draft.displaySettings.leftColumnBorderColor || draft.separatorColor} onChange={event => setDraft(previous => ({ ...previous, displaySettings: { ...previous.displaySettings, sectionStyles: previous.displaySettings.sectionStyles, leftColumnBorderColor: event.target.value } }))} /></label></fieldset><fieldset><legend>Colonne de droite</legend>{row('rightSectionTitleStyle', 'Titres des sections droite')}{row('rightSubtitleStyle', 'Sous-titres')}{row('summary', 'Profil')}{row('experience', 'Expérience')}{row('interests', 'Centres d’intérêt')}{row('certifications', 'Certifications')}<label>Couleur des bordures<input aria-label="Colonne droite — couleur des bordures" type="color" value={draft.displaySettings.rightColumnBorderColor || draft.separatorColor} onChange={event => setDraft(previous => ({ ...previous, displaySettings: { ...previous.displaySettings, sectionStyles: previous.displaySettings.sectionStyles, rightColumnBorderColor: event.target.value } }))} /></label></fieldset></fieldset>
 }
 
-export default function TeraDocCenter({ initData, onClose, documentId: initialDocumentId, onDocumentSaved }: Props) {
+export default function TeradocCenter({ initData, onClose, documentId: initialDocumentId, onDocumentSaved }: Props) {
   const [documentId, setDocumentId] = useState(initialDocumentId || '')
   const [draft, setDraft] = useState<CvDraft>(emptyDraft)
   const [skillsText, setSkillsText] = useState('')
   const [interestsText, setInterestsText] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<keyof TeraDocFormErrors, string>>>({})
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<keyof TeradocFormErrors, string>>>({})
   const [messageKind, setMessageKind] = useState<MessageKind>('success')
-  const [errors, setErrors] = useState<TeraDocFormErrors>({})
+  const [errors, setErrors] = useState<TeradocFormErrors>({})
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'incomplete' | 'loading' | 'ready' | 'error'>('incomplete')
   const [previewMessage, setPreviewMessage] = useState('')
@@ -101,21 +101,21 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
   const previewReady = previewStatus === 'ready' && Boolean(previewBytes) && previewFingerprint === previewPayloadKey
   const experienceDateErrors = useMemo(() => draft.experience.map(item => validateExperienceDates(item.startDate, item.endDate)), [draft.experience])
   const validation = useMemo(() => {
-    const result = validateTeraDocForm({ fullName: draft.fullName, headline: draft.headline, email: draft.email, phone: draft.phone, location: draft.location, summary: draft.summary, role: draft.experience[0].role, company: draft.experience[0].company, startDate: draft.experience[0].startDate, endDate: draft.experience[0].endDate, description: draft.experience[0].description, degree: draft.education[0].degree, institution: draft.education[0].institution, skills: payload.skills.join(', ') })
+    const result = validateTeradocForm({ fullName: draft.fullName, headline: draft.headline, email: draft.email, phone: draft.phone, location: draft.location, summary: draft.summary, role: draft.experience[0].role, company: draft.experience[0].company, startDate: draft.experience[0].startDate, endDate: draft.experience[0].endDate, description: draft.experience[0].description, degree: draft.education[0].degree, institution: draft.education[0].institution, skills: payload.skills.join(', ') })
     for (const errors of experienceDateErrors) {
       if (errors.startDate) result.startDate ||= errors.startDate
       if (errors.endDate) result.endDate ||= errors.endDate
     }
     return result
   }, [draft, experienceDateErrors, payload.skills])
-  const stepKeys: (keyof TeraDocFormErrors)[][] = [['fullName', 'headline', 'email', 'phone', 'location', 'summary'], ['role', 'company', 'startDate', 'endDate', 'description'], ['degree', 'institution', 'skills']]
-  const clearError = (key: keyof TeraDocFormErrors) => {
+  const stepKeys: (keyof TeradocFormErrors)[][] = [['fullName', 'headline', 'email', 'phone', 'location', 'summary'], ['role', 'company', 'startDate', 'endDate', 'description'], ['degree', 'institution', 'skills']]
+  const clearError = (key: keyof TeradocFormErrors) => {
     setErrors(previous => { if (!previous[key]) return previous; const next = { ...previous }; delete next[key]; return next })
     setServerFieldErrors(previous => { if (!previous[key]) return previous; const next = { ...previous }; delete next[key]; return next })
   }
-  const update = (key: 'fullName' | 'headline' | 'email' | 'phone' | 'location' | 'dateOfBirth' | 'summary', value: string) => { setDraft(previous => ({ ...previous, [key]: value })); clearError(key as keyof TeraDocFormErrors) }
-  const updateExperience = (index: number, key: string, value: string) => { setDraft(previous => ({ ...previous, experience: previous.experience.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) })); clearError(key as keyof TeraDocFormErrors) }
-  const updateEducation = (index: number, key: string, value: string) => { setDraft(previous => ({ ...previous, education: previous.education.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) })); clearError(key as keyof TeraDocFormErrors) }
+  const update = (key: 'fullName' | 'headline' | 'email' | 'phone' | 'location' | 'dateOfBirth' | 'summary', value: string) => { setDraft(previous => ({ ...previous, [key]: value })); clearError(key as keyof TeradocFormErrors) }
+  const updateExperience = (index: number, key: string, value: string) => { setDraft(previous => ({ ...previous, experience: previous.experience.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) })); clearError(key as keyof TeradocFormErrors) }
+  const updateEducation = (index: number, key: string, value: string) => { setDraft(previous => ({ ...previous, education: previous.education.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) })); clearError(key as keyof TeradocFormErrors) }
   const updateLanguage = (index: number, key: 'language' | 'level', value: string) => setDraft(previous => ({ ...previous, languages: previous.languages.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) }))
   const addLanguage = () => setDraft(previous => ({ ...previous, languages: [...previous.languages, { language: '', level: '' }] }))
   const removeLanguage = (index: number) => setDraft(previous => ({ ...previous, languages: previous.languages.filter((_, itemIndex) => itemIndex !== index) }))
@@ -123,7 +123,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
   const removeExperience = (index: number) => setDraft(previous => ({ ...previous, experience: previous.experience.length > 1 ? previous.experience.filter((_, itemIndex) => itemIndex !== index) : previous.experience }))
   const addEducation = () => setDraft(previous => ({ ...previous, education: [...previous.education, blankEducation()] }))
   const removeEducation = (index: number) => setDraft(previous => ({ ...previous, education: previous.education.length > 1 ? previous.education.filter((_, itemIndex) => itemIndex !== index) : previous.education }))
-  const goToFirstInvalidStep = (nextErrors: TeraDocFormErrors) => {
+  const goToFirstInvalidStep = (nextErrors: TeradocFormErrors) => {
     const firstInvalidStep = stepKeys.findIndex(keys => keys.some(key => nextErrors[key]))
     if (firstInvalidStep >= 0) {
       setStep(firstInvalidStep)
@@ -131,7 +131,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
     }
   }
   const goNext = () => {
-    const currentErrors = Object.fromEntries(stepKeys[step].filter(key => validation[key]).map(key => [key, validation[key]])) as TeraDocFormErrors
+    const currentErrors = Object.fromEntries(stepKeys[step].filter(key => validation[key]).map(key => [key, validation[key]])) as TeradocFormErrors
     setErrors(previous => ({ ...previous, ...currentErrors }))
     if (Object.keys(currentErrors).length) {
       window.setTimeout(() => document.querySelector<HTMLElement>(`[data-teradoc-step="${step}"] [aria-invalid="true"]`)?.focus(), 0)
@@ -142,7 +142,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
   useEffect(() => {
     if (initialDocumentId && sessionStateRef.current.documentId === initialDocumentId && sessionStateRef.current.owner === initData) return
     setSessionReady(false)
-    const saved = readTeraDocSession<FormSession>(initData, 'form')
+    const saved = readTeradocSession<FormSession>(initData, 'form')
     const matchesDocument = saved && (initialDocumentId ? saved.documentId === initialDocumentId : !saved.documentId)
     if (matchesDocument && saved) {
       setDocumentId(saved.documentId || '')
@@ -178,7 +178,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
   }, [initialDocumentId, initData])
   useEffect(() => {
     if (!sessionReady || sessionOwner !== initData) return
-    saveTeraDocSession(initData, 'form', { documentId: documentId || undefined, draft, skillsText, interestsText, step })
+    saveTeradocSession(initData, 'form', { documentId: documentId || undefined, draft, skillsText, interestsText, step })
   }, [sessionReady, sessionOwner, initData, documentId, draft, skillsText, interestsText, step])
   useEffect(() => {
     const controller = new AbortController()
@@ -198,7 +198,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
         const data = await response.json().catch(() => ({}))
         if (cancelled) return
         setServerFieldErrors(data.fieldErrors || {})
-        const fieldErrors = data.fieldErrors as Partial<Record<keyof TeraDocFormErrors, string>> | undefined
+        const fieldErrors = data.fieldErrors as Partial<Record<keyof TeradocFormErrors, string>> | undefined
         if (fieldErrors) setErrors(previous => ({ ...previous, ...fieldErrors }))
         setPreviewMessage(data.error === 'Données du CV invalides.' ? 'Le CV contient des données invalides. Vérifiez les champs obligatoires et leur format.' : String(data.error || 'Impossible de générer l’aperçu.'))
         setPreviewStatus('error')
@@ -227,8 +227,8 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
     setErrors(validation)
     if (Object.keys(validation).length) {
       setErrors(validation)
-      const fieldLabels: Record<keyof TeraDocFormErrors, string> = { fullName: 'Nom complet', headline: 'Titre professionnel', email: 'Email', phone: 'Téléphone', location: 'Ville / pays', summary: 'Résumé professionnel', role: 'Poste', company: 'Entreprise', startDate: 'Date de début', endDate: 'Date de fin', description: 'Description', degree: 'Diplôme / formation', institution: 'Établissement', skills: 'Compétences' }
-      const invalidFields = (Object.keys(validation) as (keyof TeraDocFormErrors)[]).map(key => fieldLabels[key])
+      const fieldLabels: Record<keyof TeradocFormErrors, string> = { fullName: 'Nom complet', headline: 'Titre professionnel', email: 'Email', phone: 'Téléphone', location: 'Ville / pays', summary: 'Résumé professionnel', role: 'Poste', company: 'Entreprise', startDate: 'Date de début', endDate: 'Date de fin', description: 'Description', degree: 'Diplôme / formation', institution: 'Établissement', skills: 'Compétences' }
+      const invalidFields = (Object.keys(validation) as (keyof TeradocFormErrors)[]).map(key => fieldLabels[key])
       setMessageKind('error')
       setMessage(`Vérifiez ces champs : ${invalidFields.join(', ')}.`)
       goToFirstInvalidStep(validation)
@@ -237,7 +237,7 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
     setBusy(true); setMessage('')
     try {
       const response = await fetch(documentId ? `/api/teradoc/cv/${encodeURIComponent(documentId)}` : '/api/teradoc/cv', { method: documentId ? 'PUT' : 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ ...payload, experience: payload.experience.map(item => ({ ...item, endDate: item.endDate || undefined })) }) })
-      const data = await response.json().catch(() => ({})) as { error?: string; fieldErrors?: Partial<Record<keyof TeraDocFormErrors, string>>; document?: { id?: string } }
+      const data = await response.json().catch(() => ({})) as { error?: string; fieldErrors?: Partial<Record<keyof TeradocFormErrors, string>>; document?: { id?: string } }
       if (!response.ok) {
         setServerFieldErrors(data.fieldErrors || {})
         if (data.fieldErrors) {
@@ -298,15 +298,15 @@ export default function TeraDocCenter({ initData, onClose, documentId: initialDo
       if (!(error instanceof DOMException && error.name === 'AbortError')) { const message = error instanceof Error ? error.message : 'Impossible de télécharger le CV.'; setMessageKind('error'); setMessage(message); setPreviewMessage(message) }
     } finally { setDownloadBusy(false) }
   }
-  return <section className="teradoc-center" aria-label="TeraDoc">
-    <button type="button" className="back-link" onClick={onClose}><ArrowLeft size={17} /> Retour à TeraDoc</button>
+  return <section className="teradoc-center" aria-label="Teradoc">
+    <button type="button" className="back-link" onClick={onClose}><ArrowLeft size={17} /> Retour à Teradoc</button>
     <div className="teradoc-heading"><div><p className="eyebrow accent">TERADOC</p><h2 className="section-title">{documentId ? 'Modifier votre CV' : 'Créer un CV'}</h2><p className="lead compact">Un CV propre, lisible et adapté à votre parcours.</p></div><span className="teradoc-mark"><FileText size={22} /></span></div>
-    <label className="teradoc-template-select">Modèle de CV<select className="teradoc-model-select" data-compact="true" value={draft.templateId} onChange={event => setDraft(previous => ({ ...previous, templateId: event.target.value as TeraDocTemplateId }))}>{TERADOC_TEMPLATES.map((template, index) => <option key={template.id} value={template.id}>Modèle {index + 1}</option>)}</select></label>
+    <label className="teradoc-template-select">Modèle de CV<select className="teradoc-model-select" data-compact="true" value={draft.templateId} onChange={event => setDraft(previous => ({ ...previous, templateId: event.target.value as TeradocTemplateId }))}>{TERADOC_TEMPLATES.map((template, index) => <option key={template.id} value={template.id}>Modèle {index + 1}</option>)}</select></label>
     <div className="teradoc-live-preview" aria-label="Prévisualisation du CV"><div className="teradoc-live-preview-head"><span>PRÉVISUALISATION A4</span><small>Le PDF affiché est exactement celui qui sera téléchargé.</small></div><div className="teradoc-preview-stage" aria-busy={previewStatus === 'loading'}>{previewReady && previewBytes ? <PdfViewer key={previewVersion} src={`teradoc-live:${previewVersion}`} title="Aperçu réel du CV au format A4" initData={initData} pdfData={previewBytes} hideDownload pageBleed mobileAction={<button className="teradoc-preview-download" type="button" onClick={() => void downloadPdf()} disabled={!previewReady || downloadBusy} aria-label="Télécharger le CV"><Download size={16} />{downloadBusy ? 'Préparation…' : 'Télécharger le CV'}</button>} /> : <><div className={`teradoc-preview-placeholder ${previewStatus === 'error' ? 'error' : ''}`.trim()} role="status">{previewStatus === 'loading' ? 'Génération de votre aperçu A4…' : previewStatus === 'error' ? previewMessage : 'Complétez les champs indispensables pour afficher votre CV au format A4.'}</div><button className="teradoc-preview-download" type="button" onClick={() => void downloadPdf()} disabled={!previewReady || downloadBusy} aria-label="Télécharger le CV"><Download size={16} />{downloadBusy ? 'Préparation…' : 'Télécharger le CV'}</button></> }</div></div>
     <nav className="teradoc-stepper" aria-label="Étapes du CV">{steps.map((label, index) => <button key={label} type="button" className={index === step ? 'is-current' : index < step ? 'is-complete' : ''} aria-current={index === step ? 'step' : undefined} onClick={() => index <= step && setStep(index)} disabled={index > step}><span>{index < step ? <Check size={15} aria-hidden="true" /> : index + 1}</span><strong>{label}</strong></button>)}</nav>
     <div className="teradoc-form-card" data-teradoc-step="0" hidden={step !== 0}><div className="teradoc-section-title"><h3>Informations personnelles</h3><small>Les champs avec * sont indispensables.</small></div><div className="teradoc-form-grid"><label className={errors.fullName ? 'has-error' : ''}>Nom complet <span className="required-mark" aria-hidden="true">*</span><input required aria-invalid={Boolean(errors.fullName)} aria-describedby={errors.fullName ? 'teradoc-error-fullName' : undefined} value={draft.fullName} onChange={event => update('fullName', event.target.value)} placeholder="Ex. Aline Mba" />{errors.fullName && <small id="teradoc-error-fullName" className="teradoc-field-error">{errors.fullName}</small>}</label><label className={errors.headline ? 'has-error' : ''}>Titre professionnel <span className="required-mark" aria-hidden="true">*</span><input required aria-invalid={Boolean(errors.headline)} aria-describedby={errors.headline ? 'teradoc-error-headline' : undefined} value={draft.headline} onChange={event => update('headline', event.target.value)} placeholder="Ex. Responsable administrative" />{errors.headline && <small id="teradoc-error-headline" className="teradoc-field-error">{errors.headline}</small>}</label></div><div className="teradoc-contact-section"><h4>Coordonnées</h4><div className="teradoc-form-grid"><label className={errors.email ? 'has-error' : ''}>Email <span className="required-mark" aria-hidden="true">*</span><input required type="email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'teradoc-error-email' : undefined} value={draft.email} onChange={event => update('email', event.target.value)} />{errors.email && <small id="teradoc-error-email" className="teradoc-field-error">{errors.email}</small>}</label><label className={errors.phone ? 'has-error' : ''}>Téléphone <span className="required-mark" aria-hidden="true">*</span><input required type="tel" inputMode="tel" autoComplete="tel" pattern="[+]?[0-9][0-9 ()-]{6,24}" maxLength={26} aria-invalid={Boolean(errors.phone || serverFieldErrors.phone)} aria-describedby={errors.phone || serverFieldErrors.phone ? 'teradoc-error-phone' : undefined} value={draft.phone} onChange={event => update('phone', event.target.value)} />{(serverFieldErrors.phone || errors.phone) && <small id="teradoc-error-phone" className="teradoc-field-error">{serverFieldErrors.phone || errors.phone}</small>}</label><label className={errors.location ? 'has-error' : ''}>Ville / pays <span className="required-mark" aria-hidden="true">*</span><input required aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'teradoc-error-location' : undefined} value={draft.location} onChange={event => update('location', event.target.value)} />{errors.location && <small id="teradoc-error-location" className="teradoc-field-error">{errors.location}</small>}</label><label>Date de naissance (facultative) <input type="date" value={draft.dateOfBirth} onChange={event => update('dateOfBirth', event.target.value)} /></label></div></div><label className={errors.summary ? 'has-error' : ''}>Résumé professionnel <span className="required-mark" aria-hidden="true">*</span><textarea required aria-label="Résumé professionnel" aria-invalid={Boolean(errors.summary)} aria-describedby={errors.summary ? 'teradoc-error-summary' : undefined} value={draft.summary} onChange={event => update('summary', event.target.value)} placeholder="Présentez votre profil en quelques lignes." rows={4} />{errors.summary && <small id="teradoc-error-summary" className="teradoc-field-error">{errors.summary}</small>}</label></div>
     <div className="teradoc-form-card" data-teradoc-step="1" hidden={step !== 1}><div className="teradoc-section-title"><h3>Expériences professionnelles</h3><small>Ajoutez autant d’expériences que nécessaire.</small></div>{draft.experience.map((item, index) => { const periodErrors = experienceDateErrors[index]; const showStartError = Boolean(errors.startDate && periodErrors?.startDate); const showEndError = Boolean(errors.endDate && periodErrors?.endDate); return <div className="teradoc-repeatable" key={index}><div className="teradoc-repeatable-heading"><h4>Expérience {index + 1}</h4>{index > 0 && <button type="button" className="teradoc-remove" aria-label={`Supprimer expérience ${index + 1}`} onClick={() => removeExperience(index)}>Supprimer</button>}</div><div className="teradoc-form-grid"><label>Poste <input required value={item.role} onChange={event => updateExperience(index, 'role', event.target.value)} /></label><label>Entreprise <input required value={item.company} onChange={event => updateExperience(index, 'company', event.target.value)} /></label><div className="teradoc-date-fields"><label className={showStartError ? 'has-error' : ''}>Date de début <span className="required-mark" aria-hidden="true">*</span><input required type="month" value={item.startDate} aria-invalid={showStartError} aria-describedby={showStartError ? `teradoc-error-startDate-${index}` : undefined} onChange={event => updateExperience(index, 'startDate', event.target.value)} />{showStartError && <small id={`teradoc-error-startDate-${index}`} className="teradoc-field-error">{periodErrors.startDate}</small>}</label><label className={showEndError ? 'has-error' : ''}>Date de fin (facultative)<input type="month" value={item.endDate} aria-invalid={showEndError} aria-describedby={showEndError ? `teradoc-error-endDate-${index}` : undefined} onChange={event => updateExperience(index, 'endDate', event.target.value)} />{showEndError && <small id={`teradoc-error-endDate-${index}`} className="teradoc-field-error">{periodErrors.endDate}</small>}<small>Laissez vide si vous occupez encore ce poste.</small></label></div></div><label>Description <textarea required value={item.description} onChange={event => updateExperience(index, 'description', event.target.value)} rows={4} /></label></div>})}<button type="button" className="teradoc-add" onClick={addExperience}>+ Ajouter une expérience</button><section className="teradoc-extra-section" aria-labelledby="teradoc-interests-title"><h4 id="teradoc-interests-title">Centres d’intérêt</h4><label>Centres d’intérêt<textarea value={interestsText} onChange={event => setInterestsText(event.target.value)} placeholder="Lecture, randonnée, bénévolat" rows={2} /></label></section><section className="teradoc-extra-section" aria-labelledby="teradoc-languages-title"><h4 id="teradoc-languages-title">Langue(s)</h4>{draft.languages.map((item, index) => <div className="teradoc-form-grid teradoc-language-row" key={index}><label>Langue {index + 1}<input value={item.language} onChange={event => updateLanguage(index, 'language', event.target.value)} /></label><label>Niveau {index + 1}<input value={item.level} onChange={event => updateLanguage(index, 'level', event.target.value)} /></label><button type="button" className="teradoc-remove" aria-label={`Supprimer langue ${index + 1}`} onClick={() => removeLanguage(index)}>Supprimer</button></div>)}<button type="button" className="teradoc-add" onClick={addLanguage}>+ Ajouter une langue</button></section></div>
     <div className="teradoc-form-card" data-teradoc-step="2" hidden={step !== 2}><div className="teradoc-section-title"><h3>Formation et compétences</h3><small>Ajoutez vos formations puis séparez les compétences par des virgules.</small></div>{draft.education.map((item, index) => <div className="teradoc-repeatable" key={index}><div className="teradoc-repeatable-heading"><h4>Formation {index + 1}</h4>{index > 0 && <button type="button" className="teradoc-remove" aria-label={`Supprimer formation ${index + 1}`} onClick={() => removeEducation(index)}>Supprimer</button>}</div><div className="teradoc-form-grid"><label>Diplôme / formation <input required value={item.degree} onChange={event => updateEducation(index, 'degree', event.target.value)} /></label><label>Établissement <input value={item.institution} onChange={event => updateEducation(index, 'institution', event.target.value)} /></label></div></div>)}<button type="button" className="teradoc-add" onClick={addEducation}>+ Ajouter une formation</button><label className={errors.skills ? 'has-error' : ''}>Compétences <span className="required-mark" aria-hidden="true">*</span><input required aria-invalid={Boolean(errors.skills)} value={skillsText} onChange={event => { setSkillsText(event.target.value); clearError('skills') }} placeholder="Organisation, Excel, Gestion de projet" />{errors.skills && <small className="teradoc-field-error">{errors.skills}</small>}</label><section className="teradoc-extra-section teradoc-display-options" aria-labelledby="teradoc-display-options-title"><h4 id="teradoc-display-options-title">Options d’affichage</h4><label>Couleur des lignes de séparation<input aria-label="Couleur des lignes de séparation" type="color" value={draft.separatorColor} onChange={event => setDraft(previous => ({ ...previous, separatorColor: event.target.value }))} /></label><label className="teradoc-checkbox-label"><input type="checkbox" checked={draft.hideVerticalSeparator} onChange={event => setDraft(previous => ({ ...previous, hideVerticalSeparator: event.target.checked }))} />Masquer le séparateur vertical</label><SectionStyleControls draft={draft} setDraft={setDraft} /></section></div>
-    <div className="teradoc-actions"><button type="button" className="teradoc-previous" onClick={() => setStep(value => Math.max(0, value - 1))} disabled={step === 0}><ArrowLeft size={17} />Étape précédente</button>{step < steps.length - 1 ? <button className="primary-button" type="button" onClick={goNext}><ArrowRight size={17} />Étape suivante</button> : <button className="primary-button" type="button" disabled={busy} onClick={saveDraft}><Save size={17} />{busy ? 'Enregistrement…' : 'Enregistrer le brouillon'}</button>}{message && <p className={`form-message notification-surface ${busy ? '' : messageKind}`.trim()} role="status">{message}</p>}</div><p className="teradoc-note">Modèle sélectionné : <strong>Model {TERADOC_TEMPLATES.findIndex(item => item.id === draft.templateId) + 1}</strong>. TeraDoc privilégie une mise en page sobre, des textes sélectionnables et une lecture claire.</p>
+    <div className="teradoc-actions"><button type="button" className="teradoc-previous" onClick={() => setStep(value => Math.max(0, value - 1))} disabled={step === 0}><ArrowLeft size={17} />Étape précédente</button>{step < steps.length - 1 ? <button className="primary-button" type="button" onClick={goNext}><ArrowRight size={17} />Étape suivante</button> : <button className="primary-button" type="button" disabled={busy} onClick={saveDraft}><Save size={17} />{busy ? 'Enregistrement…' : 'Enregistrer le brouillon'}</button>}{message && <p className={`form-message notification-surface ${busy ? '' : messageKind}`.trim()} role="status">{message}</p>}</div><p className="teradoc-note">Modèle sélectionné : <strong>Model {TERADOC_TEMPLATES.findIndex(item => item.id === draft.templateId) + 1}</strong>. Teradoc privilégie une mise en page sobre, des textes sélectionnables et une lecture claire.</p>
   </section>
 }

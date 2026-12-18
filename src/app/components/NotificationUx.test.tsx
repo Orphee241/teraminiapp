@@ -4,8 +4,8 @@ import path from 'node:path'
 
 const css = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8')
 const constants = fs.readFileSync(path.join(process.cwd(), 'src/lib/notification-constants.ts'), 'utf8')
-const workspace = fs.readFileSync(path.join(process.cwd(), 'src/app/components/TeraDocWorkspace.tsx'), 'utf8')
-const center = fs.readFileSync(path.join(process.cwd(), 'src/app/components/TeraDocCenter.tsx'), 'utf8')
+const workspace = fs.readFileSync(path.join(process.cwd(), 'src/app/components/TeradocWorkspace.tsx'), 'utf8')
+const center = fs.readFileSync(path.join(process.cwd(), 'src/app/components/TeradocCenter.tsx'), 'utf8')
 
 const notificationSelectors = ['.toast', '.form-message', '.teradoc-inline-notice']
 

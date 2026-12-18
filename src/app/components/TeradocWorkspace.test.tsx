@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import TeraDocWorkspace from './TeraDocWorkspace'
+import TeradocWorkspace from './TeradocWorkspace'
 
-vi.mock('./TeraDocCenter', () => ({ default: ({ onClose, documentId }: { onClose: () => void; documentId?: string }) => <div><span>CV form</span><span>{documentId || 'new'}</span><button onClick={onClose}>Retour à TeraDoc</button></div> }))
+vi.mock('./TeradocCenter', () => ({ default: ({ onClose, documentId }: { onClose: () => void; documentId?: string }) => <div><span>CV form</span><span>{documentId || 'new'}</span><button onClick={onClose}>Retour à Teradoc</button></div> }))
 
-describe('TeraDoc workspace catalogue', () => {
+describe('Teradoc workspace catalogue', () => {
   it('shows the document catalogue without displaying invoice services', () => {
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
     expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /CV professionnel/i })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
@@ -15,21 +15,21 @@ describe('TeraDoc workspace catalogue', () => {
   })
 
   it('opens the CV flow and returns to the catalogue', () => {
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /CV professionnel/i }))
     expect(screen.getByText('CV form')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retour à TeraDoc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
     expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
   })
 
-  it('returns from the saved-documents archive to the TeraDoc catalogue before closing to Services', async () => {
+  it('returns from the saved-documents archive to the Teradoc catalogue before closing to Services', async () => {
     const onClose = vi.fn()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [] }) }))
-    render(<TeraDocWorkspace initData="init-data" onClose={onClose} />)
+    render(<TeradocWorkspace initData="init-data" onClose={onClose} />)
 
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     expect(await screen.findByText('Aucun document enregistré.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retour à TeraDoc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
 
     expect(screen.getByRole('group', { name: /modèles 1 à 4/i })).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
@@ -38,14 +38,14 @@ describe('TeraDoc workspace catalogue', () => {
   })
 
   it('keeps unavailable models inside the workspace with a clear status', () => {
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
     fireEvent.click(screen.getByRole('button', { name: /Plainte/i }))
     expect(screen.getByRole('status')).toHaveTextContent('bientôt disponible')
   })
 
   it('shows four document template sections per catalogue page and paginates the remaining templates', () => {
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
 
     expect(screen.getByRole('group', { name: /modèles 1 à 4/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /CV professionnel/i })).toBeInTheDocument()
@@ -61,7 +61,7 @@ describe('TeraDoc workspace catalogue', () => {
 
   it('loads owner CVs in Mes documents and opens the selected draft', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: 'cv-1', title: 'Aline Mba', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     expect(await screen.findByText('Aline Mba')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Aline Mba/i }))
@@ -72,19 +72,19 @@ describe('TeraDoc workspace catalogue', () => {
     window.sessionStorage.clear()
     const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 771122 }))}&hash=session-test`
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: 'cv-1', title: 'Aline Mba', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
-    const first = render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    const first = render(<TeradocWorkspace initData={initData} onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     expect(await screen.findByRole('button', { name: /Aline Mba/i })).toBeInTheDocument()
 
     first.unmount()
-    const archive = render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    const archive = render(<TeradocWorkspace initData={initData} onClose={() => undefined} />)
     expect(await screen.findByRole('button', { name: /Aline Mba/i })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Aline Mba/i }))
     expect(screen.getByText('CV form')).toBeInTheDocument()
     expect(screen.getByText('cv-1')).toBeInTheDocument()
 
     archive.unmount()
-    render(<TeraDocWorkspace initData={initData} onClose={() => undefined} />)
+    render(<TeradocWorkspace initData={initData} onClose={() => undefined} />)
     expect(await screen.findByText('CV form')).toBeInTheDocument()
     expect(screen.getByText('cv-1')).toBeInTheDocument()
   })
@@ -92,7 +92,7 @@ describe('TeraDoc workspace catalogue', () => {
   it('removes the create action and groups four documents per archive page', async () => {
     const documents = Array.from({ length: 5 }, (_, index) => ({ id: `cv-${index + 1}`, title: `CV ${index + 1}`, status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents }) }))
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
 
     expect(screen.queryByRole('button', { name: /Créer un document/i })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
@@ -111,7 +111,7 @@ describe('TeraDoc workspace catalogue', () => {
   it('centers the archive spinner and exposes the exact loading label accessibly', async () => {
     let resolveRequest!: (value: unknown) => void
     vi.stubGlobal('fetch', vi.fn(() => new Promise(resolve => { resolveRequest = resolve })))
-    render(<TeraDocWorkspace initData="init-data" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
 
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
 
@@ -141,7 +141,7 @@ describe('TeraDoc workspace catalogue', () => {
     let resolveRequest!: (value: unknown) => void
     const fetchMock = vi.fn(() => new Promise(resolve => { resolveRequest = resolve }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocWorkspace initData="owner-a" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="owner-a" onClose={() => undefined} />)
 
     const openArchive = screen.getByRole('button', { name: /Mes documents/i })
     fireEvent.click(openArchive)
@@ -162,7 +162,7 @@ describe('TeraDoc workspace catalogue', () => {
       throw new Error(`unexpected request: ${String(input)}`)
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocWorkspace initData="owner-long-press" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="owner-long-press" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     const row = await screen.findByRole('button', { name: /CV à supprimer/i })
 
@@ -181,7 +181,7 @@ describe('TeraDoc workspace catalogue', () => {
 
   it('keeps a normal short tap opening the CV instead of showing deletion', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV conservé', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
-    render(<TeraDocWorkspace initData="owner-short-tap" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="owner-short-tap" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     const row = await screen.findByRole('button', { name: /CV conservé/i })
     fireEvent.pointerDown(row)
@@ -204,7 +204,7 @@ describe('TeraDoc workspace catalogue', () => {
       return Promise.resolve({ ok: true, json: async () => ({ documents: documents.filter(document => !deletedIds.includes(document.id)) }) } as Response)
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocWorkspace initData="owner-bulk-delete" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="owner-bulk-delete" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     expect(await screen.findByText('CV 1')).toBeInTheDocument()
 
@@ -235,11 +235,11 @@ describe('TeraDoc workspace catalogue', () => {
   it('keeps the cache owner-scoped when the mounted owner changes', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: 'cv-owner', title: 'Owner document', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) })
     vi.stubGlobal('fetch', fetchMock)
-    const { rerender } = render(<TeraDocWorkspace initData="owner-a" onClose={() => undefined} />)
+    const { rerender } = render(<TeradocWorkspace initData="owner-a" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     expect(await screen.findByText('Owner document')).toBeInTheDocument()
 
-    rerender(<TeraDocWorkspace initData="owner-b" onClose={() => undefined} />)
+    rerender(<TeradocWorkspace initData="owner-b" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
   })
@@ -249,7 +249,7 @@ describe('TeraDoc workspace catalogue', () => {
       .mockResolvedValueOnce({ ok: false, json: async () => ({}) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ documents: [] }) })
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocWorkspace initData="owner-a" onClose={() => undefined} />)
+    render(<TeradocWorkspace initData="owner-a" onClose={() => undefined} />)
     const openArchive = screen.getByRole('button', { name: /Mes documents/i })
 
     fireEvent.click(openArchive)

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { renderCvPdf } from '../../modules/teradoc/server/repository'
-import type { TeraDocCv } from '../../modules/teradoc/cv-schema'
+import type { TeradocCv } from '../../modules/teradoc/cv-schema'
 
-const cv: TeraDocCv = {
+const cv: TeradocCv = {
   templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable administrative', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville', summary: 'Profil professionnel de test.',
   experience: [{ role: 'Responsable', company: 'Entreprise Test', location: '', startDate: '2021-01', endDate: undefined, description: 'Coordination des opérations.' }],
   education: [{ degree: 'Licence', institution: 'Université Test', location: '', startDate: undefined, endDate: undefined, description: undefined }],
   skills: ['Organisation', 'Excel'], languages: [], interests: [], certifications: [], website: undefined, linkedin: undefined, photoUrl: undefined,
 }
 
-describe('TeraDoc CV PDF renderer', () => {
+describe('Teradoc CV PDF renderer', () => {
   it('produces a valid A4 document with selectable text and French accents', () => {
     const pdf = renderCvPdf(cv).toString('latin1')
     expect(pdf.startsWith('%PDF-')).toBe(true)
@@ -52,7 +52,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('prints contact details in the left sidebar before education', async () => {
-    const contactCv: TeraDocCv = { ...cv, dateOfBirth: '1990-02' }
+    const contactCv: TeradocCv = { ...cv, dateOfBirth: '1990-02' }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(contactCv)), useSystemFonts: true }).promise
     const content = await (await document.getPage(1)).getTextContent()
@@ -74,7 +74,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('uses one bullet per contact even when an email wraps', async () => {
-    const longEmailCv: TeraDocCv = { ...cv, email: 'alexandrine.marie-claire.nguema.ondo.essono.international@example.com' }
+    const longEmailCv: TeradocCv = { ...cv, email: 'alexandrine.marie-claire.nguema.ondo.essono.international@example.com' }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(longEmailCv)), useSystemFonts: true }).promise
     const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
@@ -85,7 +85,7 @@ describe('TeraDoc CV PDF renderer', () => {
 
 
   it('places interests and languages after experience in the full-width content column', async () => {
-    const extendedCv: TeraDocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }] }
+    const extendedCv: TeradocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }] }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(extendedCv)), useSystemFonts: true }).promise
     const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
@@ -108,7 +108,7 @@ describe('TeraDoc CV PDF renderer', () => {
 
   it('wraps long profile and experience text to the printable right-column width', async () => {
     const wideText = 'M'.repeat(80)
-    const wideCv: TeraDocCv = { ...cv, summary: wideText, experience: [{ ...cv.experience[0], description: wideText }] }
+    const wideCv: TeradocCv = { ...cv, summary: wideText, experience: [{ ...cv.experience[0], description: wideText }] }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(wideCv)), useSystemFonts: true }).promise
     const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
@@ -120,7 +120,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('uses section color and separator visibility from professional display settings', () => {
-    const configured: TeraDocCv = { ...cv, separatorColor: '#1267AB', hideVerticalSeparator: true }
+    const configured: TeradocCv = { ...cv, separatorColor: '#1267AB', hideVerticalSeparator: true }
     const configuredPdf = renderCvPdf(configured).toString('latin1')
     const accentSet = configuredPdf.indexOf('0.071 0.404 0.671 RG 0.7 w 14.17') >= 0
     expect(accentSet).toBe(true)
@@ -131,7 +131,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('applies section typography, border color, contact icons and separate interest/language lines', async () => {
-    const styled: TeraDocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }, { language: 'Anglais', level: 'Intermédiaire' }], displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 11, borderColor: '#445566' }, summary: { textColor: '#123456', fontFamily: 'times', fontSize: 12, borderColor: '#654321' } } } }
+    const styled: TeradocCv = { ...cv, interests: ['Randonnée', 'Lecture'], languages: [{ language: 'Français', level: 'Courant' }, { language: 'Anglais', level: 'Intermédiaire' }], displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 11, borderColor: '#445566' }, summary: { textColor: '#123456', fontFamily: 'times', fontSize: 12, borderColor: '#654321' } } } }
     const pdf = renderCvPdf(styled).toString('latin1')
     expect(pdf).toContain('/Courier')
     expect(pdf).toContain('/Times-Roman')
@@ -149,7 +149,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('pluralizes repeatable section titles and applies title/sidebar styles', () => {
-    const styled: TeraDocCv = { ...cv, experience: [cv.experience[0], { ...cv.experience[0], company: 'Deuxième entreprise' }], education: [cv.education[0], { ...cv.education[0], degree: 'Master' }], skills: ['Organisation'], languages: [{ language: 'Français', level: 'Courant' }], displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { textColor: '#224466', fontSize: 16 }, sectionTitleStyle: { textColor: '#993355', fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#DDEEFF' } }
+    const styled: TeradocCv = { ...cv, experience: [cv.experience[0], { ...cv.experience[0], company: 'Deuxième entreprise' }], education: [cv.education[0], { ...cv.education[0], degree: 'Master' }], skills: ['Organisation'], languages: [{ language: 'Français', level: 'Courant' }], displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { textColor: '#224466', fontSize: 16 }, sectionTitleStyle: { textColor: '#993355', fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#DDEEFF' } }
     const pdf = renderCvPdf(styled).toString('latin1')
     expect(pdf).toContain('(EXP\\311RIENCES PROFESSIONNELLES)')
     expect(pdf).toContain('(FORMATIONS)')
@@ -161,7 +161,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('does not apply professional display options to other templates', () => {
-    const editorial: TeraDocCv = { ...cv, templateId: 'editorial', separatorColor: '#1267AB', hideVerticalSeparator: true }
+    const editorial: TeradocCv = { ...cv, templateId: 'editorial', separatorColor: '#1267AB', hideVerticalSeparator: true }
     const pdf = renderCvPdf(editorial).toString('latin1')
 
     expect(pdf).toContain('0.251 0.329 0.400 rg 0 742 595.28 100 re f')
@@ -200,7 +200,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('wraps a large candidate name inside the sidebar before the profile column', async () => {
-    const largeNameCv: TeraDocCv = { ...cv, fullName: 'Aline Marie Claire Mba Ondo Nguema', displaySettings: { nameStyle: { fontSize: 30 } } }
+    const largeNameCv: TeradocCv = { ...cv, fullName: 'Aline Marie Claire Mba Ondo Nguema', displaySettings: { nameStyle: { fontSize: 30 } } }
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const document = await pdfjs.getDocument({ data: new Uint8Array(renderCvPdf(largeNameCv)), useSystemFonts: true }).promise
     const items = (await (await document.getPage(1)).getTextContent()).items.filter(item => 'str' in item) as import('pdfjs-dist/types/src/display/api').TextItem[]
@@ -237,7 +237,7 @@ describe('TeraDoc CV PDF renderer', () => {
   })
 
   it('keeps long French fields inside the A4 printable area on every page', async () => {
-    const longCv: TeraDocCv = {
+    const longCv: TeradocCv = {
       ...cv,
       fullName: 'Alexandrine Marie-Claire Nguema Ondo Essono',
       headline: 'Directrice générale chargée des opérations internationales et de la transformation numérique',
@@ -277,7 +277,7 @@ expect(document.numPages).toBeGreaterThan(1)
   })
 
   it('wraps sidebar education and skills to the real Helvetica text width', async () => {
-    const sidebarCv: TeraDocCv = {
+    const sidebarCv: TeradocCv = {
       ...cv,
       education: [{
         degree: 'Établissement de commerce', institution: 'Lycée d’État de Port-Gentil', location: '',

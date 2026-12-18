@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!validId(id)) return NextResponse.json({ error: 'Identifiant de CV invalide.' }, { status: 400 })
   const owner = String(auth.user?.id || '')
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-download-ticket', 20, 600, 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de téléchargements rapprochés.' }, { status: 429 })
   try {
     if (!await getCvDocument(owner, id)) return NextResponse.json({ error: 'CV introuvable.' }, { status: 404 })
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     owner = String(auth.user?.id || '')
   }
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-pdf', 20, 600, 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de téléchargements rapprochés.' }, { status: 429 })
   try {
     const document = await getCvDocument(owner, id)

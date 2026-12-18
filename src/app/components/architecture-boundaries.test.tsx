@@ -87,7 +87,7 @@ describe('modular monolith boundaries', () => {
     expect(billing).toContain('CREATE TABLE IF NOT EXISTS miniapp_billing_payments')
     expect(billing).toContain('CREATE TABLE IF NOT EXISTS miniapp_billing_credit_events')
     expect(read('modules/teradoc/server/repository.ts')).toContain('CREATE TABLE IF NOT EXISTS teradoc_documents')
-    expect(read('modules/teradoc/server/repository.ts')).toContain('ensureTeraDocSchema')
+    expect(read('modules/teradoc/server/repository.ts')).toContain('ensureTeradocSchema')
     expect(read('modules/notifications/server/notifications.ts')).toContain('CREATE TABLE IF NOT EXISTS miniapp_notification_events')
     expect(read('modules/notifications/server/notifications.ts')).toContain('CREATE TABLE IF NOT EXISTS miniapp_notification_deliveries')
     expect(read('modules/notifications/server/notifications.ts')).toContain('ensureNotificationSchema')

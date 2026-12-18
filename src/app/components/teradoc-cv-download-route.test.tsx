@@ -46,7 +46,7 @@ function signedInitData() {
   return data.toString()
 }
 
-describe('owner-scoped TeraDoc CV downloads', () => {
+describe('owner-scoped Teradoc CV downloads', () => {
   it('issues a short-lived HTTPS ticket usable by Telegram native download without Telegram headers', async () => {
     const ticketResponse = await POST(new NextRequest(base, { method: 'POST', headers: { origin: 'https://app.terainterface.com', 'x-telegram-init-data': signedInitData() } }), routeParams)
     expect(ticketResponse.status).toBe(200)

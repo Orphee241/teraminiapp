@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import TeraDocCenter from './TeraDocCenter'
+import TeradocCenter from './TeradocCenter'
 import { pickPdfFile, savePdf } from '../../lib/document-download'
 
 vi.mock('./PdfViewer', () => ({ default: ({ title, pdfData, hideDownload, mobileAction }: { title: string; pdfData?: Uint8Array; hideDownload?: boolean; mobileAction?: React.ReactNode }) => <div aria-label={title} data-testid="pdf-preview" data-byte-count={pdfData?.byteLength || 0}>{mobileAction}{!hideDownload && <button type="button" aria-label="Télécharger le document">Télécharger le document</button>}</div> }))
@@ -9,15 +9,15 @@ vi.mock('../../lib/document-download', () => ({ pickPdfFile: vi.fn(async () => n
 const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52])
 afterEach(() => { delete (window as Window & { Telegram?: unknown }).Telegram; vi.unstubAllGlobals(); vi.clearAllMocks() })
 
-describe('TeraDoc A4 live preview and download', () => {
-  it('labels the editor back action as returning to the TeraDoc catalogue', () => {
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Retour à TeraDoc' })).toBeInTheDocument()
+describe('Teradoc A4 live preview and download', () => {
+  it('labels the editor back action as returning to the Teradoc catalogue', () => {
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Retour à Teradoc' })).toBeInTheDocument()
   })
 
   it('downloads the exact server-rendered PDF from the preview, not a separate form action', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
     const preview = screen.getByLabelText('Prévisualisation du CV')
     const download = screen.getByRole('button', { name: 'Télécharger le CV' })
     expect(preview).toContainElement(download)
@@ -58,7 +58,7 @@ describe('TeraDoc A4 live preview and download', () => {
       throw new Error(`unexpected request: ${String(input)}`)
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
 
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
@@ -80,7 +80,7 @@ describe('TeraDoc A4 live preview and download', () => {
 
   it('keeps one download action attached to the live PDF preview', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
 
     const preview = screen.getByLabelText('Prévisualisation du CV')
     const stage = preview.querySelector('.teradoc-preview-stage')
@@ -98,7 +98,7 @@ describe('TeraDoc A4 live preview and download', () => {
   it('regenerates the preview when an edited optional experience changes the payload', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, options?: RequestInit) => Promise.resolve(new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
 
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
@@ -131,7 +131,7 @@ describe('TeraDoc A4 live preview and download', () => {
       return Promise.resolve(new Response(JSON.stringify({ document: { id: 'cv-new' } }), { status: 201 }))
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
     fill('Titre professionnel', 'Responsable administrative'); fill('Email', 'aline@example.com'); fill('Téléphone', '+241 06000000'); fill('Ville / pays', 'Libreville'); fill('Résumé professionnel', 'Professionnelle expérimentée.')
@@ -150,7 +150,7 @@ describe('TeraDoc A4 live preview and download', () => {
   it('sends the cleaned skills list the client validator approved', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, options?: RequestInit) => Promise.resolve(new Response(pdfBytes, { status: 200, headers: { 'content-type': 'application/pdf' } })))
     vi.stubGlobal('fetch', fetchMock)
-    render(<TeraDocCenter initData="telegram-init-data" onClose={vi.fn()} />)
+    render(<TeradocCenter initData="telegram-init-data" onClose={vi.fn()} />)
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label === 'Poste' ? '^Poste$' : label, 'i')), { target: { value } })
     fireEvent.change(screen.getByPlaceholderText('Ex. Aline Mba'), { target: { value: 'Aline Mba' } })
     fill('Titre professionnel', 'Responsable administrative'); fill('Email', 'aline@example.com'); fill('Téléphone', '+241 06000000'); fill('Ville / pays', 'Libreville'); fill('Résumé professionnel', 'Professionnelle expérimentée.')

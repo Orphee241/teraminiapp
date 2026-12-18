@@ -2,10 +2,10 @@
 
 import React from 'react'
 import { ArrowLeft, CheckSquare, ChevronRight, FileText, Square, Trash2, X } from 'lucide-react'
-import { TERADOC_DOCUMENT_TYPES, type TeraDocTemplateOption } from '../../modules/teradoc/document-catalog'
-import TeraDocCenter from './TeraDocCenter'
+import { TERADOC_DOCUMENT_TYPES, type TeradocTemplateOption } from '../../modules/teradoc/document-catalog'
+import TeradocCenter from './TeradocCenter'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
-import { readTeraDocSession, saveTeraDocSession } from '../../lib/teradoc-session'
+import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 type View = 'catalog' | 'documents' | 'cv'
@@ -13,7 +13,7 @@ type CvDocument = { id: string; title: string; status: string; updated_at: strin
 type DocumentCache = { documents: CvDocument[] }
 type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
-export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
+export default function TeradocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [view, setView] = React.useState<View>('catalog')
   const [notice, setNotice] = React.useState('')
   const [documents, setDocuments] = React.useState<CvDocument[]>([])
@@ -38,7 +38,7 @@ export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChang
 
   React.useEffect(() => {
     setNavigationReady(false)
-    const saved = readTeraDocSession<WorkspaceSession>(initData, 'workspace')
+    const saved = readTeradocSession<WorkspaceSession>(initData, 'workspace')
     if (saved && ['catalog', 'documents', 'cv'].includes(saved.view)) {
       setView(saved.view)
       setSelectedDocumentId(typeof saved.selectedDocumentId === 'string' ? saved.selectedDocumentId : undefined)
@@ -74,12 +74,12 @@ export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChang
 
   React.useEffect(() => {
     if (!navigationReady || navigationOwner !== initData) return
-    saveTeraDocSession(initData, 'workspace', { view, selectedDocumentId, documentsPage, catalogPage })
+    saveTeradocSession(initData, 'workspace', { view, selectedDocumentId, documentsPage, catalogPage })
   }, [navigationReady, navigationOwner, initData, view, selectedDocumentId, documentsPage, catalogPage])
 
-  const open = (option: TeraDocTemplateOption) => {
+  const open = (option: TeradocTemplateOption) => {
     if (!option.available) {
-      setNotice('Ce modèle sera bientôt disponible dans TeraDoc.')
+      setNotice('Ce modèle sera bientôt disponible dans Teradoc.')
       return
     }
     if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('cv') }
@@ -116,8 +116,8 @@ export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChang
     return () => { active = false }
   }, [navigationReady, view, initData, documentRefreshKey])
 
-  if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring" aria-label="TeraDoc" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de TeraDoc" /></section>
-  if (view === 'cv') return <TeraDocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
+  if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring" aria-label="Teradoc" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
+  if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
 
   const pageCount = Math.max(1, Math.ceil(documents.length / documentsPerPage))
   const currentDocumentsPage = Math.min(documentsPage, pageCount)
@@ -196,13 +196,13 @@ export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChang
   const catalogStart = (catalogPage - 1) * catalogItemsPerPage
   const catalogOptions = TERADOC_DOCUMENT_TYPES.slice(catalogStart, catalogStart + catalogItemsPerPage)
 
-  return <section className="teradoc-workspace" aria-label="TeraDoc">
-    <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à TeraDoc' : 'Retour aux services'}</button>
+  return <section className="teradoc-workspace" aria-label="Teradoc">
+    <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
       <div><p className="eyebrow accent">TERADOC</p><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez un document professionnel en quelques étapes, directement depuis l’application.</p></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
-    <div className="teradoc-workspace-actions" aria-label="Actions TeraDoc">
+    <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">
       <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos brouillons et versions enregistrées</small></span><ChevronRight size={17} /></button>
     </div>
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">

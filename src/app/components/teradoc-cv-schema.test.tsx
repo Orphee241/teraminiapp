@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeTeraDocCv, teraDocCvValidationError } from '../../modules/teradoc/cv-schema'
-import { findTeraDocTemplate, TERADOC_TEMPLATES } from '../../modules/teradoc/templates'
+import { sanitizeTeradocCv, teraDocCvValidationError } from '../../modules/teradoc/cv-schema'
+import { findTeradocTemplate, TERADOC_TEMPLATES } from '../../modules/teradoc/templates'
 
 const validCv = {
   templateId: 'essential', fullName: 'Aline Mba', headline: 'Responsable administrative', email: 'aline@example.com', phone: '+241 06000000', location: 'Libreville',
@@ -10,14 +10,14 @@ const validCv = {
   skills: ['Organisation', 'Excel'], languages: [{ language: 'Français', level: 'Courant' }], certifications: [],
 }
 
-describe('TeraDoc CV schema', () => {
+describe('Teradoc CV schema', () => {
   it('exposes restrained professional templates', () => {
     expect(TERADOC_TEMPLATES).toHaveLength(3)
-    expect(findTeraDocTemplate('essential')?.atsLevel).toBe('high')
-    expect(findTeraDocTemplate('unknown')).toBeNull()
+    expect(findTeradocTemplate('essential')?.atsLevel).toBe('high')
+    expect(findTeradocTemplate('unknown')).toBeNull()
   })
   it('sanitizes a valid CV while keeping optional fields optional', () => {
-    const result = sanitizeTeraDocCv(validCv)
+    const result = sanitizeTeradocCv(validCv)
     expect(result.fullName).toBe('Aline Mba')
     expect(result.experience[0].location).toBe('')
     expect(result.education[0].startDate).toBeUndefined()
@@ -28,7 +28,7 @@ describe('TeraDoc CV schema', () => {
   })
   it('accepts optional birth date, interests, and design settings for every template', () => {
     for (const templateId of ['essential', 'editorial', 'executive'] as const) {
-      const result = sanitizeTeraDocCv({
+      const result = sanitizeTeradocCv({
         ...validCv, templateId, dateOfBirth: '1992-04', interests: ['  Lecture  ', 'Randonnée'],
         separatorColor: '#4a6178', hideVerticalSeparator: true,
       })
@@ -39,55 +39,55 @@ describe('TeraDoc CV schema', () => {
     }
   })
   it('validates optional birth-date precision, interest bounds, and display-setting values', () => {
-    expect(sanitizeTeraDocCv({ ...validCv, dateOfBirth: '1992-04-17' }).dateOfBirth).toBe('1992-04-17')
-    expect(() => sanitizeTeraDocCv({ ...validCv, dateOfBirth: '1992-02-30' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
-    expect(() => sanitizeTeraDocCv({ ...validCv, dateOfBirth: '0000-04' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
-    expect(() => sanitizeTeraDocCv({ ...validCv, interests: Array.from({ length: 13 }, () => 'Reading') })).toThrow('teradoc_cv_field_invalid:interests')
-    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionLineColor: 'red' } })).toThrow('teradoc_cv_field_invalid:sectionLineColor')
-    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { verticalSeparator: 'false' } })).toThrow('teradoc_cv_field_invalid:verticalSeparator')
+    expect(sanitizeTeradocCv({ ...validCv, dateOfBirth: '1992-04-17' }).dateOfBirth).toBe('1992-04-17')
+    expect(() => sanitizeTeradocCv({ ...validCv, dateOfBirth: '1992-02-30' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
+    expect(() => sanitizeTeradocCv({ ...validCv, dateOfBirth: '0000-04' })).toThrow('teradoc_cv_field_invalid:dateOfBirth')
+    expect(() => sanitizeTeradocCv({ ...validCv, interests: Array.from({ length: 13 }, () => 'Reading') })).toThrow('teradoc_cv_field_invalid:interests')
+    expect(() => sanitizeTeradocCv({ ...validCv, displaySettings: { sectionLineColor: 'red' } })).toThrow('teradoc_cv_field_invalid:sectionLineColor')
+    expect(() => sanitizeTeradocCv({ ...validCv, displaySettings: { verticalSeparator: 'false' } })).toThrow('teradoc_cv_field_invalid:verticalSeparator')
   })
   it('normalizes the editor separator controls into the renderer display-settings contract', () => {
-    expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionLineColor: '#336699', verticalSeparator: false } }))
+    expect(sanitizeTeradocCv({ ...validCv, displaySettings: { sectionLineColor: '#336699', verticalSeparator: false } }))
       .toMatchObject({ separatorColor: '#336699', hideVerticalSeparator: true })
   })
   it('accepts bounded typography and border settings per section', () => {
-    const result = sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 12, borderColor: '#445566' } } } })
+    const result = sanitizeTeradocCv({ ...validCv, displaySettings: { sectionStyles: { contact: { textColor: '#112233', fontFamily: 'courier', fontSize: 12, borderColor: '#445566' } } } })
     expect(result.displaySettings?.sectionStyles?.contact).toEqual({ textColor: '#112233', fontFamily: 'courier', fontSize: 12, borderColor: '#445566' })
-    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontSize: 8 } } } })).toThrow('teradoc_cv_field_invalid:fontSize')
-    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontFamily: 'comic-sans' } } } })).toThrow('teradoc_cv_field_invalid:fontFamily')
+    expect(() => sanitizeTeradocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontSize: 8 } } } })).toThrow('teradoc_cv_field_invalid:fontSize')
+    expect(() => sanitizeTeradocCv({ ...validCv, displaySettings: { sectionStyles: { summary: { fontFamily: 'comic-sans' } } } })).toThrow('teradoc_cv_field_invalid:fontFamily')
   })
   it('accepts typography for identity and section titles plus sidebar background', () => {
-    expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#ddeeff' } }).displaySettings).toMatchObject({ sidebarBackground: '#DDEEFF', nameStyle: { fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times' } })
-    expect(() => sanitizeTeraDocCv({ ...validCv, displaySettings: { sidebarBackground: 'beige' } })).toThrow('teradoc_cv_field_invalid:sidebarBackground')
+    expect(sanitizeTeradocCv({ ...validCv, displaySettings: { nameStyle: { textColor: '#112233', fontFamily: 'courier', fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times', fontSize: 15 }, sidebarBackground: '#ddeeff' } }).displaySettings).toMatchObject({ sidebarBackground: '#DDEEFF', nameStyle: { fontSize: 18 }, headlineStyle: { fontSize: 16 }, sectionTitleStyle: { fontFamily: 'times' } })
+    expect(() => sanitizeTeradocCv({ ...validCv, displaySettings: { sidebarBackground: 'beige' } })).toThrow('teradoc_cv_field_invalid:sidebarBackground')
   })
   it('keeps left and right column border colors independent', () => {
-    expect(sanitizeTeraDocCv({ ...validCv, displaySettings: { leftColumnBorderColor: '#ffffff', rightColumnBorderColor: '#112233' } }).displaySettings).toMatchObject({ leftColumnBorderColor: '#FFFFFF', rightColumnBorderColor: '#112233' })
+    expect(sanitizeTeradocCv({ ...validCv, displaySettings: { leftColumnBorderColor: '#ffffff', rightColumnBorderColor: '#112233' } }).displaySettings).toMatchObject({ leftColumnBorderColor: '#FFFFFF', rightColumnBorderColor: '#112233' })
   })
   it('accepts bold flags for title styles without changing content defaults', () => {
-    const result = sanitizeTeraDocCv({ ...validCv, displaySettings: { leftSectionTitleStyle: { bold: true, textColor: '#ffffff' }, rightSectionTitleStyle: { bold: false }, rightSubtitleStyle: { bold: true }, sectionStyles: { experience: { bold: false } } } })
+    const result = sanitizeTeradocCv({ ...validCv, displaySettings: { leftSectionTitleStyle: { bold: true, textColor: '#ffffff' }, rightSectionTitleStyle: { bold: false }, rightSubtitleStyle: { bold: true }, sectionStyles: { experience: { bold: false } } } })
     expect(result.displaySettings).toMatchObject({ leftSectionTitleStyle: { bold: true }, rightSectionTitleStyle: { bold: false }, rightSubtitleStyle: { bold: true }, sectionStyles: { experience: { bold: false } } })
   })
 
   it('rejects unknown templates, malformed dates and unsafe URLs', () => {
-    expect(() => sanitizeTeraDocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
-    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
-    expect(() => sanitizeTeraDocCv({ ...validCv, website: 'javascript:alert(1)' })).toThrow('teradoc_cv_field_invalid:website')
+    expect(() => sanitizeTeradocCv({ ...validCv, templateId: 'rainbow' })).toThrow('teradoc_template_invalid')
+    expect(() => sanitizeTeradocCv({ ...validCv, experience: [{ ...validCv.experience[0], startDate: '2024' }] })).toThrow('teradoc_cv_field_invalid:startDate')
+    expect(() => sanitizeTeradocCv({ ...validCv, website: 'javascript:alert(1)' })).toThrow('teradoc_cv_field_invalid:website')
   })
   it('preserves a valid end date and rejects one before the start', () => {
-    const withEnd = sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2024-06' }] })
+    const withEnd = sanitizeTeradocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2024-06' }] })
     expect(withEnd.experience[0].endDate).toBe('2024-06')
-    expect(() => sanitizeTeraDocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2020-12' }] })).toThrow('teradoc_cv_field_invalid:endDate')
+    expect(() => sanitizeTeradocCv({ ...validCv, experience: [{ ...validCv.experience[0], endDate: '2020-12' }] })).toThrow('teradoc_cv_field_invalid:endDate')
   })
   it('rejects unbounded content and prototype keys', () => {
-    expect(() => sanitizeTeraDocCv({ ...validCv, skills: Array.from({ length: 31 }, () => 'skill') })).toThrow('teradoc_cv_field_invalid:skills')
+    expect(() => sanitizeTeradocCv({ ...validCv, skills: Array.from({ length: 31 }, () => 'skill') })).toThrow('teradoc_cv_field_invalid:skills')
     const polluted = JSON.parse(JSON.stringify(validCv)) as Record<string, unknown>
     polluted.__proto__ = { polluted: true }
-    expect(() => sanitizeTeraDocCv(polluted)).toThrow('teradoc_cv_invalid')
+    expect(() => sanitizeTeradocCv(polluted)).toThrow('teradoc_cv_invalid')
   })
   it('validates contact formats on the server, not only in the browser', () => {
-    expect(() => sanitizeTeraDocCv({ ...validCv, email: 'not-an-email' })).toThrow('teradoc_cv_email_invalid')
-    expect(() => sanitizeTeraDocCv({ ...validCv, phone: 'contact inconnu' })).toThrow('teradoc_cv_phone_invalid')
-    expect(sanitizeTeraDocCv({ ...validCv, phone: '+241 06 00 00 00' }).phone).toBe('+241 06 00 00 00')
+    expect(() => sanitizeTeradocCv({ ...validCv, email: 'not-an-email' })).toThrow('teradoc_cv_email_invalid')
+    expect(() => sanitizeTeradocCv({ ...validCv, phone: 'contact inconnu' })).toThrow('teradoc_cv_phone_invalid')
+    expect(sanitizeTeradocCv({ ...validCv, phone: '+241 06 00 00 00' }).phone).toBe('+241 06 00 00 00')
   })
   it('maps invalid user data to field-level business errors without exposing internals', () => {
     expect(teraDocCvValidationError(new Error('teradoc_cv_phone_invalid'))).toEqual({ error: 'Le numéro de téléphone est invalide. Utilisez uniquement des chiffres et un indicatif facultatif (ex. +241 06000000).', fieldErrors: { phone: 'Saisissez un numéro de téléphone valide.' } })
@@ -96,8 +96,8 @@ describe('TeraDoc CV schema', () => {
   })
 
   it('allows missing/empty optional institution and retains markup-like text literally', () => {
-    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence' }] }).education[0].institution).toBe('')
-    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence', institution: '' }] }).education[0].institution).toBe('')
-    expect(sanitizeTeraDocCv({ ...validCv, education: [{ degree: 'Licence', institution: '<script>alert(1)</script>' }] }).education[0].institution).toBe('<script>alert(1)</script>')
+    expect(sanitizeTeradocCv({ ...validCv, education: [{ degree: 'Licence' }] }).education[0].institution).toBe('')
+    expect(sanitizeTeradocCv({ ...validCv, education: [{ degree: 'Licence', institution: '' }] }).education[0].institution).toBe('')
+    expect(sanitizeTeradocCv({ ...validCv, education: [{ degree: 'Licence', institution: '<script>alert(1)</script>' }] }).education[0].institution).toBe('<script>alert(1)</script>')
   })
 })

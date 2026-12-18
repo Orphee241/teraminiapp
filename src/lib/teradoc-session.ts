@@ -2,7 +2,7 @@ export const TERADOC_SESSION_TTL_MS = 4 * 60 * 60 * 1000
 const MAX_SNAPSHOT_CHARS = 120_000
 const VERSION = 1
 
-type TeraDocSessionEnvelope = { version: number; savedAt: number; value: unknown }
+type TeradocSessionEnvelope = { version: number; savedAt: number; value: unknown }
 
 export function telegramOwnerId(initData: string): string | null {
   try {
@@ -23,7 +23,7 @@ export function teradocSessionKey(initData: string, scope: string): string | nul
   return `teradoc:v${VERSION}:${ownerId}:${safeScope}`
 }
 
-export function readTeraDocSession<T>(initData: string, scope: string, now = Date.now()): T | null {
+export function readTeradocSession<T>(initData: string, scope: string, now = Date.now()): T | null {
   if (typeof window === 'undefined') return null
   const key = teradocSessionKey(initData, scope)
   if (!key) return null
@@ -33,7 +33,7 @@ export function readTeraDocSession<T>(initData: string, scope: string, now = Dat
       if (raw) window.sessionStorage.removeItem(key)
       return null
     }
-    const entry = JSON.parse(raw) as TeraDocSessionEnvelope
+    const entry = JSON.parse(raw) as TeradocSessionEnvelope
     if (entry.version !== VERSION || !Number.isFinite(entry.savedAt) || entry.savedAt > now + 60_000 || now - entry.savedAt > TERADOC_SESSION_TTL_MS) {
       window.sessionStorage.removeItem(key)
       return null
@@ -45,7 +45,7 @@ export function readTeraDocSession<T>(initData: string, scope: string, now = Dat
   }
 }
 
-export function saveTeraDocSession(initData: string, scope: string, value: unknown, now = Date.now()): boolean {
+export function saveTeradocSession(initData: string, scope: string, value: unknown, now = Date.now()): boolean {
   if (typeof window === 'undefined') return false
   const key = teradocSessionKey(initData, scope)
   if (!key) return false
@@ -59,7 +59,7 @@ export function saveTeraDocSession(initData: string, scope: string, value: unkno
   }
 }
 
-export function clearTeraDocSession(initData: string, scope: string): boolean {
+export function clearTeradocSession(initData: string, scope: string): boolean {
   if (typeof window === 'undefined') return false
   const key = teradocSessionKey(initData, scope)
   if (!key) return false

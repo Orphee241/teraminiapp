@@ -21,7 +21,7 @@ const request = (body: unknown) => new NextRequest('https://app.terainterface.co
 
 afterEach(() => vi.clearAllMocks())
 
-describe('TeraDoc CV deletion API', () => {
+describe('Teradoc CV deletion API', () => {
   it('deletes only validated IDs under the authenticated owner and reports the exact deleted IDs', async () => {
     const response = await DELETE(request({ ids: [idOne, idTwo] }))
     expect(response.status).toBe(200)

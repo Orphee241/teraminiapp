@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   if (auth.response) return auth.response
   const owner = String(auth.user?.id || '')
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-list', 60, 1200, 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de consultations rapprochées.' }, { status: 429 })
   try { return NextResponse.json({ documents: await listCvDocuments(owner) }, { headers: { 'cache-control': 'no-store' } }) }
   catch { return NextResponse.json({ error: 'Impossible de charger vos CV.' }, { status: 503 }) }
@@ -22,7 +22,7 @@ export async function DELETE(request: NextRequest) {
   if (auth.response) return auth.response
   const owner = String(auth.user?.id || '')
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-delete', 10, 300, 60 * 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de suppressions rapprochées.' }, { status: 429 })
   let body: unknown
   try { body = await readBoundedJson(request, 16 * 1024) }
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   if (auth.response) return auth.response
   const owner = String(auth.user?.id || '')
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-write', 20, 600, 60 * 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de sauvegardes rapprochées.' }, { status: 429 })
   let body: unknown
   try { body = await readBoundedJson(request, 128 * 1024) }

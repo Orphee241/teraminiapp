@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, requireSameOrigin } from '../../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../../lib/request-security'
-import { renderCvPdf, sanitizeTeraDocCv, teraDocCvValidationError } from '../../../../../modules/teradoc/server/repository'
+import { renderCvPdf, sanitizeTeradocCv, teraDocCvValidationError } from '../../../../../modules/teradoc/server/repository'
 
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request)
@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   if (auth.response) return auth.response
   const owner = String(auth.user?.id || '')
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-preview', 120, 2400, 10 * 60_000)
-  if (!limit.available) return NextResponse.json({ error: 'TeraDoc est momentanément indisponible.' }, { status: 503 })
+  if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de prévisualisations rapprochées.' }, { status: 429 })
 
   let body: unknown
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: tooLarge ? 'CV trop volumineux.' : 'Données du CV invalides.' }, { status: tooLarge ? 413 : 400 })
   }
   try {
-    const cv = sanitizeTeraDocCv(body)
+    const cv = sanitizeTeradocCv(body)
     const pdf = renderCvPdf(cv)
     return new NextResponse(new Uint8Array(pdf), { status: 200, headers: {
       'content-type': 'application/pdf',

@@ -1,4 +1,4 @@
-export type TeraDocDocumentType =
+export type TeradocDocumentType =
   | 'cv'
   | 'cover-letter'
   | 'job-application'
@@ -7,16 +7,16 @@ export type TeraDocDocumentType =
   | 'debt-acknowledgment'
   | 'lease'
 
-export type TeraDocTemplateOption = {
+export type TeradocTemplateOption = {
   id: string
-  documentType: TeraDocDocumentType
+  documentType: TeradocDocumentType
   name: string
   description: string
   available: boolean
   legalNotice: boolean
 }
 
-export const TERADOC_DOCUMENT_TYPES: readonly TeraDocTemplateOption[] = [
+export const TERADOC_DOCUMENT_TYPES: readonly TeradocTemplateOption[] = [
   { id: 'cv-professional', documentType: 'cv', name: 'CV professionnel', description: 'CV A4 avec modèle avec ou sans photo.', available: true, legalNotice: false },
   { id: 'cover-letter-standard', documentType: 'cover-letter', name: 'Lettre de motivation', description: 'Lettre claire et adaptée à une candidature.', available: false, legalNotice: false },
   { id: 'job-application-standard', documentType: 'job-application', name: "Demande d'emploi", description: 'Demande d’emploi prête à relire et imprimer.', available: false, legalNotice: false },
@@ -26,6 +26,6 @@ export const TERADOC_DOCUMENT_TYPES: readonly TeraDocTemplateOption[] = [
   { id: 'lease-standard', documentType: 'lease', name: 'Contrat de bail', description: 'Modèle de bail à relire et adapter.', available: false, legalNotice: true },
 ]
 
-export function getTeraDocOption(id: string) {
+export function getTeradocOption(id: string) {
   return TERADOC_DOCUMENT_TYPES.find(option => option.id === id) || null
 }

@@ -26,7 +26,7 @@ const makeRequest = (body: unknown, authenticated = true) => new NextRequest('ht
 const originalToken = process.env.TELEGRAM_BOT_TOKEN
 afterEach(() => { if (originalToken === undefined) delete process.env.TELEGRAM_BOT_TOKEN; else process.env.TELEGRAM_BOT_TOKEN = originalToken })
 
-describe('TeraDoc live PDF preview route', () => {
+describe('Teradoc live PDF preview route', () => {
   it('returns the same A4 PDF format used by the CV renderer without persisting a draft', async () => {
     process.env.TELEGRAM_BOT_TOKEN = botToken
     const response = await POST(makeRequest(cv))

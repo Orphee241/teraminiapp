@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import HomePage from '../page'
 
-vi.mock('./TeraDocWorkspace', () => ({
-  default: ({ onClose, onBackHandlerChange }: { onClose: () => void; onBackHandlerChange: (handler: (() => boolean) | null) => void }) => <div data-testid="teradoc-workspace"><span>Workspace TeraDoc</span><button type="button" onClick={() => onBackHandlerChange(() => { onBackHandlerChange(() => false); return true })}>Ouvrir Mes documents</button><button type="button" onClick={onClose}>Quitter TeraDoc</button></div>,
+vi.mock('./TeradocWorkspace', () => ({
+  default: ({ onClose, onBackHandlerChange }: { onClose: () => void; onBackHandlerChange: (handler: (() => boolean) | null) => void }) => <div data-testid="teradoc-workspace"><span>Workspace Teradoc</span><button type="button" onClick={() => onBackHandlerChange(() => { onBackHandlerChange(() => false); return true })}>Ouvrir Mes documents</button><button type="button" onClick={onClose}>Quitter Teradoc</button></div>,
 }))
 
 let telegramBackCallback: (() => void) | null = null
@@ -38,8 +38,8 @@ afterEach(() => {
   delete window.Telegram
 })
 
-describe('TeraDoc parent navigation after Telegram refresh', () => {
-  it('reopens TeraDoc instead of returning to the service catalogue after a page reload', async () => {
+describe('Teradoc parent navigation after Telegram refresh', () => {
+  it('reopens Teradoc instead of returning to the service catalogue after a page reload', async () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage })
     Object.defineProperty(window, 'sessionStorage', { configurable: true, value: sessionStorage })
     window.Telegram = { WebApp: telegramWebApp() as unknown as NonNullable<typeof window.Telegram>['WebApp'] }
@@ -54,7 +54,7 @@ describe('TeraDoc parent navigation after Telegram refresh', () => {
     await screen.findByRole('heading', { name: 'Bienvenue' })
     const nav = document.querySelector('.bottom-nav') as HTMLElement
     fireEvent.click(within(nav).getByRole('button', { name: /services/i }))
-    fireEvent.click(screen.getByRole('button', { name: /TeraDoc/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Teradoc/i }))
     expect(screen.getByTestId('teradoc-workspace')).toBeInTheDocument()
 
     first.unmount()
@@ -62,7 +62,7 @@ describe('TeraDoc parent navigation after Telegram refresh', () => {
     expect(await screen.findByTestId('teradoc-workspace')).toBeInTheDocument()
   })
 
-  it('uses Telegram Back to leave the archive for TeraDoc before returning to Services', async () => {
+  it('uses Telegram Back to leave the archive for Teradoc before returning to Services', async () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage })
     Object.defineProperty(window, 'sessionStorage', { configurable: true, value: sessionStorage })
     window.Telegram = { WebApp: telegramWebApp() as unknown as NonNullable<typeof window.Telegram>['WebApp'] }
@@ -76,7 +76,7 @@ describe('TeraDoc parent navigation after Telegram refresh', () => {
     await screen.findByRole('heading', { name: 'Bienvenue' })
     const nav = document.querySelector('.bottom-nav') as HTMLElement
     fireEvent.click(within(nav).getByRole('button', { name: /services/i }))
-    fireEvent.click(screen.getByRole('button', { name: /TeraDoc/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Teradoc/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Mes documents' }))
 
     act(() => telegramBackCallback?.())
