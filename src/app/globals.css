@@ -716,3 +716,13 @@ button { cursor:pointer; }
 .profile-detail-sheet .sheet-heading { align-items:center; }
 .profile-detail-sheet .sheet-heading .close-button { flex:0 0 auto; align-self:center; margin-top:0; }
 .profile-detail-sheet .sheet-heading > div { min-width:0; }
+
+/* Dialogues par-dessus les overlays : saisie avec œil, contenus ne scrollent plus en arrière-plan. */
+.app-dialog-input-wrap { position:relative; }
+.app-dialog-input-wrap .app-dialog-input { padding-right:46px; }
+.app-dialog-eye { position:absolute; top:50%; right:8px; transform:translateY(-50%); display:grid; place-items:center; width:34px; height:34px; color:var(--muted); border:0; border-radius:9px; background:transparent; cursor:pointer; }
+.app-dialog-eye:hover { color:#f7f8fa; }
+.admin-overlay { overflow:hidden; overscroll-behavior:contain; touch-action:none; }
+.admin-overlay .profile-detail-sheet { overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+.admin-overlay .profile-detail-sheet .app-dialog, .admin-overlay .profile-detail-sheet input, .admin-overlay .profile-detail-sheet select { touch-action:auto; }
+.toast.notification-surface { z-index:2100; }

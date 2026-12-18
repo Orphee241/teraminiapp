@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
 
 export type ConfirmDialogProps = {
   open: boolean
@@ -77,8 +77,9 @@ export function TextPromptDialog({ open, title, initialValue = '', placeholder =
 
 export function SecretPromptDialog({ open, title, placeholder = 'Nouveau mot de passe', confirmLabel = 'Enregistrer', cancelLabel = 'Annuler', busy = false, error = '', onConfirm, onCancel }: { open: boolean; title: string; placeholder?: string; confirmLabel?: string; cancelLabel?: string; busy?: boolean; error?: string; onConfirm: (value: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState('')
+  const [visible, setVisible] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (open) { setValue(''); setTimeout(() => inputRef.current?.focus(), 0) } }, [open])
+  useEffect(() => { if (open) { setValue(''); setVisible(false); setTimeout(() => inputRef.current?.focus(), 0) } }, [open])
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onCancel() }
@@ -94,7 +95,10 @@ export function SecretPromptDialog({ open, title, placeholder = 'Nouveau mot de 
           <button type="button" className="close-button" aria-label="Fermer" onClick={onCancel} disabled={busy}><X size={18} /></button>
         </div>
         <form onSubmit={event => { event.preventDefault(); if (!busy && value.length >= 6) onConfirm(value) }}>
-          <input ref={inputRef} type="password" autoComplete="new-password" className="app-dialog-input" value={value} onChange={event => setValue(event.target.value)} placeholder={placeholder} aria-label={title} maxLength={128} />
+          <div className="app-dialog-input-wrap">
+            <input ref={inputRef} type={visible ? 'text' : 'password'} autoComplete="new-password" className="app-dialog-input" value={value} onChange={event => setValue(event.target.value)} placeholder={placeholder} aria-label={title} maxLength={128} />
+            <button type="button" className="app-dialog-eye" onClick={() => setVisible(current => !current)} aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+          </div>
           {error && <p className="form-message error" role="status">{error}</p>}
           <div className="app-dialog-actions">
             <button type="button" className="app-dialog-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
