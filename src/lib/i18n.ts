@@ -26,7 +26,7 @@ const translations: Record<string, string> = {
   'Couleur des documents': 'Document color', 'Personnalisez les accents de vos prochains devis et factures.': 'Customize the accents on your next quotes and invoices.', 'Choisir une couleur': 'Choose a color', 'Couleur sélectionnée': 'Selected color', 'La couleur est appliquée au simulateur ci-dessous. Les documents déjà créés gardent leur apparence.': 'The color is applied to the simulator below. Existing documents keep their appearance.', 'Modèle de devis / facture': 'Quote / invoice template', 'Aperçu de la couleur et de ses teintes dérivées.': 'Preview the color and its derived shades.', 'Simulation du modèle de devis et facture': 'Quote and invoice template simulation', 'Type de document à simuler': 'Document type to preview', 'Aperçu devis': 'Quote preview', 'Aperçu facture': 'Invoice preview', 'VOTRE ENTREPRISE': 'YOUR COMPANY', 'Libreville, Gabon · 077 00 00 00': 'Libreville, Gabon · 077 00 00 00', 'Client : Client Exemple': 'Client: Sample Client', 'Date : 07/11/2026': 'Date: 07/11/2026', 'Prestation de service': 'Service provision', 'Accompagnement personnalisé': 'Personalized support', 'Enregistrer la couleur': 'Save color', 'La couleur est enregistrée.': 'Color saved.', 'Les documents déjà créés gardent leur apparence. Cette palette s’applique aux nouveaux documents.': 'Existing documents keep their appearance. This color applies to new documents.',
   'Nom de l’entreprise (facultatif)': 'Company name (optional)', 'Téléphone': 'Phone', 'Adresse': 'Address', 'NIF (facultatif)': 'Tax ID (optional)', 'RCCM (facultatif)': 'Business registration (optional)',
   'Logo (facultatif)': 'Logo (optional)', 'Logo à importer prochainement': 'Logo upload coming soon', 'Enregistrer': 'Save', 'Informations enregistrées.': 'Information saved.',
-  'Profil client': 'Client profile', 'Vos informations de compte sont liées à Telegram.': 'Your account information is linked to Telegram.',
+  'Profil client': 'Client profile',
   'MON OFFRE': 'MY PLAN', 'La gestion des abonnements sera bientôt disponible.': 'Subscription management will be available soon.',
   'AIDE': 'HELP', 'Contacter Michelle': 'Contact Michelle', 'Parler à notre assistante.': 'Chat with our assistant.',
   'Français': 'French', 'English': 'English', 'Retour': 'Back', 'Fermer': 'Close', 'Enregistrer les paramètres': 'Save settings',
@@ -36,7 +36,7 @@ const translations: Record<string, string> = {
   'Créer le devis': 'Create quote', 'Chargement de vos factures…': 'Loading your invoices…', 'Aucune facture générée.': 'No invoices generated.',
   'Tous les statuts': 'All statuses', 'Générées': 'Generated', 'Supprimées': 'Deleted', 'Rechercher...': 'Search...', 'Aperçu affiché directement dans l’application': 'Preview displayed directly in the app',
   'Écrire à Michelle…': 'Write to Michelle…', 'Michelle écrit…': 'Michelle is typing…', 'Retour aux services': 'Back to services',
-  'Ouvrir l’App': 'Open the App', 'Telegram s’ouvrira pour lancer l’application.': 'Telegram will open to launch the app.',
+  'Ouvrir l’App': 'Open the App', 
   'Accède plus rapidement à nos services via notre Application': 'Access our services faster through our App',
 }
 

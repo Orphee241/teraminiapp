@@ -28,7 +28,7 @@ describe('admin directory regression contracts', () => {
   })
 
   it('adds administrators by ID only and obtains their identity from the stored Telegram profile', () => {
-    expect(adminPage).toContain('placeholder="ID Telegram *"')
+    expect(adminPage).toContain('placeholder="ID utilisateur *"')
     expect(adminPage).not.toContain('placeholder="Nom d’utilisateur"')
     expect(adminPage).not.toContain('placeholder="Prénom"')
     expect(adminPage).not.toContain('placeholder="Nom"')

@@ -199,7 +199,7 @@ export default function TeraDocWorkspace({ initData, onClose, onBackHandlerChang
   return <section className="teradoc-workspace" aria-label="TeraDoc">
     <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à TeraDoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
-      <div><p className="eyebrow accent">TERADOC</p><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez un document professionnel en quelques étapes, directement dans Telegram.</p></div>
+      <div><p className="eyebrow accent">TERADOC</p><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez un document professionnel en quelques étapes, directement depuis l’application.</p></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
     <div className="teradoc-workspace-actions" aria-label="Actions TeraDoc">

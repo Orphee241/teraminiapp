@@ -41,7 +41,7 @@ export async function authenticate(request: NextRequest) {
   const initData = request.headers.get('x-telegram-init-data') || ''
   const user = verifyTelegramInitData(initData, process.env.TELEGRAM_BOT_TOKEN || process.env.TERAINTERFACE_TELEGRAM_BOT_TOKEN || '')
   const developmentBypass = process.env.NODE_ENV !== 'production' && process.env.MINIAPP_DEV_MODE === 'true'
-  if (!user && !developmentBypass) return { response: NextResponse.json({ error: 'Authentification Telegram requise.' }, { status: 401 }), user: null }
+  if (!user && !developmentBypass) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }), user: null }
   return { response: null, user }
 }
 

@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   try { body = await readBoundedJson(request, 4096) } catch (error) { return NextResponse.json({ error: error instanceof RequestBodyLimitError ? 'Demande trop volumineuse.' : 'Données invalides.' }, { status: 400 }) }
   const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
   let memberId = ''
-  try { memberId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant Telegram invalide.' }, { status: 400 }) }
+  try { memberId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
   if (!isStaffRole(payload.role)) return NextResponse.json({ error: 'Rôle d’équipe invalide.' }, { status: 400 })
   if (memberId === checked.actor) return NextResponse.json({ error: 'Le propriétaire est déjà administrateur de son équipe.' }, { status: 400 })
   try {
@@ -44,7 +44,7 @@ export async function DELETE(request: NextRequest) {
   const checked = await ownerAuth(request)
   if (checked.response) return checked.response
   let memberId = ''
-  try { memberId = validTelegramId(new URL(request.url).searchParams.get('telegram_id')) } catch { return NextResponse.json({ error: 'Identifiant Telegram invalide.' }, { status: 400 }) }
+  try { memberId = validTelegramId(new URL(request.url).searchParams.get('telegram_id')) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
   try { await revokeOrganizationMember(checked.actor, checked.actor, memberId); void enqueueTelegramNotification({ recipientId: memberId, eventType: 'role.changed', entityType: 'user', entityId: memberId, idempotencyKey: `client-team.revoke:${checked.actor}:${memberId}:${Date.now()}`, title: 'Accès équipe retiré', body: 'Votre accès à cette équipe cliente a été retiré.', appUrl: process.env.MINIAPP_PUBLIC_URL || 'https://t.me/Terainterface_bot?startapp' }); return NextResponse.json({ ok: true }) }
   catch { return NextResponse.json({ error: 'Impossible de retirer ce membre.' }, { status: 403 }) }
 }
