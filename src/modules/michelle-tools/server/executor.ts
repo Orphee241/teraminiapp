@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { createCvDraft, getCvDocument, listCvDocuments, updateCvDraft } from '../../teradoc/server/repository'
-import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument, cancelMichelleDocument, documentDownloadLinkForMichelle, resolveMichelleDocumentId } from '../../documents/server/repository'
+import { listDocumentsForMichelle, getDocumentForMichelle, prepareMichelleDocument, createMichelleDocument, updateMichelleDocument, cancelMichelleDocument, documentDownloadLinkForMichelle, resolveMichelleDocumentId } from '../../documents/server/repository'
 import { availableDocumentCredits, getPayment, listPayments } from '../../billing/server/repository'
 import { getProfile, updateProfileFields } from '../../profiles/server/repository'
 import { getMichelleTool, type MichelleToolRequest, type MichelleToolResponse, verifyMichelleUserContext } from './contracts'
@@ -28,6 +28,14 @@ export async function executeMichelleTool(request: MichelleToolRequest, userId: 
       const payload = request.arguments.payload !== undefined ? request.arguments.payload : request.arguments
       const created = await createMichelleDocument(userId, payload, confirmed)
       return created.ok ? { requestId: request.requestId, ok: true, result: created.result } : { requestId: request.requestId, ok: false, code: created.code, error: created.error }
+    }
+    if (request.tool === 'documents.update') {
+      const rawId = stringArgument(request.arguments, 'id')
+      if (!rawId) return { requestId: request.requestId, ok: false, code: 'INVALID_ARGUMENTS', error: 'Identifiant de document invalide.' }
+      const confirmed = request.arguments.confirmed === true
+      const payload = request.arguments.payload !== undefined ? request.arguments.payload : request.arguments
+      const updated = await updateMichelleDocument(userId, rawId, payload, confirmed)
+      return updated.ok ? { requestId: request.requestId, ok: true, result: updated.result } : { requestId: request.requestId, ok: false, code: updated.code, error: updated.error }
     }
     if (request.tool === 'documents.prepare') {
       const payload = request.arguments.payload !== undefined ? request.arguments.payload : request.arguments

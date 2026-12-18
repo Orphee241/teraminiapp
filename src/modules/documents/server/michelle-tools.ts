@@ -112,6 +112,49 @@ export async function createMichelleDocument(owner: string, input: unknown, conf
   return reserved ? await refundDocumentCredit(owner).then(() => ({ ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' })) : { ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Création du document impossible.' }
 }
 
+export async function updateMichelleDocument(owner: string, reference: string, input: unknown, confirmed: boolean) {
+  if (!confirmed) return { ok: false as const, code: 'CONFIRMATION_REQUIRED' as const, error: 'Confirmation explicite requise.' }
+  const id = await resolveMichelleDocumentId(owner, String(reference || '')).catch(() => '')
+  if (!id) return { ok: false as const, code: 'NOT_FOUND' as const, error: 'Document introuvable.' }
+  const prepared = prepareMichelleDocument(input)
+  if (!prepared.ok) return prepared
+  const service = base()
+  if (!service || !key()) return { ok: false as const, code: 'SERVICE_UNAVAILABLE' as const, error: 'Service de documents momentanément indisponible.' }
+  const current = await call(owner, `/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`).catch(() => null) as Record<string, unknown> | null
+  if (!current) return { ok: false as const, code: 'NOT_FOUND' as const, error: 'Document introuvable.' }
+  if (String(current.statut || '') === 'annule' || String(current.type_document || '') === 'avoir') return { ok: false as const, code: 'DOCUMENT_REJECTED' as const, error: 'Ce document ne peut pas être modifié.' }
+  let snapshot: Record<string, unknown> = {}
+  try { snapshot = JSON.parse(String(current.notes || '{}')) as Record<string, unknown> } catch { snapshot = {} }
+  if (!prepared.payload.issuer) {
+    if (snapshot.issuer && typeof snapshot.issuer === 'object') prepared.payload.issuer = snapshot.issuer
+    else {
+      const profile = await getProfile(owner).catch(() => null)
+      const profileCompany = String(profile?.company_name || '').trim()
+      const fallbackName = [profile?.first_name, profile?.last_name].map(value => String(value || '').trim()).filter(Boolean).join(' ').trim()
+      if (profileCompany || fallbackName) prepared.payload.issuer = { name: profileCompany || fallbackName, company: profileCompany, address: String(profile?.address || ''), phone: String(profile?.phone || ''), tax_id: String(profile?.nif || ''), rccm: String(profile?.rccm || '') }
+    }
+  }
+  if (!prepared.payload.issuer || !String((prepared.payload.issuer as Record<string, unknown>).name || '').trim()) {
+    return { ok: false as const, code: 'ISSUER_REQUIRED' as const, error: 'Complétez le nom de votre entreprise dans Mon compte pour générer un document.' }
+  }
+  if (!prepared.payload.client) {
+    if (snapshot.client && typeof snapshot.client === 'object') prepared.payload.client = snapshot.client
+    else prepared.payload.client = { name: String(current.client_name || 'Client'), address: String(current.client_address || ''), phone: String(current.client_phone || '') }
+  }
+  for (const key of ['service_title', 'service_type', 'reference', 'tax_enabled', 'tax_rate', 'template_profile', 'brand_color', 'currency', 'issue_date'] as const) {
+    if (prepared.payload[key] === undefined && snapshot[key] !== undefined && snapshot[key] !== null) prepared.payload[key] = snapshot[key]
+  }
+  if (snapshot.brand_color && prepared.payload.brand_color === undefined) prepared.payload.brand_color = snapshot.brand_color
+  const bodyText = JSON.stringify({ ...prepared.payload, document_type: String(current.type_document || prepared.payload.document_type), number: String(current.numero || ''), owner_telegram_id: owner, persist_crm: false, idempotency_key: `update-${id}-${crypto.randomUUID()}` })
+  const path = `/v1/documents/${id}?owner_telegram_id=${encodeURIComponent(owner)}`
+  const headers = invoiceOwnerHeaders(owner, 'PUT', path, bodyText)
+  const response = await fetch(`${service}${path}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-api-key': key(), ...headers }, body: bodyText, cache: 'no-store', signal: requestTimeout(30_000) })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) return { ok: false as const, code: response.status >= 500 ? 'SERVICE_UNAVAILABLE' as const : 'DOCUMENT_REJECTED' as const, error: 'Modification du document impossible.' }
+  await recordAuditEvent({ actorId: owner, actorRole: 'staff', action: 'document.update', targetType: 'document', targetId: id, metadata: { document_type: String(current.type_document || ''), source: 'michelle' } }).catch(() => undefined)
+  return { ok: true as const, result: { ...(payload as Record<string, unknown>), document_id: Number(id) } }
+}
+
 export function documentDownloadLinkForMichelle(owner: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) throw new Error('document_id_invalid')
   const secret = process.env.TERAMINI_ADMIN_SESSION_SECRET || ''

@@ -93,6 +93,17 @@ export const MICHELLE_TOOL_CATALOG = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'documents.update',
+    description: 'Modifier un devis ou une facture existant (même numéro, ligne ajoutée ou modifiée) après confirmation explicite. Fournir id (identifiant ou numéro) et payload avec au moins document_type et items ; le reste du document est conservé.',
+    mutating: true,
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Identifiant ou numéro du document (ex. DEV-20261218-0005).' }, payload: documentPayloadSchema, confirmed: { type: 'boolean', description: 'Doit être true uniquement après confirmation explicite du client.' } },
+      required: ['id', 'payload', 'confirmed'],
+      additionalProperties: false,
+    },
+  },
   { name: 'documents.list', description: 'Lister les devis et factures de l’utilisateur.', mutating: false, parameters: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'documents.get', description: 'Lire un devis ou une facture de l’utilisateur. id = identifiant ou numéro du document.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string', description: 'Identifiant ou numéro (ex. DEV-20261217-7B6D4C).' } }, required: ['id'], additionalProperties: false } },
   { name: 'documents.send', description: 'Envoyer un devis ou une facture dans la conversation : retourne un lien vers le PDF. Ne mentionne jamais de durée de validité du lien. id = identifiant ou numéro du document.', mutating: false, parameters: { type: 'object', properties: { id: { type: 'string', description: 'Identifiant ou numéro (ex. DEV-20261217-7B6D4C).' } }, required: ['id'], additionalProperties: false } },
