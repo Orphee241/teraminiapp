@@ -726,3 +726,39 @@ button { cursor:pointer; }
 .admin-overlay .profile-detail-sheet { overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
 .admin-overlay .profile-detail-sheet .app-dialog, .admin-overlay .profile-detail-sheet input, .admin-overlay .profile-detail-sheet select { touch-action:auto; }
 .toast.notification-surface { z-index:2100; }
+
+/* Tous les boutons partagent un même rayon : 5px. */
+button,
+[role="button"],
+.primary-button,
+.secondary-button,
+.danger-button,
+.ghost-button,
+.close-button,
+.header-icon,
+.nav-button,
+.back-link,
+.chat-composer > button,
+.chat-composer > button:last-child,
+.archive-switcher button,
+.pack-offer-card button,
+.tax-card-actions button,
+.tax-editor-actions .secondary-button,
+.teradoc-remove,
+.teradoc-add,
+.teradoc-stepper button,
+.teradoc-stepper button span,
+.app-dialog-actions button,
+.app-dialog-cancel,
+.app-dialog-confirm,
+.app-dialog-eye,
+.admin-back,
+.admin-password-block button,
+.profile-remove-role,
+.profile-password-button,
+.billing-pagination button,
+.billing-pagination a,
+.invoice-bulk-actions button,
+.toast button {
+  border-radius: 5px;
+}
