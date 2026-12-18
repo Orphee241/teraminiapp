@@ -10,6 +10,7 @@ const pdfPromiseCache = new Map<string, Promise<any>>()
 const PDF_CACHE_LIMIT = 8
 
 export default function PdfViewer({ src, title, initData, downloadSrc = src, downloadDisabled = false, watermarkText, pdfData, hideDownload = false, mobileAction, pageBleed = false }: { src: string; title: string; initData: string; downloadSrc?: string; downloadDisabled?: boolean; watermarkText?: string; pdfData?: Uint8Array; hideDownload?: boolean; mobileAction?: ReactNode; pageBleed?: boolean }) {
+  const mountCacheRef = useRef<Map<string, Promise<any>>>(new Map())
   const viewerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -67,9 +68,12 @@ export default function PdfViewer({ src, title, initData, downloadSrc = src, dow
       setState('loading')
       setError('')
       context.clearRect(0, 0, canvas.width, canvas.height)
+      const cacheKey = `${src}\u0000${initData}`
+      // Les documents réels peuvent changer d'état (annulation, modification) :
+      // ils restent en cache seulement pour la durée de vie de ce montage.
+      const cacheable = !src.startsWith('/api/documents/')
       try {
-        const cacheKey = `${src}\u0000${initData}`
-        let pdfPromise = pdfPromiseCache.get(cacheKey) || null
+        let pdfPromise = cacheable ? (pdfPromiseCache.get(cacheKey) || null) : (mountCacheRef.current.get(cacheKey) || null)
         if (!pdfPromise) {
           pdfPromise = (async () => {
             const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -86,7 +90,8 @@ export default function PdfViewer({ src, title, initData, downloadSrc = src, dow
             })()
             return pdfjsLib.getDocument({ data: bytes }).promise
           })()
-          pdfPromiseCache.set(cacheKey, pdfPromise)
+          if (cacheable) pdfPromiseCache.set(cacheKey, pdfPromise)
+          else mountCacheRef.current.set(cacheKey, pdfPromise)
           while (pdfPromiseCache.size > PDF_CACHE_LIMIT) {
             const oldestKey = pdfPromiseCache.keys().next().value
             if (oldestKey) pdfPromiseCache.delete(oldestKey)
@@ -118,7 +123,8 @@ export default function PdfViewer({ src, title, initData, downloadSrc = src, dow
         await pageData.render({ canvasContext: context, viewport: renderViewport }).promise
         if (!cancelled) setState('ready')
       } catch (reason) {
-        pdfPromiseCache.delete(`${src}\u0000${initData}`)
+        if (cacheable) pdfPromiseCache.delete(cacheKey)
+        else mountCacheRef.current.delete(cacheKey)
         if (!cancelled) {
           setState('error')
           setError(reason instanceof Error ? reason.message : 'Impossible de prévisualiser ce document.')

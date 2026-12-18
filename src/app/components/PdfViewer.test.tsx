@@ -234,4 +234,17 @@ describe('PdfViewer responsive preview', () => {
     expect(screen.queryByRole('button', { name: 'Télécharger le document' })).not.toBeInTheDocument()
     expect(renderPage).toHaveBeenCalledOnce()
   })
+
+  it('recharge un document annulé à la réouverture au lieu de servir un PDF en cache', async () => {
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockClear()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as unknown as CanvasRenderingContext2D)
+    const first = render(<PdfViewer src="/api/documents/155/pdf" title="DEV-155" initData="telegram-init-data" />)
+    await waitFor(() => expect(screen.getByLabelText('DEV-155')).toHaveAttribute('aria-busy', 'false'))
+    const callsAfterOpen = fetchMock.mock.calls.length
+    first.unmount()
+    render(<PdfViewer src="/api/documents/155/pdf" title="DEV-155" initData="telegram-init-data" />)
+    await waitFor(() => expect(screen.getByLabelText('DEV-155')).toHaveAttribute('aria-busy', 'false'))
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterOpen)
+  })
 })
