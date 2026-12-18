@@ -762,3 +762,17 @@ button,
 .toast button {
   border-radius: 5px;
 }
+
+/* Bordures des sections : rayon uniforme 6px ; boutons 5px ; bulles Michelle et cercles intacts. */
+:is(.panel, .card, .stat-card, .action-card, .home-card, .orders-card, .profile-row,
+.service-card, .country-card, .detail-card, .pack-offer-card, .profile-card, .conversation-card,
+.tax-card, .tariff-card, .teradoc-form-card, .teradoc-document-card, .browser-landing-card,
+.invoice-hub .action-card, .dashboard-panel, .admin-panel, .form-section, .form-sheet,
+.profile-detail-sheet, .chat-sheet, .confirm-sheet, .app-dialog, .admin-table,
+.admin-table-row, .service-icon, .card-icon, .action-icon, .row-icon,
+.detail-item, .settings-note, .empty-state, .admin-empty, .admin-search, .admin-header,
+.admin-alert, .form-message, .chat-composer input, .chat-document-link,
+.admin-back, input:not([type="checkbox"]):not([type="radio"]),
+select, textarea) {
+  border-radius: 6px;
+}
