@@ -711,3 +711,8 @@ button { cursor:pointer; }
   .admin-overlay .profile-detail-sheet { padding:18px 18px calc(20px + env(safe-area-inset-bottom, 0px)); margin-bottom:0; border-radius:20px; }
   .detail-item { padding:13px 14px; }
 }
+
+/* Fiche membre : croix de fermeture alignée verticalement sur le nom. */
+.profile-detail-sheet .sheet-heading { align-items:center; }
+.profile-detail-sheet .sheet-heading .close-button { flex:0 0 auto; align-self:center; margin-top:0; }
+.profile-detail-sheet .sheet-heading > div { min-width:0; }

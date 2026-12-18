@@ -70,7 +70,7 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
     const dashboard = readFileSync(resolve(process.cwd(), 'src/app/dashboard/page.tsx'), 'utf8')
     expect(dashboard).toContain('member-avatar')
     expect(dashboard).toContain('setViewTarget(member)')
-    expect(dashboard).toContain('MEMBRE<')
+    expect(dashboard).not.toContain('eyebrow accent\">MEMBRE</p>')
     expect(dashboard).toContain('Date d’ajout')
     expect(dashboard).toContain('Langue Telegram')
     const adm = readFileSync(resolve(process.cwd(), 'src/app/adm/page.tsx'), 'utf8')
