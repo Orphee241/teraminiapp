@@ -702,3 +702,16 @@ button { cursor:pointer; }
 .profile-password-inline .admin-password-form { gap:10px; }
 .profile-password-inline .edit-field input { min-height:42px; }
 .profile-password-inline .primary-button { min-height:42px; }
+
+/* Fiche de détail des membres (tableau de bord client) : marges internes du texte et marge externe au-dessus du bord bas. */
+.admin-overlay { padding:calc(12px + var(--telegram-top-inset)) 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.admin-overlay .profile-detail-sheet { margin-bottom:6px; }
+.profile-detail-sheet .profile-detail-grid { margin-bottom:6px; }
+.detail-item { padding:12px 14px; border-radius:10px; }
+.detail-item small { font-size:11px; letter-spacing:.02em; }
+.detail-item span { display:block; margin-top:2px; }
+@media (max-width:650px) {
+  .admin-overlay { padding:calc(10px + var(--telegram-top-inset)) 10px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .admin-overlay .profile-detail-sheet { padding:18px 18px calc(20px + env(safe-area-inset-bottom, 0px)); margin-bottom:0; border-radius:20px; }
+  .detail-item { padding:13px 14px; }
+}
