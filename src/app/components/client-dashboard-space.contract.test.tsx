@@ -51,4 +51,18 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
     expect(dashboard).toContain('placeholder="ID, nom ou pseudo"')
     expect(dashboard).toContain('className="dashboard-select"')
   })
+
+  it('chaque utilisateur a son propre mot de passe : attribué par l’admin, modifiable par membre via le bouton Modifier', () => {
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/app/dashboard/page.tsx'), 'utf8')
+    expect(clientRepo).toContain('miniapp_dashboard_credentials')
+    expect(clientRepo).toContain('export async function setUserPassword')
+    expect(clientRepo).toContain('export async function verifyUserPassword')
+    expect(access).toContain('verifyUserPassword(userId, password)')
+    expect(access).not.toContain('verifyClientPasswordForOwner')
+    expect(overview).toContain('setUserPassword(memberId, newPassword)')
+    expect(dashboard).toContain('placeholder="Mot de passe du membre"')
+    expect(dashboard).toContain('>Modifier</button>')
+    expect(dashboard).toContain('MODIFIER LE COMPTE')
+    expect(dashboard).not.toContain('dashboard-password-block')
+  })
 })

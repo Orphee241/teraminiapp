@@ -5,7 +5,7 @@ import {
   ownedOrganization, memberOrganization, organizationRole, organizationPermission,
   listOrganizationMembers, listOrganizationProfiles, listOrganizationConversations, listOrganizationMessages,
   organizationStats, organizationAuditLog, recordOrganizationAudit,
-  inviteOrganizationMember, changeOrganizationMemberRole, revokeOrganizationMember, resolveMemberIdentifier,
+  inviteOrganizationMember, changeOrganizationMemberRole, revokeOrganizationMember, resolveMemberIdentifier, setUserPassword,
 } from '../../../../modules/client-dashboard/server/repository'
 import { isStaffRole } from '../../../../modules/administration/permissions'
 import { validTelegramId } from '../../../../lib/input-security'
@@ -20,7 +20,7 @@ async function dashboardContext(request: NextRequest) {
   if (await userStaffRole(userId).catch(() => null)) return { response: NextResponse.json({ error: 'Ce tableau de bord est réservé aux structures clientes.' }, { status: 403 }), userId, organization: null, role: null }
   const membership = await memberOrganization(userId).catch(() => null)
   if (!membership) return { response: NextResponse.json({ error: 'Accès au tableau de bord refusé.' }, { status: 403 }), userId, organization: null, role: null }
-  const session = hasDashboardSession(request, String(membership.owner_telegram_id))
+  const session = hasDashboardSession(request, userId)
   if (!session) return { response: NextResponse.json({ error: 'Mot de passe du tableau de bord requis.' }, { status: 403 }), userId, organization: null, role: null }
   const role = await organizationRole(userId)
   return { response: null, userId, organization: { id: String(membership.id), owner_telegram_id: String(membership.owner_telegram_id), name: String(membership.name || '') }, role }
@@ -53,6 +53,7 @@ export async function GET(request: NextRequest) {
       audit: await organizationAuditLog(String(organization!.id), 200),
       actor_role: role,
       owner: String(organization!.owner_telegram_id) === userId,
+      owner_telegram_id: String(organization!.owner_telegram_id),
     })
   } catch { return NextResponse.json({ error: 'Tableau de bord momentanément indisponible.' }, { status: 503 }) }
 }
@@ -78,8 +79,11 @@ export async function POST(request: NextRequest) {
   if (memberId === String(organization!.owner_telegram_id)) return NextResponse.json({ error: 'Le propriétaire de la structure reste Administrateur.' }, { status: 403 })
   try {
     if (payload.role === 'admin' && role !== 'admin') return NextResponse.json({ error: 'Seul un Administrateur peut attribuer ce rôle.' }, { status: 403 })
-    const member = await inviteOrganizationMember(String(organization!.owner_telegram_id), userId, role!, memberId, payload.role)
-    await recordOrganizationAudit({ organizationId: String(organization!.id), actorTelegramId: userId, actorRole: String(role), action: 'member.role.assign', targetType: 'user', targetId: memberId, metadata: { role: payload.role } }).catch(() => undefined)
+    const initialPassword = typeof payload.password === 'string' ? payload.password : ''
+    if (initialPassword && (initialPassword.length < 6 || initialPassword.length > 128)) return NextResponse.json({ error: 'Le mot de passe doit contenir entre 6 et 128 caractères.' }, { status: 400 })
+    if (!initialPassword && role !== 'admin') return NextResponse.json({ error: 'Attribuez un mot de passe au membre.' }, { status: 400 })
+    const member = await inviteOrganizationMember(String(organization!.owner_telegram_id), userId, role!, memberId, payload.role, initialPassword || undefined)
+    await recordOrganizationAudit({ organizationId: String(organization!.id), actorTelegramId: userId, actorRole: String(role), action: 'member.role.assign', targetType: 'user', targetId: memberId, metadata: { role: payload.role, password_set: Boolean(initialPassword) } }).catch(() => undefined)
     return NextResponse.json({ member })
   } catch (error) {
     const code = error instanceof Error ? error.message : ''
@@ -100,16 +104,25 @@ export async function PATCH(request: NextRequest) {
   const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
   let memberId = ''
   try { memberId = validTelegramId(payload.telegram_id) } catch { return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 }) }
-  if (!isStaffRole(payload.role)) return NextResponse.json({ error: 'Rôle invalide.' }, { status: 400 })
+  if (memberId === userId && isStaffRole(payload.role)) return NextResponse.json({ error: 'Vous ne pouvez pas modifier votre propre rôle.' }, { status: 403 })
+  const newPassword = typeof payload.password === 'string' ? payload.password : ''
+  if (newPassword && (newPassword.length < 6 || newPassword.length > 128)) return NextResponse.json({ error: 'Le mot de passe doit contenir entre 6 et 128 caractères.' }, { status: 400 })
+  if (!isStaffRole(payload.role) && !newPassword) return NextResponse.json({ error: 'Indiquez un rôle ou un mot de passe.' }, { status: 400 })
   try {
-    const member = await changeOrganizationMemberRole(String(organization!.owner_telegram_id), userId, role!, memberId, payload.role)
-    await recordOrganizationAudit({ organizationId: String(organization!.id), actorTelegramId: userId, actorRole: String(role), action: 'member.role.change', targetType: 'user', targetId: memberId, metadata: { role: payload.role } }).catch(() => undefined)
-    return NextResponse.json({ member })
+    let member: Record<string, unknown> | null = null
+    if (isStaffRole(payload.role) && memberId !== String(organization!.owner_telegram_id) && memberId !== userId) {
+      member = await changeOrganizationMemberRole(String(organization!.owner_telegram_id), userId, role!, memberId, payload.role)
+    } else if (isStaffRole(payload.role) && memberId === String(organization!.owner_telegram_id)) {
+      return NextResponse.json({ error: 'Le propriétaire de la structure reste Administrateur.' }, { status: 403 })
+    }
+    if (newPassword) await setUserPassword(memberId, newPassword)
+    await recordOrganizationAudit({ organizationId: String(organization!.id), actorTelegramId: userId, actorRole: String(role), action: newPassword ? 'member.password.change' : 'member.role.change', targetType: 'user', targetId: memberId, metadata: { role: isStaffRole(payload.role) ? payload.role : undefined, password_changed: Boolean(newPassword) } }).catch(() => undefined)
+    return NextResponse.json({ member: member || { telegram_id: memberId } })
   } catch (error) {
     const code = error instanceof Error ? error.message : ''
     if (code === 'owner_role_locked') return NextResponse.json({ error: 'Le propriétaire de la structure reste Administrateur.' }, { status: 403 })
-    if (code === 'role_not_allowed' || code === 'owner_required') return NextResponse.json({ error: 'Vous ne pouvez pas attribuer ce rôle.' }, { status: 403 })
-    return NextResponse.json({ error: 'Rôle impossible à modifier.' }, { status: 503 })
+    if (code === 'role_not_allowed' || code === 'owner_required') return NextResponse.json({ error: 'Vous ne pouvez pas modifier ce membre.' }, { status: 403 })
+    return NextResponse.json({ error: 'Compte impossible à modifier.' }, { status: 503 })
   }
 }
 

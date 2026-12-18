@@ -672,3 +672,15 @@ button { cursor:pointer; }
 .dashboard-password-form input { min-width:0; min-height:44px; padding:11px 12px; color:#f7f8fa; border:1px solid var(--line); border-radius:10px; background:#080a0f; outline:none; }
 .dashboard-password-form input:focus { border-color:var(--pink); }
 .dashboard-password-form .primary-button { min-height:44px; margin:0; }
+
+/* Comptes des membres : formulaire à 3 champs + actions de ligne, fiche de modification. */
+.admin-member-form { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto; align-items:center; }
+.admin-member-form input[type="password"] { min-width:0; padding:11px 12px; color:#f7f8fa; border:1px solid var(--line); border-radius:10px; background:#080a0f; outline:none; }
+.admin-member-form input[type="password"]:focus { border-color:var(--pink); }
+.admin-row-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.edit-member-form { display:grid; gap:14px; margin-top:16px; }
+.edit-field { display:grid; gap:7px; color:#f7f8fa; font-size:14px; font-weight:600; }
+.edit-field input { min-width:0; min-height:44px; padding:11px 12px; color:#f7f8fa; border:1px solid var(--line); border-radius:10px; background:#080a0f; outline:none; }
+.edit-field input:focus { border-color:var(--pink); }
+@media (max-width:900px) { .admin-member-form { grid-template-columns:1fr 1fr; } .admin-member-form input[aria-label="Identifiant, nom ou pseudo"] { grid-column:1 / -1; } .admin-member-form .primary-button { grid-column:1 / -1; } }
+@media (max-width:650px) { .admin-member-form { grid-template-columns:1fr; } }

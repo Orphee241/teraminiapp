@@ -17,6 +17,7 @@ export async function ensureClientDashboardSchema() {
     // Le schéma des organisations vient du module équipe : on l'initialise sans le réimplémenter.
     await ensureTeamSchema()
     await query("CREATE TABLE IF NOT EXISTS miniapp_client_sessions (owner_telegram_id TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_login_at TEXT NOT NULL DEFAULT '')")
+    await query("CREATE TABLE IF NOT EXISTS miniapp_dashboard_credentials (telegram_id TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_login_at TEXT NOT NULL DEFAULT '')")
     await query("CREATE TABLE IF NOT EXISTS miniapp_organization_audit_log (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, actor_telegram_id TEXT NOT NULL, actor_role TEXT NOT NULL, action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', metadata_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL)")
     await query('CREATE INDEX IF NOT EXISTS idx_miniapp_org_audit_org_created ON miniapp_organization_audit_log(organization_id, created_at)')
   })().catch(error => { clientDashboardSchemaReady = null; throw error })
@@ -62,12 +63,6 @@ export async function organizationPermission(telegramId: string, action: StaffAc
   return role ? canPerform(role, action) : null
 }
 
-export async function orgHasPassword(ownerTelegramId: string) {
-  await ensureClientDashboardSchema()
-  const rows = await query('SELECT password_hash FROM miniapp_client_sessions WHERE owner_telegram_id=?1 LIMIT 1', [ownerTelegramId])
-  return Boolean(rows[0]?.password_hash)
-}
-
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16)
   const n = 16_384, r = 8, p = 1
@@ -86,24 +81,31 @@ export function verifyClientPassword(password: string, encoded: string): boolean
   } catch { return false }
 }
 
-export async function setClientPassword(ownerTelegramId: string, password: string) {
-  if (password.length < 8 || password.length > 128) throw new Error('password_too_short')
+/** Mot de passe personnel d'un membre du tableau de bord (chaque utilisateur a le sien). */
+export async function userHasPassword(telegramId: string) {
   await ensureClientDashboardSchema()
-  const now = new Date().toISOString()
-  await query(`INSERT INTO miniapp_client_sessions (owner_telegram_id,password_hash,created_at,updated_at) VALUES (?1,?2,?3,?3)
-    ON CONFLICT(owner_telegram_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at`, [ownerTelegramId, hashPassword(password), now])
+  const rows = await query('SELECT password_hash FROM miniapp_dashboard_credentials WHERE telegram_id=?1 LIMIT 1', [telegramId])
+  return Boolean(rows[0]?.password_hash)
 }
 
-export async function verifyClientPasswordForOwner(ownerTelegramId: string, password: string) {
+export async function setUserPassword(telegramId: string, password: string) {
+  if (password.length < 6 || password.length > 128) throw new Error('password_invalid')
   await ensureClientDashboardSchema()
-  const rows = await query('SELECT password_hash FROM miniapp_client_sessions WHERE owner_telegram_id=?1 LIMIT 1', [ownerTelegramId])
+  const now = new Date().toISOString()
+  await query(`INSERT INTO miniapp_dashboard_credentials (telegram_id,password_hash,created_at,updated_at) VALUES (?1,?2,?3,?3)
+    ON CONFLICT(telegram_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at`, [telegramId, hashPassword(password), now])
+}
+
+export async function verifyUserPassword(telegramId: string, password: string) {
+  await ensureClientDashboardSchema()
+  const rows = await query('SELECT password_hash FROM miniapp_dashboard_credentials WHERE telegram_id=?1 LIMIT 1', [telegramId])
   if (!rows[0]?.password_hash) return false
   return verifyClientPassword(password, String(rows[0].password_hash))
 }
 
-export async function touchClientLogin(ownerTelegramId: string) {
+export async function touchClientLogin(telegramId: string) {
   await ensureClientDashboardSchema()
-  await query('UPDATE miniapp_client_sessions SET last_login_at=?1 WHERE owner_telegram_id=?2', [new Date().toISOString(), ownerTelegramId])
+  await query('UPDATE miniapp_dashboard_credentials SET last_login_at=?1 WHERE telegram_id=?2', [new Date().toISOString(), telegramId])
 }
 
 export async function listOrganizationMembers(organizationId: string) {
@@ -136,7 +138,7 @@ export async function resolveMemberIdentifier(input: string) {
   return { telegram_id: String(chosen.telegram_id), multiple: false }
 }
 
-export async function inviteOrganizationMember(ownerTelegramId: string, actorTelegramId: string, actorRole: StaffRole, memberTelegramId: string, role: StaffRole) {
+export async function inviteOrganizationMember(ownerTelegramId: string, actorTelegramId: string, actorRole: StaffRole, memberTelegramId: string, role: StaffRole, password?: string) {
   if (!/^\d{1,20}$/.test(memberTelegramId)) throw new Error('invalid_member')
   if (!isStaffRole(role) || !canAssignRole(actorRole, role)) throw new Error('role_not_allowed')
   if (String(actorTelegramId) !== String(ownerTelegramId)) throw new Error('owner_required')
@@ -146,6 +148,7 @@ export async function inviteOrganizationMember(ownerTelegramId: string, actorTel
   const now = new Date().toISOString()
   await query(`INSERT INTO miniapp_organization_memberships (id,organization_id,telegram_id,role,status,assigned_by,created_at,updated_at)
     VALUES (?1,?2,?3,?4,'active',?5,?6,?6) ON CONFLICT(organization_id,telegram_id) DO UPDATE SET role=excluded.role,status='active',assigned_by=excluded.assigned_by,updated_at=excluded.updated_at`, [crypto.randomUUID(), organizationId, memberTelegramId, role, actorTelegramId, now])
+  if (typeof password === 'string' && password.length) { await setUserPassword(memberTelegramId, password) }
   return { telegram_id: memberTelegramId, role, organization_id: organizationId }
 }
 
