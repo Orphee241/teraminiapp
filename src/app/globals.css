@@ -814,12 +814,16 @@ select, textarea) {
   .admin-notification-button { border-radius:6px; }
 }
 
-/* Desktop : logo -15 %, une seule ligne verticale pleine hauteur, contenu aligné sur « Accueil ». */
+/* Desktop : logo -15 % en haut à gauche, une seule ligne verticale pleine hauteur, contenu aligné sur « Accueil ». */
 @media (min-width:900px) {
-  .app-shell { grid-template-rows:auto minmax(0,1fr); }
+  .app-shell { grid-template-rows:minmax(0,1fr); grid-template-columns:250px minmax(0,1fr); }
   .app-header .brand-mark.brand-logo { width:39px; height:39px; }
-  .app-header { grid-column:2; grid-row:1; border-bottom:0; }
-  .bottom-nav { grid-column:1; grid-row:1 / -1; padding-top:72px; }
-  .content { grid-column:2; grid-row:2; padding-top:4px; }
+  .app-header { position:absolute; top:0; left:0; width:250px; z-index:12; grid-column:auto; grid-row:auto; border-bottom:0; background:transparent; backdrop-filter:none; min-height:62px; padding:18px 14px 0; }
+  .app-header h1 { font-size:22px; overflow:visible; text-overflow:clip; }
+  .app-header .header-actions { position:static; transform:none; margin-left:auto; }
+  .app-header .window-action { width:30px; height:30px; }
+  .bottom-nav { grid-column:1; grid-row:1; height:100%; border-top:0; border-right:1px solid var(--line); border-bottom:0; padding-top:74px; background:rgba(8,9,13,.78); }
+  .content { grid-column:2; grid-row:1; padding-top:80px; }
+  .screen > .hero-title:first-child, .screen > .section-title:first-child { margin-top:0; }
 }
-@media (min-width:900px) and (max-height:700px) { .content { padding-top:4px; } }
+@media (min-width:900px) and (max-height:700px) { .content { padding-top:80px; } }
