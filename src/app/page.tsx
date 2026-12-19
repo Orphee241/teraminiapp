@@ -12,6 +12,7 @@ import TeamMembers from './components/TeamMembers'
 import CountryOnboarding from './components/CountryOnboarding'
 import { ConfirmDialog, TextPromptDialog } from './components/AppDialogs'
 import TeradocWorkspace from './components/TeradocWorkspace'
+import TerawhatsWorkspace from './components/TerawhatsWorkspace'
 import { configureTelegramBackButton, openTelegramWindow, setTelegramVerticalSwipes, toggleTelegramFullscreen, type TelegramWindow } from '../lib/telegram-window'
 import { installAutomaticTranslation, type AppLanguage } from '../lib/i18n'
 import { createActionGate } from '../lib/action-gate'
@@ -106,6 +107,7 @@ const services: ServiceItem[] = [
   { label: 'Teraform', description: 'Accompagnement et formations adaptées à vos besoins.', icon: ClipboardList },
   { label: 'Teradiv', description: 'Un espace de divertissement numérique à découvrir.', icon: Headphones },
   { label: 'Teradoc', description: 'Créer un CV et préparer vos documents professionnels.', icon: FileText },
+  { label: 'Terawhats', description: 'Messagerie WhatsApp et Telegram centralisée.', icon: MessageCircle },
 ]
 
 export default function HomePage() {
@@ -117,6 +119,7 @@ export default function HomePage() {
   const [lineItems, setLineItems] = useState<DocumentLine[]>([{ designation: '', quantity: '1', unit_price: '' }])
   const [formOpen, setFormOpen] = useState(false)
   const [teradocOpen, setTeradocOpen] = useState(false)
+  const [terawhatsOpen, setTerawhatsOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageKind, setMessageKind] = useState<NoticeKind>('error')
@@ -139,6 +142,8 @@ export default function HomePage() {
   const invoiceBackRef = useRef<() => void>(() => undefined)
   const teradocBackHandlerRef = useRef<(() => boolean) | null>(null)
   const registerTeradocBackHandler = useCallback((handler: (() => boolean) | null) => { teradocBackHandlerRef.current = handler }, [])
+  const terawhatsBackHandlerRef = useRef<(() => boolean) | null>(null)
+  const registerTerawhatsBackHandler = useCallback((handler: (() => boolean) | null) => { terawhatsBackHandlerRef.current = handler }, [])
   const [telegramAvailable, setTelegramAvailable] = useState(false)
   const [runtimeResolved, setRuntimeResolved] = useState(false)
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle')
@@ -268,12 +273,16 @@ export default function HomePage() {
         if (teradocBackHandlerRef.current?.()) return
         return closeTeradoc()
       }
+      if (tab === 'services' && terawhatsOpen) {
+        if (terawhatsBackHandlerRef.current?.()) return
+        return setTerawhatsOpen(false)
+      }
       if (tab === 'facture') return invoiceBackRef.current()
       if (tab === 'profil' && accountPage !== 'menu') return navigateAccount('menu')
       if (tab !== 'accueil') return navigate('accueil')
     }
     return configureTelegramBackButton(telegram, visible, onBack)
-  }, [tab, accountPage, formOpen, michelleOpen, teradocOpen])
+  }, [tab, accountPage, formOpen, michelleOpen, teradocOpen, terawhatsOpen])
 
   const toggleFullscreen = () => {
     const webApp = window.Telegram?.WebApp
@@ -302,9 +311,9 @@ export default function HomePage() {
   const openInvoiceFromQuote = (document: { id: number; type_document: string; numero: string; montant: number; notes?: string; service_type?: string }) => { const seed: EditableDocument = { ...document }; const values = documentFormValues(seed); setDocumentKind('facture'); setDocumentCategory(categoryFromDocument(seed)); setEditingDocument(null); setSeededDocument(seed); setLineItems(values.items); setMessage(''); setFormOpen(true) }
   const closeForm = () => { if (!busy) { setFormOpen(false); setSeededDocument(null) } }
   const openTeradoc = () => { setTab('services'); setTeradocOpen(true); window.localStorage.setItem('terainterface-tab', 'services'); saveTeradocSession(initData, 'shell', { opened: true }) }
-  const onServiceClick = (service: ServiceItem) => service.documentKind ? openCreate(service.documentKind) : service.label === 'Teradoc' ? openTeradoc() : notify('Ce service sera bientôt disponible.')
+  const onServiceClick = (service: ServiceItem) => service.documentKind ? openCreate(service.documentKind) : service.label === 'Teradoc' ? openTeradoc() : service.label === 'Terawhats' ? setTerawhatsOpen(true) : notify('Ce service sera bientôt disponible.')
   const openAccount = (page: AccountPage = 'menu') => { setAccountPage(page); setTab('profil'); window.localStorage.setItem('terainterface-account-page', page); window.localStorage.setItem('terainterface-tab', 'profil') }
-  const navigate = (value: Tab) => { setTab(value); if (value !== 'services' || tab === 'services') closeTeradoc(); if (value !== 'profil') setAccountPage('menu'); window.localStorage.setItem('terainterface-tab', value); if (value !== 'profil') window.localStorage.setItem('terainterface-account-page', 'menu') }
+  const navigate = (value: Tab) => { setTab(value); if (value !== 'services' || tab === 'services') { closeTeradoc(); setTerawhatsOpen(false) }; if (value !== 'profil') setAccountPage('menu'); window.localStorage.setItem('terainterface-tab', value); if (value !== 'profil') window.localStorage.setItem('terainterface-account-page', 'menu') }
   const navigateAccount = (value: AccountPage) => { setAccountPage(value); window.localStorage.setItem('terainterface-account-page', value) }
   const updateLanguage = (value: string) => { setLanguage(value); window.localStorage.setItem('terainterface-language', value); notify(value === 'fr' ? 'Langue française sélectionnée.' : 'English selected.', 'success') }
 
@@ -444,7 +453,7 @@ export default function HomePage() {
     <header className="app-header"><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Terainterface</h1></div><div className="header-actions">{desktopTelegram && <button className="window-action" type="button" title={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} aria-label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}</div></header>
     <div className="content">
       {tab === 'accueil' && <section className="screen"><h2 className="hero-title">Bienvenue</h2><p className="lead">Gérez vos services depuis un seul espace.</p><div className="home-grid"><HomeCard icon={ShoppingBag} title="Services" text="Découvrir nos solutions et accompagnements." onClick={() => navigate('services')} /><HomeCard icon={MessageCircle} title="Michelle" text="Discuter directement avec notre assistante." onClick={() => { setChatMessages(previous => previous.length ? previous : []); setMichelleOpen(true) }} /></div><div className="info-strip"><span className="strip-icon"><FileText size={18} /></span><span><strong>Des documents professionnels</strong><small>Créez vos devis et factures en quelques secondes.</small></span></div></section>}
-      {tab === 'services' && (teradocOpen ? <section className="screen"><TeradocWorkspace initData={initData} onClose={closeTeradoc} onBackHandlerChange={registerTeradocBackHandler} /></section> : <section className="screen"><h2 className="section-title">Services</h2><p className="lead compact">Découvrez tous les services de Terainterface.</p><div className="service-list">{services.filter(service => !service.documentKind).map(service => { const Icon = service.icon; return <button className="service-card" key={service.label} onClick={() => onServiceClick(service)}><span className="service-icon"><Icon size={20} /></span><span className="service-copy"><strong>{service.label}</strong><small>{service.description}</small></span><span className="chevron">›</span></button> })}<button className="service-card" onClick={() => navigate('facture')}><span className="service-icon"><FileText size={20} /></span><span className="service-copy"><strong>Teradef</strong><small>Créer et retrouver vos devis et factures générés.</small></span><span className="chevron">›</span></button></div></section>)}
+      {tab === 'services' && (terawhatsOpen ? <section className="screen"><TerawhatsWorkspace initData={initData} onClose={() => setTerawhatsOpen(false)} onBackHandlerChange={registerTerawhatsBackHandler} /></section> : teradocOpen ? <section className="screen"><TeradocWorkspace initData={initData} onClose={closeTeradoc} onBackHandlerChange={registerTeradocBackHandler} /></section> : <section className="screen"><h2 className="section-title">Services</h2><p className="lead compact">Découvrez tous les services de Terainterface.</p><div className="service-list">{services.filter(service => !service.documentKind).map(service => { const Icon = service.icon; return <button className="service-card" key={service.label} onClick={() => onServiceClick(service)}><span className="service-icon"><Icon size={20} /></span><span className="service-copy"><strong>{service.label}</strong><small>{service.description}</small></span><span className="chevron">›</span></button> })}<button className="service-card" onClick={() => navigate('facture')}><span className="service-icon"><FileText size={20} /></span><span className="service-copy"><strong>Teradef</strong><small>Créer et retrouver vos devis et factures générés.</small></span><span className="chevron">›</span></button></div></section>)}
       {tab === 'facture' && <section className="screen invoice-screen"><InvoiceCenter initData={initData} staffRole={adminRole} onClose={() => navigate('services')} onBackReady={handler => { invoiceBackRef.current = handler }} archiveRefresh={archiveRefresh} onCreate={(kind = 'facture') => { openCreate(kind) }} onEdit={(kind = 'facture', document) => { openCreate(kind, document || null) }} onCreateFromQuote={openInvoiceFromQuote} /></section>}
       {(tab === 'profil' || tab === 'tarifs') && <AccountScreen accountPage={tab === 'tarifs' ? 'subscriptions' : accountPage} navigateAccount={navigateAccount} profile={profile} setProfile={setProfile} profileMessage={profileMessage} setProfileMessage={setProfileMessage} language={language} updateLanguage={updateLanguage} adminAvailable={adminAvailable} openMichelle={() => { setChatMessages(previous => previous.length ? previous : []); setMichelleOpen(true) }} onSelectPack={pack => { setPaymentPack(pack); setPaymentPhone(profile.phone || ''); setPaymentStatus('') }} onAdmin={() => { const webApp = window.Telegram?.WebApp; if (webApp) openTelegramWindow(webApp); window.location.href = '/adm' }} />}
     </div>

@@ -870,3 +870,72 @@ select, textarea) {
 .terawhats-message-meta span { margin-left:auto; }
 .terawhats-message p { margin:5px 0 0; font-size:13px; line-height:1.45; word-break:break-word; }
 .terawhats-actions .danger, .terawhats-card .danger { color:#ff7a8a; }
+
+/* Espace Terawhats (messagerie WhatsApp + Telegram) */
+.tw-shell { display:flex; flex-direction:column; gap:12px; height:calc(100dvh - 190px); min-height:420px; }
+.tw-header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.tw-title { margin:0; font-family:var(--font-bebas); font-size:26px; font-weight:400; text-transform:uppercase; }
+.tw-back { padding:8px 12px; font-size:12px; }
+.tw-channel-tabs { display:flex; gap:8px; overflow-x:auto; scrollbar-width:thin; }
+.tw-channel-tabs button { flex:0 0 auto; padding:8px 16px; white-space:nowrap; }
+.tw-layout { display:grid; grid-template-columns:minmax(240px,320px) minmax(0,1fr); gap:12px; min-height:0; flex:1; }
+.tw-sidebar, .tw-chat { display:flex; flex-direction:column; min-height:0; border:1px solid var(--line); border-radius:6px; background:#0c0f15; overflow:hidden; }
+.tw-toolbar { display:flex; gap:8px; padding:10px; border-bottom:1px solid var(--line); }
+.tw-search { display:flex; align-items:center; gap:8px; flex:1; min-width:0; padding:0 10px; border:1px solid var(--line); border-radius:5px; background:#10131b; }
+.tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:13px; outline:none; }
+.tw-new { padding:0 12px; height:38px; }
+.tw-warning { margin:8px 10px 0; padding:8px 10px; color:#f4b8c8; border:1px solid rgba(212,46,91,.45); border-radius:5px; background:#21121a; font-size:12px; line-height:1.4; }
+.tw-conversations { flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin; }
+.tw-conversation { position:relative; }
+.tw-conversation-main { display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; color:#e9edf4; border:1px solid transparent; border-radius:5px; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.tw-conversation.active .tw-conversation-main, .tw-conversation-main:hover { border-color:var(--line); background:#10131b; }
+.tw-avatar { flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#1c2330; color:#dfe5ee; font-size:13px; font-weight:600; }
+.tw-avatar.small { width:28px; height:28px; font-size:12px; }
+.tw-conversation-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.tw-conversation-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
+.tw-conversation-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:12px; }
+.tw-conversation-main time { flex:0 0 auto; color:var(--muted); font-size:11px; }
+.tw-conversation-menu { position:absolute; top:7px; right:6px; width:26px; height:26px; border:0; border-radius:5px; background:transparent; color:var(--muted); cursor:pointer; }
+.tw-conversation-actions { position:absolute; top:34px; right:6px; z-index:5; padding:4px; border:1px solid var(--line); border-radius:5px; background:#10131b; box-shadow:0 10px 26px rgba(0,0,0,.45); }
+.tw-conversation-actions button { display:flex; align-items:center; gap:6px; padding:7px 10px; color:#f4b8c8; border:0; border-radius:5px; background:transparent; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+.tw-chat-header { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); }
+.tw-chat-header div { display:flex; flex-direction:column; min-width:0; }
+.tw-chat-header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.tw-chat-header small { color:var(--muted); font-size:11px; }
+.tw-chat-back { display:none; padding:6px 10px; }
+.tw-messages { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; scrollbar-width:thin; }
+.tw-bubble { max-width:78%; display:flex; flex-direction:column; gap:4px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#10131b; font-size:13px; line-height:1.45; }
+.tw-bubble.out { align-self:flex-end; border-color:rgba(82,214,139,.45); background:#10271d; }
+.tw-bubble footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; color:var(--muted); font-size:11px; }
+.tw-bubble footer button { border:0; background:transparent; color:var(--muted); cursor:pointer; padding:0; display:grid; place-items:center; }
+.tw-bubble-kind { display:inline-flex; align-items:center; gap:5px; color:var(--muted); font-size:11px; }
+.tw-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; color:var(--muted); text-align:center; font-size:13px; }
+.tw-composer { display:flex; flex-direction:column; gap:8px; padding:10px; border-top:1px solid var(--line); }
+.tw-targets { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.tw-target { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border:1px solid var(--line); border-radius:5px; background:#10131b; font-size:12px; }
+.tw-target button { border:0; background:transparent; color:var(--muted); cursor:pointer; padding:0; display:grid; place-items:center; }
+.tw-target-add { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; color:#dfe5ee; border:1px solid var(--line); border-radius:5px; background:transparent; font:inherit; font-size:12px; cursor:pointer; }
+.tw-composer-row { display:flex; align-items:center; gap:6px; }
+.tw-composer-row input:not([type="file"]) { flex:1; min-width:0; height:42px; padding:0 12px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#10131b; font:inherit; font-size:13px; }
+.tw-send { padding:0 12px; height:42px; }
+.tw-extra { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.tw-extra input, .tw-extra textarea { flex:1 1 160px; min-width:0; min-height:42px; padding:9px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#10131b; font:inherit; font-size:13px; }
+.tw-picker-backdrop { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.72); }
+.tw-picker { display:flex; flex-direction:column; gap:10px; width:min(100%,440px); max-height:min(560px,80dvh); padding:14px; border:1px solid var(--line); border-radius:6px; background:#0f1219; }
+.tw-picker header { display:flex; align-items:center; justify-content:space-between; }
+.tw-picker select { min-height:40px; padding:8px 10px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#10131b; font:inherit; font-size:13px; }
+.tw-picker-list { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin; }
+.tw-picker-item { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; color:#e9edf4; border:1px solid transparent; border-radius:5px; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.tw-picker-item:hover, .tw-picker-item.active { border-color:rgba(82,214,139,.55); background:#10271d; }
+.tw-picker-item > span:nth-child(2) { flex:1; min-width:0; display:flex; flex-direction:column; }
+.tw-picker-item strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.tw-picker-item small { color:var(--muted); font-size:11px; }
+.tw-check { color:#52d68b; font-weight:700; }
+@media (max-width:800px) {
+  .tw-shell { height:auto; min-height:0; }
+  .tw-layout { grid-template-columns:1fr; min-height:0; }
+  .tw-sidebar.hidden-mobile, .tw-chat.hide-mobile { display:none; }
+  .tw-chat { min-height:60vh; }
+  .tw-chat-back { display:inline-flex; }
+  .tw-bubble { max-width:88%; }
+}

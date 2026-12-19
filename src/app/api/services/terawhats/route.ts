@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { authenticate } from '../../_auth'
+import { memberOrganization } from '../../../../modules/client-dashboard/server/repository'
+import { terawhats, TerawhatsRequestError, TerawhatsUnavailable, type TerawhatsContext } from '../../../../modules/terawhats/server/repository'
+import { takeRateLimit } from '../../../../lib/rate-limit'
+import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
+
+/** Espace de messagerie Terawhats (WhatsApp + Telegram) pour l'utilisateur connecté.
+ *  Le tenant Terawhats est TOUJOURS résolu côté serveur depuis l'identité Telegram signée. */
+async function serviceContext(request: NextRequest) {
+  const auth = await authenticate(request)
+  if (auth.response) return { response: auth.response }
+  const userId = String(auth.user?.id || '')
+  if (!takeRateLimit(`terawhats-service:${userId}`, 240, 60_000)) {
+    return { response: NextResponse.json({ error: 'Trop d’opérations rapprochées.' }, { status: 429 }) }
+  }
+  const organization = await memberOrganization(userId).catch(() => null)
+  const tenant = organization?.id ? String(organization.id) : 'terainterface'
+  const ctx: TerawhatsContext = { tenant, user: userId }
+  return { userId, ctx }
+}
+
+const failure = (error: unknown) => {
+  if (error instanceof TerawhatsRequestError) {
+    const status = error.status === 404 ? 404 : error.status >= 400 && error.status < 500 ? error.status : 503
+    const raw = String(error.message || '').trim()
+    const readable = raw && raw !== 'error' && !/^\[object/i.test(raw)
+    const safe = error.status >= 400 && error.status < 500
+      ? error.message
+      : readable ? raw.slice(0, 180) : 'Service Terawhats momentanément indisponible.'
+    return NextResponse.json({ error: safe }, { status })
+  }
+  if (error instanceof TerawhatsUnavailable) return NextResponse.json({ error: 'Service Terawhats momentanément indisponible.' }, { status: 503 })
+  return NextResponse.json({ error: 'Service Terawhats momentanément indisponible.' }, { status: 503 })
+}
+
+function bodyFailure(error: unknown) {
+  const tooLarge = error instanceof RequestBodyLimitError
+  return NextResponse.json({ error: tooLarge ? 'Requête trop volumineuse.' : 'Requête invalide.' }, { status: tooLarge ? 413 : 400 })
+}
+
+export async function GET(request: NextRequest) {
+  const guarded = await serviceContext(request)
+  if ('response' in guarded) return guarded.response
+  if (!terawhats.isConfigured()) return NextResponse.json({ error: 'Service Terawhats non configuré.' }, { status: 503 })
+  const view = request.nextUrl.searchParams.get('view') || 'overview'
+  try {
+    if (view === 'conversations') {
+      const channel = request.nextUrl.searchParams.get('channel') || ''
+      return NextResponse.json(await terawhats.conversations(guarded.ctx, { channel: channel || undefined }))
+    }
+    if (view === 'thread') {
+      const channel = request.nextUrl.searchParams.get('channel') || ''
+      const remoteJid = request.nextUrl.searchParams.get('remote_jid') || ''
+      if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
+    }
+    if (view === 'contacts') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.sessionContacts(guarded.ctx, id))
+    }
+    if (view === 'groups') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.sessionGroups(guarded.ctx, id))
+    }
+    const [sessions, bots] = await Promise.all([terawhats.sessions(guarded.ctx), terawhats.bots(guarded.ctx)])
+    return NextResponse.json({ sessions: sessions.sessions || [], bots: bots.bots || [] })
+  } catch (error) { return failure(error) }
+}
+
+export async function POST(request: NextRequest) {
+  const guarded = await serviceContext(request)
+  if ('response' in guarded) return guarded.response
+  if (!terawhats.isConfigured()) return NextResponse.json({ error: 'Service Terawhats non configuré.' }, { status: 503 })
+  try {
+    const body = await readBoundedJson(request, 1_500_000) as Record<string, unknown>
+    const action = String(body.action || '')
+    if (action === 'message.send') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const kind = String(body.kind || 'text')
+      if (kind === 'telegram') {
+        const botId = String(body.botId || '').trim()
+        const chatId = String(body.chatId || '').trim()
+        const text = String(body.text || '')
+        return NextResponse.json(await terawhats.sendTelegram(guarded.ctx, botId, { chatId, text }))
+      }
+      const payload: Record<string, unknown> = { to: String(body.to || '').trim(), kind }
+      if (kind === 'location') { payload.latitude = body.latitude; payload.longitude = body.longitude; payload.name = body.name; payload.address = body.address }
+      if (kind === 'poll') { payload.name = body.name; payload.options = body.options; payload.selectable_count = body.selectable_count }
+      if (kind === 'contact') { payload.display_name = body.display_name; payload.phone = body.phone }
+      if (body.url) { payload.url = String(body.url); payload.filename = String(body.filename || 'document.pdf'); payload.caption = String(body.caption || '') }
+      if (body.data) { payload.data = String(body.data); payload.mimetype = String(body.mimetype || 'application/octet-stream'); payload.filename = String(body.filename || 'fichier'); payload.caption = String(body.caption || '') }
+      if (kind === 'text') payload.text = String(body.text || '')
+      return NextResponse.json(await terawhats.sendWhatsApp(guarded.ctx, id, payload))
+    }
+    if (action === 'broadcast') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const to = Array.isArray(body.to) ? body.to.map(String) : []
+      return NextResponse.json(await terawhats.broadcastWhatsApp(guarded.ctx, id, { to, text: String(body.text || '') }))
+    }
+    if (action === 'conversation.delete') {
+      const channel = String(body.channel || '')
+      const remoteJid = String(body.remote_jid || '')
+      return NextResponse.json(await terawhats.deleteConversation(guarded.ctx, { channel, remoteJid }))
+    }
+    if (action === 'message.delete') {
+      return NextResponse.json(await terawhats.deleteMessage(guarded.ctx, String(body.id || '')))
+    }
+    return NextResponse.json({ error: 'Action inconnue.' }, { status: 400 })
+  } catch (error) {
+    if (error instanceof RequestBodyLimitError) return bodyFailure(error)
+    return failure(error)
+  }
+}
