@@ -60,6 +60,7 @@ export const terawhats = {
     return { svg: await response.text() }
   },
   reconnectSession: (id: string) => call('POST', `/sessions/${encodeURIComponent(id)}/reconnect`),
+  provisionWebhook: (id: string) => call('POST', `/sessions/${encodeURIComponent(id)}/webhook`),
   logoutSession: (id: string) => call('POST', `/sessions/${encodeURIComponent(id)}/logout`),
   sessionGroups: (id: string) => call('GET', `/sessions/${encodeURIComponent(id)}/groups`),
   sendWhatsApp: (id: string, body: Record<string, unknown>) => call('POST', `/sessions/${encodeURIComponent(id)}/messages`, { body, timeoutMs: 30_000 }),

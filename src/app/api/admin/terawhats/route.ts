@@ -89,6 +89,13 @@ export async function POST(request: NextRequest) {
       await recordAuditEvent({ actorId: guarded.userId, actorRole: guarded.role, action: 'terawhats.session.delete', targetType: 'terawhats', targetId: id })
       return NextResponse.json({ ok: true })
     }
+    if (action === 'session.webhook') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const result = await terawhats.provisionWebhook(id)
+      await recordAuditEvent({ actorId: guarded.userId, actorRole: guarded.role, action: 'terawhats.session.webhook', targetType: 'terawhats', targetId: id })
+      return NextResponse.json(result)
+    }
     if (action === 'session.reconnect' || action === 'session.logout') {
       const id = String(body.id || '').trim()
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })

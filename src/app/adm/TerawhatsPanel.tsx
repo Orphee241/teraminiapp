@@ -104,6 +104,7 @@ export default function TerawhatsPanel({ initData }: { initData: string }) {
           <div className="terawhats-actions">
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void showQr(session.id)}><QrCode size={15} /> QR code</button>
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`reconnect:${session.id}`, { action: 'session.reconnect', id: session.id }, 'Reconnexion demandée.')}><RefreshCw size={15} /></button>
+            <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`webhook:${session.id}`, { action: 'session.webhook', id: session.id }, 'Webhook actif sur cette session.')}>Webhook</button>
             {session.is_logged_in && <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`logout:${session.id}`, { action: 'session.logout', id: session.id }, 'Session déconnectée.')}><LogOut size={15} /></button>}
             <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => { if (window.confirm(`Supprimer la session ${session.id} ?`)) void act(`delete:${session.id}`, { action: 'session.delete', id: session.id }, 'Session supprimée.') }}><Trash2 size={15} /></button>
           </div>
