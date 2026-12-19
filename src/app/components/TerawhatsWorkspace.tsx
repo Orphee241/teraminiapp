@@ -3,7 +3,7 @@
 import React from 'react'
 import {
   ArrowLeft, Image as ImageIcon, MapPin, Mic, Paperclip, Plus, Search, Send,
-  Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Trash,
+  Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Trash, CheckSquare,
 } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { searchMatch } from '../../lib/search-match'
@@ -17,6 +17,8 @@ type Message = { id: string; channel: string; direction: string; remote_jid: str
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
+
+const LONG_PRESS_MS = 2000
 
 const CHANNELS = [
   { id: 'whatsapp', label: 'WhatsApp' },
@@ -75,6 +77,10 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [contextMenu, setContextMenu] = React.useState<{ x: number; y: number; kind: 'conversation' | 'message'; item: Conversation | Message } | null>(null)
   const [dialog, setDialog] = React.useState<{ kind: 'delete-conversation' | 'delete-message' | 'edit-message'; item: Conversation | Message } | null>(null)
   const [editText, setEditText] = React.useState('')
+  const [selecting, setSelecting] = React.useState(false)
+  const [selectedConversations, setSelectedConversations] = React.useState<string[]>([])
+  const [messageSelecting, setMessageSelecting] = React.useState(false)
+  const [selectedMessages, setSelectedMessages] = React.useState<string[]>([])
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInput = React.useRef<HTMLInputElement | null>(null)
   const messagesRef = React.useRef<HTMLDivElement | null>(null)
@@ -176,6 +182,44 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   }, [bots, botId, channel, loadContacts])
 
   const toggleTarget = (value: string) => setSelectedTargets((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
+
+  const conversationKey = (item: Pick<Conversation, 'channel' | 'remote_jid'>) => `${item.channel}:${item.remote_jid}`
+  const toggleConversation = (item: Conversation) => {
+    const key = conversationKey(item)
+    setSelectedConversations((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key])
+  }
+  const exitSelection = () => { setSelecting(false); setSelectedConversations([]) }
+  const exitMessageSelection = () => { setMessageSelecting(false); setSelectedMessages([]) }
+  const toggleMessage = (id: string) => setSelectedMessages((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])
+  const deleteSelectedMessages = async () => {
+    if (!selectedMessages.length) return
+    setBusy('delete-msg-bulk')
+    try {
+      for (const id of selectedMessages) await post({ action: 'message.delete', id, scope: 'me' })
+      setMessages((current) => current.filter((entry) => !selectedMessages.includes(entry.id)))
+      exitMessageSelection()
+      showToast(selectedMessages.length > 1 ? `${selectedMessages.length} messages supprimés.` : 'Message supprimé.', 'success')
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
+    finally { setBusy('') }
+  }
+  /** Sélection intelligente : un tap ouvre normalement, l'appui long (mobile) ou le clic droit (ordinateur) entre en sélection. */
+  const handleConversationClick = (item: Conversation) => {
+    if (selecting) { toggleConversation(item); return }
+    setMenuId(null); void openConversation(item)
+  }
+  const deleteSelectedConversations = async () => {
+    const targets = conversations.filter((item) => selectedConversations.includes(conversationKey(item)))
+    if (!targets.length) return
+    setBusy('delete-bulk')
+    try {
+      for (const item of targets) await post({ action: 'conversation.delete', channel: item.channel, remote_jid: item.remote_jid })
+      if (active && selectedConversations.includes(conversationKey(active))) { setActive(null); setMessages([]); setSelectedTargets([]) }
+      setSelectedConversations([]); setSelecting(false)
+      await loadConversations(channel)
+      showToast(targets.length > 1 ? `${targets.length} conversations supprimées.` : 'Conversation supprimée.', 'success')
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
+    finally { setBusy('') }
+  }
 
   /** Géolocalisation : l'utilisateur autorise, la position est remplie (comme WhatsApp). */
   const locateMe = React.useCallback(() => {
@@ -300,12 +344,19 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   React.useEffect(() => {
     if (!contextMenu) return
-    const close = () => setContextMenu(null)
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
-    window.addEventListener('click', close)
+    const close = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.tw-context')) return
+      setContextMenu(null)
+    }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setContextMenu(null) }
+    // Un appui long déclenche parfois un clic fantôme juste après : on ignore les événements des 300 ms suivant l'ouverture.
+    const openedAt = Date.now()
+    const guardedClose = (event: Event) => { if (Date.now() - openedAt < 300) return; close(event) }
+    window.addEventListener('pointerdown', guardedClose)
+    window.addEventListener('click', guardedClose)
     window.addEventListener('scroll', close, true)
     window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('click', close); window.removeEventListener('scroll', close, true); window.removeEventListener('keydown', onKey) }
+    return () => { window.removeEventListener('pointerdown', guardedClose); window.removeEventListener('click', guardedClose); window.removeEventListener('scroll', close, true); window.removeEventListener('keydown', onKey) }
   }, [contextMenu])
 
   const openContextMenu = (event: React.MouseEvent, kind: 'conversation' | 'message', item: Conversation | Message) => {
@@ -315,15 +366,58 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     setContextMenu({ x, y, kind, item })
   }
 
+  /** Appui long (2 s) sur mobile : ouvre le menu au doigt, comme le clic droit sur ordinateur. */
+  const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressStart = React.useRef<{ x: number; y: number } | null>(null)
+  const cancelPress = React.useCallback(() => {
+    if (pressTimer.current) { clearTimeout(pressTimer.current); pressTimer.current = null }
+    pressStart.current = null
+  }, [])
+  const longPressTriggered = React.useRef(false)
+  const longPressHandlers = (kind: 'conversation' | 'message', item: Conversation | Message) => ({
+    onTouchStart: (event: React.TouchEvent) => {
+      const touch = event.touches[0]
+      if (!touch) return
+      longPressTriggered.current = false
+      cancelPress()
+      pressStart.current = { x: touch.clientX, y: touch.clientY }
+      pressTimer.current = setTimeout(() => {
+        const start = pressStart.current
+        pressTimer.current = null
+        const x = Math.min(start ? start.x : 16, typeof window !== 'undefined' ? window.innerWidth - 220 : 16)
+        const y = Math.min(start ? start.y : 16, typeof window !== 'undefined' ? window.innerHeight - 150 : 16)
+        longPressTriggered.current = true
+        if (kind === 'conversation') {
+          const conversation = item as Conversation
+          if (!selecting) { setSelecting(true); setSelectedConversations([conversationKey(conversation)]) } else { toggleConversation(conversation) }
+        } else {
+          setContextMenu({ x, y, kind, item })
+        }
+      }, LONG_PRESS_MS)
+    },
+    onTouchMove: (event: React.TouchEvent) => {
+      const touch = event.touches[0]; const start = pressStart.current
+      if (!touch || !start) return
+      if (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10) cancelPress()
+    },
+    onTouchEnd: cancelPress,
+    onTouchCancel: cancelPress,
+    onClickCapture: (event: React.MouseEvent) => { if (longPressTriggered.current) { event.preventDefault(); event.stopPropagation(); longPressTriggered.current = false } },
+  })
+
   React.useEffect(() => {
     onBackHandlerChange?.(() => {
+      if (dialog) { setDialog(null); return true }
       if (pickerOpen) { setPickerOpen(false); return true }
+      if (messageSelecting) { exitMessageSelection(); return true }
+      if (selecting) { exitSelection(); return true }
       if (composer !== 'text') { setComposer('text'); return true }
+      if (contextMenu) { setContextMenu(null); return true }
       if (active) { setActive(null); return true }
       return false
     })
     return () => onBackHandlerChange?.(null)
-  }, [active, composer, onBackHandlerChange, pickerOpen])
+  }, [active, composer, contextMenu, dialog, messageSelecting, onBackHandlerChange, pickerOpen, selecting])
 
   if (loading) return <div className="tw-shell"><p className="terawhats-empty">Chargement…</p></div>
 
@@ -351,8 +445,26 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         <aside className={`tw-sidebar${active ? ' hidden-mobile' : ''}`}>
           <div className="tw-toolbar">
             <div className="tw-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher" aria-label="Rechercher une conversation" /></div>
-            <button type="button" className="primary-button tw-new" onClick={() => { setActive(null); void openPicker() }} aria-label="Nouvelle conversation"><Plus size={16} /></button>
+            {selecting ? (
+              <button type="button" className="secondary-button tw-new" onClick={exitSelection} aria-label="Annuler la sélection"><X size={16} /></button>
+            ) : (
+              <>
+                <button type="button" className="primary-button tw-new" onClick={() => { setActive(null); void openPicker() }} aria-label="Nouvelle conversation"><Plus size={16} /></button>
+                {filteredConversations.length > 0 && (
+                  <button type="button" className="secondary-button tw-new" onClick={() => setSelecting(true)} aria-label="Sélectionner des conversations"><CheckSquare size={16} /></button>
+                )}
+              </>
+            )}
           </div>
+          {selecting && (
+            <div className="tw-selection-bar">
+              <span>{selectedConversations.length} sélectionnée{selectedConversations.length > 1 ? 's' : ''}</span>
+              <div className="tw-selection-actions">
+                <button type="button" className="secondary-button" onClick={() => setSelectedConversations(filteredConversations.map(conversationKey))} disabled={filteredConversations.length === 0}>Tout sélectionner</button>
+                <button type="button" className="danger-button" onClick={() => void deleteSelectedConversations()} disabled={busy !== '' || selectedConversations.length === 0}><Trash2 size={14} /> Supprimer</button>
+              </div>
+            </div>
+          )}
           {overviewLoaded && (channel === 'whatsapp' ? noWhatsApp : noTelegram) && (
             <p className="tw-warning">Configurez WhatsApp ou Telegram dans l’administration.</p>
           )}
@@ -361,8 +473,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             {filteredConversations.map((item) => {
               const name = displayName(item)
               return (
-                <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}`} onContextMenu={(event) => openContextMenu(event, 'conversation', item)}>
-                  <button type="button" className="tw-conversation-main" onClick={() => { setMenuId(null); void openConversation(item) }}>
+                <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}${selectedConversations.includes(conversationKey(item)) ? ' selected' : ''}`} onContextMenu={(event) => { if (selecting) { event.preventDefault(); event.stopPropagation(); toggleConversation(item); return } openContextMenu(event, 'conversation', item) }} {...longPressHandlers('conversation', item)}>
+                  <button type="button" className="tw-conversation-main" onClick={() => handleConversationClick(item)}>
+                    {selecting && <span className={`tw-checkbox${selectedConversations.includes(conversationKey(item)) ? ' checked' : ''}`} aria-hidden="true">{selectedConversations.includes(conversationKey(item)) ? '✓' : ''}</span>}
                     <span className="tw-avatar">{(name || '?').slice(0, 1).toUpperCase()}</span>
                     <span className="tw-conversation-copy">
                       <strong>{name}</strong>
@@ -389,11 +502,20 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 <button type="button" className="secondary-button tw-chat-back" onClick={() => setActive(null)}><ArrowLeft size={16} /></button>
                 <div><strong>{displayName(active)}</strong><small>{active.remote_jid.includes('@g.us') ? 'Groupe' : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`}</small></div>
               </header>
+              {messageSelecting && (
+                <div className="tw-selection-bar">
+                  <span>{selectedMessages.length} message{selectedMessages.length > 1 ? 's' : ''} sélectionné{selectedMessages.length > 1 ? 's' : ''}</span>
+                  <div className="tw-selection-actions">
+                    <button type="button" className="secondary-button" onClick={exitMessageSelection}>Annuler</button>
+                    <button type="button" className="danger-button" onClick={() => void deleteSelectedMessages()} disabled={busy !== '' || selectedMessages.length === 0}><Trash2 size={14} /> Supprimer</button>
+                  </div>
+                </div>
+              )}
               <div className="tw-messages" ref={messagesRef}>
                 {messages.map((item) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (
-                    <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}`} onContextMenu={(event) => openContextMenu(event, 'message', item)}>
+                    <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
                       {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
                       {item.body && <span>{item.body}</span>}
                       <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time><button type="button" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button></footer>
@@ -518,6 +640,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 <button type="button" className="danger" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setContextMenu(null); setDialog({ kind: 'delete-message', item }) }}><Trash2 size={14} /> Supprimer…</button>
               )}
               <button type="button" className="danger" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setContextMenu(null); void deleteMessageFor(item, 'me') }}>Supprimer pour moi</button>
+              <button type="button" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setContextMenu(null); setMessageSelecting(true); setSelectedMessages([item.id]) }}>Sélectionner</button>
             </>
           )}
         </div>

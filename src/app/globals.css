@@ -1011,3 +1011,12 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-coord-row { display:flex; gap:8px; }
 .tw-coord-row .tw-input { flex:1; min-width:0; }
 .tw-hint { margin:0; color:var(--muted); font-size:11px; line-height:1.4; }
+
+.tw-selection-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-bottom:1px solid var(--line); background:#10131b; }
+.tw-selection-bar > span { color:#dfe5ee; font-size:12px; }
+.tw-selection-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.tw-selection-actions button { padding:7px 11px; font-size:12px; }
+.tw-checkbox { flex:0 0 auto; display:grid; place-items:center; width:20px; height:20px; color:#0c0f15; border:1px solid var(--line); border-radius:4px; background:#10131b; font-size:12px; font-weight:700; }
+.tw-checkbox.checked { border-color:rgba(82,214,139,.6); background:#52d68b; }
+.tw-conversation.selected .tw-conversation-main { border-color:rgba(82,214,139,.55); background:#10271d; }
+.tw-bubble.selected { border-color:rgba(82,214,139,.7); box-shadow:0 0 0 1px rgba(82,214,139,.4) inset; }
