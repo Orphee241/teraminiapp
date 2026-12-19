@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, QrCode, RefreshCw, Send, Trash2, Plus, Bot, Phone, LogOut } from 'lucide-react'
+import { Loader2, QrCode, RefreshCw, Send, Trash2, Plus, Bot, Phone, LogOut, X } from 'lucide-react'
+import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 
 type Session = { id: string; name: string; phone_number: string; push_name?: string; status: string; is_logged_in: boolean }
 type BotRow = { id: string; name: string; username: string; bot_id: string; enabled: boolean }
@@ -15,8 +16,8 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   const [tab, setTab] = useState<'whatsapp' | 'telegram' | 'messages'>('whatsapp')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [bots, setBots] = useState<BotRow[]>([])
   const [chats, setChats] = useState<Record<string, ChatRow[]>>({})
@@ -39,8 +40,16 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
     return payload
   }, [initData, apiBase])
 
+  const showToast = useCallback((message: string, kind: 'success' | 'error' = 'success') => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ message, kind })
+    toastTimer.current = setTimeout(() => { setToast(null); toastTimer.current = null }, NOTIFICATION_DISMISS_MS)
+  }, [])
+
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
   const load = useCallback(async () => {
-    setLoading(true); setError('')
+    setLoading(true)
     try {
       const [overview, list] = await Promise.all([
         request(apiBase),
@@ -53,18 +62,18 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         chatMap[bot.id] = data.chats || []
       }
       setChats(chatMap)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Service Terawhats indisponible.') }
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Service Terawhats indisponible.', 'error') }
     finally { setLoading(false) }
-  }, [request])
+  }, [request, showToast])
 
   useEffect(() => { if (initData) void load() }, [initData, load])
 
-  async function act(label: string, body: Record<string, unknown>, success: string) {
-    setBusy(label); setError(''); setNotice('')
+  async function act(label: string, body: Record<string, unknown>, success: string, resultMessage?: (result: any) => string) {
+    setBusy(label); setToast(null)
     try {
-      await request(apiBase, { method: 'POST', body: JSON.stringify(body) })
-      setNotice(success); await load()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Opération impossible.') }
+      const result = await request(apiBase, { method: 'POST', body: JSON.stringify(body) })
+      showToast(resultMessage ? resultMessage(result) : success, 'success'); await load()
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Opération impossible.', 'error') }
     finally { setBusy('') }
   }
 
@@ -89,13 +98,13 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   }, [apiBase, load, request, stopQrRefresh])
 
   async function showQr(sessionId: string) {
-    setBusy(`qr:${sessionId}`); setError('')
+    setBusy(`qr:${sessionId}`); setToast(null)
     stopQrRefresh()
     try {
       await renderQr(sessionId)
       // Le QR WhatsApp se renouvelle environ toutes les 60 s : on re-affiche le code courant.
       qrTimer.current = setInterval(() => { void renderQr(sessionId).catch(() => undefined) }, 5000)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'QR code indisponible.') }
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'QR code indisponible.', 'error') }
     finally { setBusy('') }
   }
 
@@ -107,8 +116,6 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
 
   return <section className="admin-panel terawhats-panel">
     <div className="terawhats-toolbar"><button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={15} /> Rafraîchir</button></div>
-    {error && <p className="form-message error" role="alert">{error}</p>}
-    {notice && <p className="form-message success" role="status">{notice}</p>}
     <div className="settings-carousel-nav" role="tablist">
       <button type="button" role="tab" aria-selected={tab === 'whatsapp'} onClick={() => setTab('whatsapp')}>WhatsApp</button>
       <button type="button" role="tab" aria-selected={tab === 'telegram'} onClick={() => setTab('telegram')}>Telegram</button>
@@ -132,7 +139,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <div className="terawhats-form-row">
           <input value={newSessionId} onChange={event => setNewSessionId(event.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} placeholder="Identifiant" aria-label="Identifiant de session" />
           <input value={newSessionName} onChange={event => setNewSessionName(event.target.value)} placeholder="Nom" aria-label="Nom du numéro" />
-          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
+          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.', (result) => result?.reused ? 'Cette session existe déjà : elle a été réutilisée.' : 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
         </div>
       </div>
 
@@ -207,5 +214,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <p>{message.body || `[${message.kind || 'média'}]`}</p>
       </article>)}</div>
     </div>}
+
+    {toast && <div className={`toast notification-surface ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}><span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Fermer"><X size={16} /></button></div>}
   </section>
 }
