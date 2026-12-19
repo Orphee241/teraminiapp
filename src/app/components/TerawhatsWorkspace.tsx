@@ -3,7 +3,7 @@
 import React from 'react'
 import {
   ArrowLeft, Image as ImageIcon, MapPin, Mic, Paperclip, Plus, Search, Send,
-  Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Contact as ContactIcon,
+  Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Trash,
 } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { searchMatch } from '../../lib/search-match'
@@ -24,7 +24,20 @@ const CHANNELS = [
 ] as const
 
 const KIND_ICON: Record<string, typeof MessageCircle> = {
-  image: ImageIcon, audio: Mic, document: FileText, video: Video, poll: BarChart3, location: MapPin, contact: ContactIcon,
+  image: ImageIcon, audio: Mic, document: FileText, video: Video, poll: BarChart3, location: MapPin,
+}
+
+/** Libellé lisible d'une conversation : nom du contact, sinon numéro sans suffixe technique. */
+function displayName(item: Pick<Conversation, 'title' | 'remote_jid'>) {
+  const title = (item.title || '').trim()
+  const raw = title || item.remote_jid || ''
+  const jid = item.remote_jid || ''
+  const isGroup = jid.includes('@g.us')
+  const isTechnical = !raw || raw === jid || /@(s\.whatsapp\.net|lid|g\.us|c\.us)$/i.test(raw)
+  if (isGroup) return `Groupe${raw && !isTechnical ? ` · ${raw}` : ''}`
+  if (!isTechnical) return raw
+  const digits = jid.split('@')[0].replace(/\D/g, '') || raw.replace(/@.*/, '').replace(/\D/g, '')
+  return digits ? `+${digits}` : 'Numéro inconnu'
 }
 
 function formatTime(value: string) {
@@ -51,13 +64,14 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [text, setText] = React.useState('')
   const [busy, setBusy] = React.useState('')
   const [loading, setLoading] = React.useState(true)
+  const [overviewLoaded, setOverviewLoaded] = React.useState(false)
   const [toast, setToast] = React.useState<Toast | null>(null)
   const [menuId, setMenuId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState('')
-  const [composer, setComposer] = React.useState<'text' | 'location' | 'poll' | 'contact'>('text')
+  const [composer, setComposer] = React.useState<'text' | 'location' | 'poll'>('text')
+  const [locating, setLocating] = React.useState(false)
   const [location, setLocation] = React.useState({ latitude: '', longitude: '', name: '' })
-  const [poll, setPoll] = React.useState({ name: '', options: '' })
-  const [contact, setContact] = React.useState({ display_name: '', phone: '' })
+  const [poll, setPoll] = React.useState({ name: '', options: ['', ''] as string[] })
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInput = React.useRef<HTMLInputElement | null>(null)
   const messagesRef = React.useRef<HTMLDivElement | null>(null)
@@ -98,12 +112,21 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       const data = await api('overview')
       setSessions(Array.isArray(data?.sessions) ? data.sessions : [])
       setBots(Array.isArray(data?.bots) ? data.bots : [])
+      setOverviewLoaded(true)
       if (!sessionId && data?.sessions?.length) setSessionId(String(data.sessions[0].id))
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Service Terawhats indisponible.', 'error') }
     finally { setLoading(false) }
   }, [api, sessionId, showToast])
 
   React.useEffect(() => { if (initData) void loadOverview() }, [initData, loadOverview])
+
+  // Si la configuration a été faite dans l’administration (autre onglet), on recharge au retour sur l’écran.
+  React.useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') void loadOverview() }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh) }
+  }, [loadOverview])
 
   const loadConversations = React.useCallback(async (nextChannel: string) => {
     try {
@@ -114,9 +137,16 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   React.useEffect(() => { if (initData) { setActive(null); setMessages([]); void loadConversations(channel) } }, [channel, initData, loadConversations])
 
+  const targetOf = (item: Pick<Conversation, 'remote_jid'>) => {
+    const jid = item.remote_jid || ''
+    if (jid.includes('@g.us')) return jid
+    return jid.split('@')[0].replace(/\D/g, '')
+  }
+
   const openConversation = React.useCallback(async (item: Conversation) => {
     setActive(item)
-    setSelectedTargets([item.remote_jid.includes('@') && !item.remote_jid.includes('@g.us') ? item.remote_jid.split('@')[0].replace(/\D/g, '') : item.remote_jid])
+    const target = targetOf(item)
+    setSelectedTargets(target ? [target] : [])
     try {
       const data = await api('thread', { channel: item.channel, remote_jid: item.remote_jid })
       setMessages(Array.isArray(data?.messages) ? data.messages : [])
@@ -125,34 +155,49 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 
-  const openPicker = React.useCallback(async () => {
-    setPickerOpen(true); setPickerQuery('')
-    if (channel === 'whatsapp' && sessionId && contacts.length === 0) {
+  const loadContacts = React.useCallback(async () => {
+    if (channel !== 'whatsapp' || !sessionId) return
+    if (contacts.length === 0) {
       try { const data = await api('contacts', { session: sessionId }); setContacts(Array.isArray(data?.contacts) ? data.contacts : []) }
       catch (cause) { showToast(cause instanceof Error ? cause.message : 'Contacts indisponibles.', 'error') }
     }
-    if (channel === 'whatsapp' && sessionId && groups.length === 0) {
-      try { const data = await api('groups', { session: sessionId }); setGroups(Array.isArray(data?.groups) ? data.groups : []) } catch { /* options */ }
+    if (groups.length === 0) {
+      try { const data = await api('groups', { session: sessionId }); setGroups(Array.isArray(data?.groups) ? data.groups : []) } catch { /* optionnel */ }
     }
+  }, [api, channel, contacts.length, groups.length, sessionId, showToast])
+
+  const openPicker = React.useCallback(async () => {
+    setPickerOpen(true); setPickerQuery('')
+    await loadContacts()
     if (channel === 'telegram' && !botId && bots.length) setBotId(String(bots[0].id))
-  }, [api, bots, channel, contacts.length, groups.length, sessionId, showToast])
+  }, [bots, botId, channel, loadContacts])
 
   const toggleTarget = (value: string) => setSelectedTargets((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
+
+  /** Géolocalisation du navigateur : l'utilisateur autorise, la position est remplie (comme WhatsApp). */
+  const locateMe = React.useCallback(() => {
+    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.', 'error'); return }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6), name: '' })
+        setComposer('location'); setLocating(false)
+      },
+      () => { setLocating(false); showToast('Impossible d’obtenir votre position. Autorisez la localisation.', 'error') },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    )
+  }, [showToast])
 
   const sendMessage = React.useCallback(async () => {
     if (channel === 'whatsapp' && noWhatsApp) { showToast('Configurez WhatsApp dans l’administration.', 'error'); return }
     if (channel === 'telegram' && noTelegram) { showToast('Configurez Telegram dans l’administration.', 'error'); return }
-    if (selectedTargets.length === 0) {
-      showToast('Sélectionnez un contact destinataire.', 'error')
-      return
-    }
-    if (!text.trim() && composer === 'text') { showToast('Saisissez un message.', 'error'); return }
+    if (selectedTargets.length === 0) { showToast('Sélectionnez un destinataire.', 'error'); return }
+    if (composer === 'text' && !text.trim()) { showToast('Écrivez un message.', 'error'); return }
     setBusy('send')
     try {
       if (channel === 'telegram') {
-        const target = selectedTargets[0]
         const id = botId || String(bots[0]?.id || '')
-        await post({ action: 'message.send', id, kind: 'telegram', botId: id, chatId: target, text })
+        await post({ action: 'message.send', id, kind: 'telegram', botId: id, chatId: selectedTargets[0], text })
       } else if (selectedTargets.length > 1) {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
         const result = await post({ action: 'broadcast', id: sessionId, to: selectedTargets, text })
@@ -161,26 +206,33 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       } else {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
         let payload: Record<string, unknown>
-        if (composer === 'location') { if (!location.latitude || !location.longitude) throw new Error('Coordonnées requises.'); payload = { kind: 'location', ...location } }
-        else if (composer === 'poll') { const options = poll.options.split('\n').map((item) => item.trim()).filter(Boolean); if (options.length < 2) throw new Error('Deux choix minimum.'); payload = { kind: 'poll', name: poll.name, options } }
-        else if (composer === 'contact') { if (!contact.display_name) throw new Error('Nom du contact requis.'); payload = { kind: 'contact', ...contact } }
-        else payload = { kind: 'text', text }
+        if (composer === 'location') {
+          if (!location.latitude || !location.longitude) throw new Error('Activez la localisation pour envoyer votre position.')
+          payload = { kind: 'location', latitude: Number(location.latitude), longitude: Number(location.longitude), name: location.name }
+        } else if (composer === 'poll') {
+          const options = poll.options.map((option) => option.trim()).filter(Boolean)
+          if (!poll.name.trim()) throw new Error('Posez une question pour le sondage.')
+          if (options.length < 2) throw new Error('Ajoutez au moins deux choix.')
+          payload = { kind: 'poll', name: poll.name.trim(), options }
+        } else {
+          payload = { kind: 'text', text }
+        }
         await post({ action: 'message.send', id: sessionId, to: selectedTargets[0], ...payload })
       }
       showToast('Message envoyé.', 'success')
-      setText(''); setComposer('text'); setLocation({ latitude: '', longitude: '', name: '' }); setPoll({ name: '', options: '' }); setContact({ display_name: '', phone: '' })
+      setText(''); setComposer('text'); setLocation({ latitude: '', longitude: '', name: '' }); setPoll({ name: '', options: ['', ''] })
       await loadConversations(channel)
       await loadOverview()
       if (active) await openConversation(active)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Envoi impossible.', 'error') }
     finally { setBusy('') }
-  }, [active, bots, botId, channel, composer, contact, loadConversations, loadOverview, location, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
+  }, [active, bots, botId, channel, composer, loadConversations, loadOverview, location, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
 
   const sendMedia = React.useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (selectedTargets.length === 0) { showToast('Sélectionnez un contact destinataire.', 'error'); return }
+    if (selectedTargets.length === 0) { showToast('Sélectionnez un destinataire.', 'error'); return }
     setBusy('media')
     try {
       const reader = new FileReader()
@@ -201,7 +253,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     setBusy('delete')
     try {
       await post({ action: 'conversation.delete', channel: item.channel, remote_jid: item.remote_jid })
-      if (active?.remote_jid === item.remote_jid) { setActive(null); setMessages([]) }
+      if (active?.remote_jid === item.remote_jid) { setActive(null); setMessages([]); setSelectedTargets([]) }
       await loadConversations(channel)
       showToast('Conversation supprimée.', 'success')
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
@@ -220,21 +272,22 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   React.useEffect(() => {
     onBackHandlerChange?.(() => {
       if (pickerOpen) { setPickerOpen(false); return true }
+      if (composer !== 'text') { setComposer('text'); return true }
       if (active) { setActive(null); return true }
       return false
     })
     return () => onBackHandlerChange?.(null)
-  }, [active, onBackHandlerChange, pickerOpen])
+  }, [active, composer, onBackHandlerChange, pickerOpen])
 
   if (loading) return <div className="tw-shell"><p className="terawhats-empty">Chargement…</p></div>
 
-  const filteredConversations = conversations.filter((item) => searchMatch(search, item.title, item.remote_jid, item.last_message))
+  const filteredConversations = conversations.filter((item) => searchMatch(search, displayName(item), item.remote_jid, item.last_message, item.title))
   const pickerItems = channel === 'whatsapp'
     ? [
         ...contacts.map((item) => ({ value: item.phone, label: item.name || `+${item.phone}`, sub: `+${item.phone}`, group: 'Contacts' })),
         ...groups.map((item) => ({ value: String(item.jid || item.id || ''), label: String(item.subject || item.name || 'Groupe'), sub: 'Groupe', group: 'Groupes' })),
       ]
-    : bots.flatMap((bot) => [] as { value: string; label: string; sub: string; group: string }[])
+    : [] as { value: string; label: string; sub: string; group: string }[]
 
   return (
     <div className="tw-shell">
@@ -254,29 +307,32 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             <div className="tw-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher" aria-label="Rechercher une conversation" /></div>
             <button type="button" className="primary-button tw-new" onClick={() => { setActive(null); void openPicker() }} aria-label="Nouvelle conversation"><Plus size={16} /></button>
           </div>
-          {(channel === 'whatsapp' ? noWhatsApp : noTelegram) && (
+          {overviewLoaded && (channel === 'whatsapp' ? noWhatsApp : noTelegram) && (
             <p className="tw-warning">Configurez WhatsApp ou Telegram dans l’administration.</p>
           )}
           <div className="tw-conversations">
             {filteredConversations.length === 0 && <p className="terawhats-empty">Aucune conversation.</p>}
-            {filteredConversations.map((item) => (
-              <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}`}>
-                <button type="button" className="tw-conversation-main" onClick={() => { setMenuId(null); void openConversation(item) }}>
-                  <span className="tw-avatar">{(item.title || '?').slice(0, 1).toUpperCase()}</span>
-                  <span className="tw-conversation-copy">
-                    <strong>{item.title || item.remote_jid}</strong>
-                    <small>{item.last_message || `[${item.last_kind}]`}</small>
-                  </span>
-                  <time>{formatTime(item.last_at)}</time>
-                </button>
-                <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>
-                {menuId === `${item.channel}:${item.remote_jid}` && (
-                  <div className="tw-conversation-actions">
-                    <button type="button" onClick={() => void deleteConversation(item)} disabled={busy !== ''}><Trash2 size={14} /> Supprimer</button>
-                  </div>
-                )}
-              </div>
-            ))}
+            {filteredConversations.map((item) => {
+              const name = displayName(item)
+              return (
+                <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}`}>
+                  <button type="button" className="tw-conversation-main" onClick={() => { setMenuId(null); void openConversation(item) }}>
+                    <span className="tw-avatar">{(name || '?').slice(0, 1).toUpperCase()}</span>
+                    <span className="tw-conversation-copy">
+                      <strong>{name}</strong>
+                      <small>{item.last_message || `[${item.last_kind}]`}</small>
+                    </span>
+                    <time>{formatTime(item.last_at)}</time>
+                  </button>
+                  <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>
+                  {menuId === `${item.channel}:${item.remote_jid}` && (
+                    <div className="tw-conversation-actions">
+                      <button type="button" onClick={() => void deleteConversation(item)} disabled={busy !== ''}><Trash2 size={14} /> Supprimer</button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </aside>
 
@@ -285,7 +341,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             <>
               <header className="tw-chat-header">
                 <button type="button" className="secondary-button tw-chat-back" onClick={() => setActive(null)}><ArrowLeft size={16} /></button>
-                <div><strong>{active.title || active.remote_jid}</strong><small>{active.remote_jid}</small></div>
+                <div><strong>{displayName(active)}</strong><small>{active.remote_jid.includes('@g.us') ? 'Groupe' : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`}</small></div>
               </header>
               <div className="tw-messages" ref={messagesRef}>
                 {messages.map((item) => {
@@ -309,49 +365,58 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
           )}
 
           <div className="tw-composer">
-            {(selectedTargets.length > 0 || active) && (
-              <div className="tw-targets">
-                {selectedTargets.slice(0, 4).map((target) => (
-                  <span className="tw-target" key={target}>{(contacts.find((entry) => entry.phone === target)?.name) || target}<button type="button" aria-label="Retirer" onClick={() => toggleTarget(target)}><X size={12} /></button></span>
-                ))}
-                {selectedTargets.length > 4 && <span className="tw-target">+{selectedTargets.length - 4}</span>}
-                <button type="button" className="tw-target-add" onClick={() => void openPicker()}><Users size={13} /> Destinataires</button>
-              </div>
-            )}
+            <div className="tw-targets">
+              {selectedTargets.slice(0, 4).map((target) => (
+                <span className="tw-target" key={target}>{contacts.find((entry) => entry.phone === target)?.name || displayName({ title: '', remote_jid: target })}<button type="button" aria-label="Retirer" onClick={() => toggleTarget(target)}><X size={12} /></button></span>
+              ))}
+              {selectedTargets.length > 4 && <span className="tw-target">+{selectedTargets.length - 4}</span>}
+              <button type="button" className="tw-target-add" onClick={() => void openPicker()}><Users size={13} /> Destinataires</button>
+            </div>
+
             {composer === 'text' && (
               <div className="tw-composer-row">
-                <button type="button" className="composer-tool" title="Média" aria-label="Envoyer un média" onClick={() => fileInput.current?.click()} disabled={busy !== ''}><Paperclip size={18} /></button>
+                <button type="button" className="tw-tool" title="Média" aria-label="Envoyer un média" onClick={() => fileInput.current?.click()} disabled={busy !== ''}><Paperclip size={18} /></button>
                 <input ref={fileInput} type="file" hidden onChange={sendMedia} />
-                <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Écrire un message…" aria-label="Message" />
-                <button type="button" className="composer-tool" title="Localisation" aria-label="Localisation" onClick={() => setComposer('location')}><MapPin size={18} /></button>
-                <button type="button" className="composer-tool" title="Sondage" aria-label="Sondage" onClick={() => setComposer('poll')}><BarChart3 size={18} /></button>
-                <button type="button" className="composer-tool" title="Contact" aria-label="Contact" onClick={() => setComposer('contact')}><ContactIcon size={18} /></button>
+                <button type="button" className="tw-tool" title="Localisation" aria-label="Envoyer ma position" onClick={locateMe} disabled={busy !== '' || locating}><MapPin size={18} /></button>
+                <button type="button" className="tw-tool" title="Sondage" aria-label="Créer un sondage" onClick={() => setComposer('poll')}><BarChart3 size={18} /></button>
+                <input className="tw-input" value={text} onChange={(event) => setText(event.target.value)} placeholder="Écrire un message…" aria-label="Message" />
                 <button type="button" className="primary-button tw-send" onClick={() => void sendMessage()} disabled={busy !== ''} aria-label="Envoyer"><Send size={16} /></button>
               </div>
             )}
+
             {composer === 'location' && (
-              <div className="tw-extra">
-                <input value={location.latitude} onChange={(event) => setLocation({ ...location, latitude: event.target.value })} placeholder="Latitude" aria-label="Latitude" />
-                <input value={location.longitude} onChange={(event) => setLocation({ ...location, longitude: event.target.value })} placeholder="Longitude" aria-label="Longitude" />
-                <input value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} placeholder="Lieu" aria-label="Lieu" />
-                <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== ''}><Send size={15} /> Envoyer</button>
-                <button type="button" className="secondary-button" onClick={() => setComposer('text')}>Annuler</button>
+              <div className="tw-panel">
+                <div className="tw-panel-head"><strong>Votre position</strong><button type="button" className="close-button" aria-label="Fermer" onClick={() => setComposer('text')}><X size={15} /></button></div>
+                <div className="tw-map">
+                  <MapPin size={26} />
+                  <span>{location.latitude && location.longitude ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : 'Position non détectée'}</span>
+                </div>
+                <input className="tw-input" value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} placeholder="Lieu (facultatif)" aria-label="Lieu" />
+                <div className="tw-panel-actions">
+                  <button type="button" className="secondary-button" onClick={locateMe} disabled={locating}>{locating ? 'Localisation…' : 'Utiliser ma position'}</button>
+                  <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== '' || !location.latitude}><Send size={15} /> Envoyer</button>
+                </div>
               </div>
             )}
+
             {composer === 'poll' && (
-              <div className="tw-extra">
-                <input value={poll.name} onChange={(event) => setPoll({ ...poll, name: event.target.value })} placeholder="Question" aria-label="Question" />
-                <textarea value={poll.options} onChange={(event) => setPoll({ ...poll, options: event.target.value })} placeholder="Un choix par ligne" rows={3} aria-label="Choix" />
-                <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== ''}><Send size={15} /> Envoyer</button>
-                <button type="button" className="secondary-button" onClick={() => setComposer('text')}>Annuler</button>
-              </div>
-            )}
-            {composer === 'contact' && (
-              <div className="tw-extra">
-                <input value={contact.display_name} onChange={(event) => setContact({ ...contact, display_name: event.target.value })} placeholder="Nom du contact" aria-label="Nom du contact" />
-                <input value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} placeholder="Téléphone" aria-label="Téléphone" />
-                <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== ''}><Send size={15} /> Envoyer</button>
-                <button type="button" className="secondary-button" onClick={() => setComposer('text')}>Annuler</button>
+              <div className="tw-panel">
+                <div className="tw-panel-head"><strong>Nouveau sondage</strong><button type="button" className="close-button" aria-label="Fermer" onClick={() => setComposer('text')}><X size={15} /></button></div>
+                <input className="tw-input" value={poll.name} onChange={(event) => setPoll({ ...poll, name: event.target.value })} placeholder="Question" aria-label="Question" />
+                <div className="tw-poll-options">
+                  {poll.options.map((option, index) => (
+                    <div className="tw-poll-option" key={index}>
+                      <span>{String.fromCharCode(65 + index)}</span>
+                      <input className="tw-input" value={option} onChange={(event) => setPoll({ ...poll, options: poll.options.map((entry, i) => i === index ? event.target.value : entry) })} placeholder={`Choix ${index + 1}`} aria-label={`Choix ${index + 1}`} />
+                      {poll.options.length > 2 && <button type="button" className="tw-icon-button" aria-label="Retirer ce choix" onClick={() => setPoll({ ...poll, options: poll.options.filter((_, i) => i !== index) })}><Trash size={14} /></button>}
+                    </div>
+                  ))}
+                </div>
+                <button type="button" className="tw-add-option" onClick={() => setPoll({ ...poll, options: [...poll.options, ''] })}><Plus size={14} /> Ajouter un choix</button>
+                <div className="tw-panel-actions">
+                  <button type="button" className="secondary-button" onClick={() => setComposer('text')}>Annuler</button>
+                  <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== ''}><Send size={15} /> Envoyer</button>
+                </div>
               </div>
             )}
           </div>
@@ -383,9 +448,6 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               <select value={botId} onChange={(event) => setBotId(event.target.value)} aria-label="Bot Telegram">
                 {bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name || bot.username || bot.id}</option>)}
               </select>
-            )}
-            {channel === 'telegram' && (
-              <p className="terawhats-empty">Pour Telegram, ouvrez directement une conversation existante depuis la liste.</p>
             )}
             <button type="button" className="primary-button" onClick={() => setPickerOpen(false)}>Terminé ({selectedTargets.length})</button>
           </div>
