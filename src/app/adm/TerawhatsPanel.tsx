@@ -11,7 +11,7 @@ type MessageRow = { id: string; channel: string; direction: string; remote_jid: 
 const statusLabel: Record<string, string> = { logged_in: 'Connecté', connected: 'Connecté', waiting_for_qr: 'En attente du QR', connecting: 'Connexion…', disconnected: 'Déconnecté', waiting_for_pair_code: 'Code de jumelage' }
 const STATUS_LABEL = (value: string) => statusLabel[value] || value || 'Inconnu'
 
-export default function TerawhatsPanel({ initData }: { initData: string }) {
+export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawhats' }: { initData: string; apiBase?: string }) {
   const [tab, setTab] = useState<'whatsapp' | 'telegram' | 'messages'>('whatsapp')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
@@ -37,19 +37,19 @@ export default function TerawhatsPanel({ initData }: { initData: string }) {
     const payload = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(payload.error || 'Service Terawhats indisponible.')
     return payload
-  }, [initData])
+  }, [initData, apiBase])
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try {
       const [overview, list] = await Promise.all([
-        request('/api/admin/terawhats'),
-        request('/api/admin/terawhats?view=messages&limit=50'),
+        request(apiBase),
+        request(`${apiBase}?view=messages&limit=50`),
       ])
       setSessions(overview.sessions || []); setBots(overview.bots || []); setMessages(list.messages || [])
       const chatMap: Record<string, ChatRow[]> = {}
       for (const bot of overview.bots || []) {
-        const data = await request(`/api/admin/terawhats?view=chats&bot=${encodeURIComponent(bot.id)}`).catch(() => ({ chats: [] }))
+        const data = await request(`${apiBase}?view=chats&bot=${encodeURIComponent(bot.id)}`).catch(() => ({ chats: [] }))
         chatMap[bot.id] = data.chats || []
       }
       setChats(chatMap)
@@ -62,7 +62,7 @@ export default function TerawhatsPanel({ initData }: { initData: string }) {
   async function act(label: string, body: Record<string, unknown>, success: string) {
     setBusy(label); setError(''); setNotice('')
     try {
-      await request('/api/admin/terawhats', { method: 'POST', body: JSON.stringify(body) })
+      await request(apiBase, { method: 'POST', body: JSON.stringify(body) })
       setNotice(success); await load()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Opération impossible.') }
     finally { setBusy('') }
@@ -71,8 +71,8 @@ export default function TerawhatsPanel({ initData }: { initData: string }) {
   async function showQr(sessionId: string) {
     setBusy(`qr:${sessionId}`); setError('')
     try {
-      const svgResponse = await fetch(`/api/admin/terawhats?view=qr-svg&session=${encodeURIComponent(sessionId)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
-      const qr = await request(`/api/admin/terawhats?view=qr&session=${encodeURIComponent(sessionId)}`)
+      const svgResponse = await fetch(`${apiBase}?view=qr-svg&session=${encodeURIComponent(sessionId)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
+      const qr = await request(`${apiBase}?view=qr&session=${encodeURIComponent(sessionId)}`)
       if (svgResponse.ok) {
         const svg = await svgResponse.text()
         setQrImage({ session: sessionId, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, status: String(qr.status || '') })
