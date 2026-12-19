@@ -1004,7 +1004,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 
 /* Terawhats sur desktop : la zone de contenu ne défile pas elle-même (seuls messages et conversations défilent). */
 @media (min-width:801px) {
-  .content:has(.tw-shell) { overflow:hidden; padding-top:22px; padding-bottom:22px; display:flex; flex-direction:column; }
+  .content:has(.tw-shell) { overflow:hidden; padding-bottom:24px; display:flex; flex-direction:column; }
   .content:has(.tw-shell) > .screen { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:none; }
 }
 
@@ -1020,3 +1020,23 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-checkbox.checked { border-color:rgba(82,214,139,.6); background:#52d68b; }
 .tw-conversation.selected .tw-conversation-main { border-color:rgba(82,214,139,.55); background:#10271d; }
 .tw-bubble.selected { border-color:rgba(82,214,139,.7); box-shadow:0 0 0 1px rgba(82,214,139,.4) inset; }
+
+
+/* Alignements Terawhats : hauteurs strictement identiques, centrage vertical constant. */
+.tw-toolbar { align-items:center; }
+.tw-toolbar .tw-search { height:40px; padding:0 10px; }
+.tw-toolbar .tw-search input { height:38px; line-height:38px; }
+.tw-toolbar .tw-new { flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; line-height:1; }
+.tw-toolbar .tw-new svg { display:block; }
+.tw-selection-bar { padding:0 10px; min-height:40px; }
+.tw-selection-bar .tw-selection-actions button { height:30px; min-height:30px; padding:0 10px; margin:0; display:inline-flex; align-items:center; gap:5px; line-height:1; }
+.tw-composer-row { align-items:center; gap:6px; }
+.tw-composer-row .tw-tool { flex:0 0 42px; width:42px; height:42px; min-height:42px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; line-height:1; }
+.tw-composer-row .tw-input { flex:1 1 auto; min-width:100px; height:42px; min-height:42px; margin:0; padding:0 12px; line-height:40px; box-sizing:border-box; }
+.tw-composer-row .tw-send { flex:0 0 46px; width:46px; height:42px; min-height:42px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; line-height:1; }
+.tw-composer-row .tw-send svg { display:block; }
+.tw-composer-row, .tw-toolbar { line-height:0; }
+.tw-composer-row > * { align-self:center; }
+.tw-composer-row .tw-input { line-height:normal; }
+.tw-header { min-height:0; padding:0; margin:0; }
+.tw-shell { gap:10px; }

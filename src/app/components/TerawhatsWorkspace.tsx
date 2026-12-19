@@ -18,7 +18,7 @@ type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
 
-const LONG_PRESS_MS = 2000
+const LONG_PRESS_MS = 1000
 
 const CHANNELS = [
   { id: 'whatsapp', label: 'WhatsApp' },
@@ -432,7 +432,6 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   return (
     <div className="tw-shell">
       <div className="tw-header">
-        <button type="button" className="secondary-button tw-back" onClick={onClose}><ArrowLeft size={16} /> Retour</button>
         <h2 className="tw-title">Terawhats</h2>
         <div className="settings-carousel-nav tw-channel-tabs" role="tablist">
           {CHANNELS.map((item) => (
@@ -650,7 +649,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         <div className="tw-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Supprimer la conversation">
           <div className="tw-dialog">
             <h3>Supprimer la conversation</h3>
-            <p>Voulez-vous supprimer cette conversation de votre espace ? Les messages restent sur WhatsApp ; ils seront aussi retirés de l’historique ici.</p>
+            <p>La conversation sera retirée de Terawhats. Rien n’est supprimé sur le téléphone du contact ni dans votre application WhatsApp : c’est seulement l’historique affiché ici qui disparaît.</p>
             <div className="tw-dialog-actions">
               <button type="button" className="secondary-button" onClick={() => setDialog(null)}>Annuler</button>
               <button type="button" className="danger-button" disabled={busy !== ''} onClick={() => { const item = dialog.item as Conversation; setDialog(null); void deleteConversation(item) }}>Supprimer</button>
