@@ -48,8 +48,8 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (initial = false) => {
+    if (initial) setLoading(true)
     try {
       const [overview, list] = await Promise.all([
         request(apiBase),
@@ -63,10 +63,10 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
       }
       setChats(chatMap)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Service Terawhats indisponible.', 'error') }
-    finally { setLoading(false) }
+    finally { if (initial) setLoading(false) }
   }, [request, showToast])
 
-  useEffect(() => { if (initData) void load() }, [initData, load])
+  useEffect(() => { if (initData) void load(true) }, [initData, load])
 
   async function act(label: string, body: Record<string, unknown>, success: string, resultMessage?: (result: any) => string) {
     setBusy(label); setToast(null)
@@ -139,7 +139,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <div className="terawhats-form-row">
           <input value={newSessionId} onChange={event => setNewSessionId(event.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} placeholder="Identifiant" aria-label="Identifiant de session" />
           <input value={newSessionName} onChange={event => setNewSessionName(event.target.value)} placeholder="Nom" aria-label="Nom du numéro" />
-          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.', (result) => result?.reused ? 'Cette session existe déjà : elle a été réutilisée.' : 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
+          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.', (result) => (result?.reused || result?.session?.reused) ? 'Cette session existe déjà : elle a été réutilisée.' : 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
         </div>
       </div>
 
