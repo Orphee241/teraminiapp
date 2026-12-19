@@ -62,7 +62,7 @@ describe('Espace tableau de bord client (séparé de l’administration Terainte
     expect(overview).toContain('setUserPassword(memberId, newPassword)')
     expect(dashboard).toContain('placeholder="Mot de passe du membre"')
     expect(dashboard).toContain('>Modifier</button>')
-    expect(dashboard).toContain('MODIFIER LE COMPTE')
+    expect(dashboard).not.toContain('MODIFIER LE COMPTE')
     expect(dashboard).not.toContain('dashboard-password-block')
   })
 

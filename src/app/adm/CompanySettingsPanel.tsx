@@ -72,7 +72,7 @@ export default function CompanySettingsPanel({ initData }: { initData: string })
 
   if (loading) return <section className="admin-panel"><p className="form-message">Chargement des paramètres…</p></section>
 
-  return <section className="admin-panel company-settings-panel"><div className="panel-heading"><div><p className="eyebrow accent">ENTREPRISE TERAINTERFACE</p><h3>Informations utilisées par Michelle</h3></div><span>{settings.length}</span></div><p className="company-settings-hint">Ces données alimentent Michelle (services, tarifs, coordonnées) et les documents. Les modifications sont immédiates, sans redéploiement.</p>
+  return <section className="admin-panel company-settings-panel"><div className="panel-heading"><div><h3>Informations utilisées par Michelle</h3></div><span>{settings.length}</span></div><p className="company-settings-hint">Ces données alimentent Michelle (services, tarifs, coordonnées) et les documents. Les modifications sont immédiates, sans redéploiement.</p>
     <button type="button" className="primary-button company-settings-save-all" disabled={savingKey !== null || !modifiedKeys.length} onClick={() => void saveAll()}>Enregistrer tous les changements{modifiedKeys.length ? ` (${modifiedKeys.length})` : ''}</button>
     {error && <p className="form-message error" role="alert">{error}</p>}
     {message && <p className="form-message success" role="status">{message}</p>}

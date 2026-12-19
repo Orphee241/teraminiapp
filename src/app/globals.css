@@ -319,8 +319,10 @@ button { cursor:pointer; }
 .billing-transaction { display:grid; gap:0; cursor:pointer; }.billing-transaction:focus-visible { outline:2px solid var(--pink); outline-offset:2px; }.billing-invoice-link { display:inline-flex; align-items:center; align-self:start; width:max-content; max-width:100%; margin:-2px 15px 10px 58px; color:var(--pink-soft); font-size:12px; text-decoration:none; }.billing-invoice-link:hover { text-decoration:underline; }
 .back-link { display:inline-flex; align-items:center; gap:7px; padding:0; color:var(--muted); border:0; background:transparent; font:inherit; font-size:13px; cursor:pointer; }.back-link:hover { color:#fff; }.transaction-detail,.service-detail { max-width:760px; margin-top:18px; padding:16px; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.035); }.transaction-invoice-preview { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }.transaction-invoice-preview .pdf-viewer { margin-top:0; }.transaction-detail-header strong,.service-detail-card strong { display:block; font-size:16px; }.transaction-detail-header small,.service-detail-card small { display:block; margin-top:4px; color:var(--muted); font-size:12px; }.transaction-detail-grid,.service-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; margin-top:16px; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:var(--line); }.transaction-detail-grid > div,.service-detail-grid > div { min-width:0; padding:12px; background:var(--surface); }.transaction-detail-grid small,.service-detail-grid small { display:block; color:var(--muted); font-size:11px; }.transaction-detail-grid strong,.service-detail-grid strong { display:block; margin-top:4px; overflow-wrap:anywhere; font-size:13px; }.transaction-download { display:inline-flex; width:max-content; margin-top:16px; text-decoration:none; }.service-detail h3 { margin:16px 0 0; font-size:22px; }
 .service-card.active-service { position:relative; width:100%; cursor:pointer; }.service-status-dot { flex:none; width:10px; height:10px; border-radius:50%; background:#6c7482; box-shadow:0 0 0 4px rgba(108,116,130,.12); }.service-status-dot.is-active { background:#52d68b; box-shadow:0 0 10px rgba(82,214,139,.8),0 0 0 4px rgba(82,214,139,.13); }.service-status-dot.is-inactive { background:#6c7482; }
-.settings-carousel-nav { display:flex; gap:4px; padding:4px; margin-bottom:14px; border-bottom:1px solid var(--line); }
-.settings-carousel-nav button { min-height:40px; padding:9px 15px; color:#aeb6c4; border:0; border-bottom:2px solid transparent; background:transparent; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.settings-carousel-nav { display:flex; gap:4px; padding:4px; margin-bottom:14px; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.22) transparent; }
+.settings-carousel-nav::-webkit-scrollbar { height:6px; }
+.settings-carousel-nav::-webkit-scrollbar-thumb { border-radius:3px; background:rgba(255,255,255,.22); }
+.settings-carousel-nav button { flex:0 0 auto; min-height:40px; padding:9px 15px; color:#aeb6c4; border:0; border-bottom:2px solid transparent; background:transparent; font:inherit; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
 .settings-carousel-nav button[aria-selected="true"] { color:#fff; border-bottom-color:#D42E5B; }
 .settings-section { min-width:0; padding:16px; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.035); }
 .settings-section-title { display:flex; align-items:flex-start; gap:10px; color:var(--pink-soft); }.settings-section-title span { color:#f7f8fa; }.settings-section-title strong { display:block; font-size:16px; }.settings-section-title small { display:block; margin-top:3px; color:var(--muted); font-size:12px; }.language-field { display:block; margin-top:18px; color:#aeb6c4; font-size:13px; }.language-field select { display:block; width:100%; margin-top:7px; padding:12px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:6px; background:#080a0f; }
@@ -353,8 +355,10 @@ button { cursor:pointer; }
 .profile-remove-role:hover { color:#fff; border-color:#ef4761; background:#b91c35; }
 .document-watermark-cancelled { position:relative; overflow:hidden; }
 .cancelled-watermark { position:absolute; z-index:3; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-24deg); color:rgba(190,24,45,.72); border:4px solid rgba(190,24,45,.72); padding:10px 18px; font-weight:900; font-size:clamp(30px,8vw,72px); letter-spacing:.08em; pointer-events:none; user-select:none; }
-.admin-section-tabs { display:flex; gap:6px; margin:18px 0 14px; padding:4px; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.035); }
-.admin-section-tabs button { flex:1; min-width:0; padding:10px 14px; color:var(--muted); border:0; border-radius:5px; background:transparent; font:inherit; font-weight:700; cursor:pointer; }
+.admin-section-tabs { display:flex; gap:6px; margin:18px 0 14px; padding:4px; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.035); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.22) transparent; }
+.admin-section-tabs::-webkit-scrollbar { height:6px; }
+.admin-section-tabs::-webkit-scrollbar-thumb { border-radius:3px; background:rgba(255,255,255,.22); }
+.admin-section-tabs button { flex:0 0 auto; min-width:0; padding:10px 16px; color:var(--muted); border:0; border-radius:5px; background:transparent; font:inherit; font-weight:700; white-space:nowrap; cursor:pointer; }
 .admin-section-tabs button.active { color:#fff; background:var(--pink); box-shadow:0 4px 14px rgba(212,46,91,.25); }
 .admin-section-tabs button:focus-visible { outline:2px solid var(--pink-soft); outline-offset:2px; }
 .invoice-row-cancelled { opacity:.58; filter:grayscale(.7); }
@@ -831,6 +835,7 @@ select, textarea) {
 /* Terawhats — panneau d'intégrations WhatsApp / Telegram */
 .terawhats-panel .panel-heading { align-items:flex-start; }
 .terawhats-loading { display:flex; align-items:center; gap:8px; color:var(--muted); }
+.terawhats-toolbar { display:flex; justify-content:flex-end; margin-bottom:6px; }
 .terawhats-panel .spin { animation: terawhats-spin 1s linear infinite; }
 @keyframes terawhats-spin { to { transform:rotate(360deg); } }
 .terawhats-block { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
@@ -843,7 +848,7 @@ select, textarea) {
 .terawhats-card strong { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .terawhats-card small { color:var(--muted); font-size:12px; }
 .terawhats-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
-.terawhats-actions .secondary-button { padding:8px 10px; font-size:12px; }
+.terawhats-actions .secondary-button, .terawhats-form-row .primary-button { padding:8px 12px; font-size:12px; white-space:nowrap; }
 .terawhats-form-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
 .terawhats-form-row input, .terawhats-form-row select { flex:1 1 180px; min-width:0; min-height:42px; padding:9px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; }
 .terawhats-panel textarea { width:100%; margin-bottom:8px; padding:10px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; resize:vertical; }

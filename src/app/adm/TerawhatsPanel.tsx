@@ -86,7 +86,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   if (loading) return <section className="admin-panel"><div className="panel-heading"><h3>Terawhats</h3></div><p className="terawhats-loading"><Loader2 size={18} className="spin" /> Chargement…</p></section>
 
   return <section className="admin-panel terawhats-panel">
-    <div className="panel-heading"><div><p className="eyebrow accent">INTÉGRATIONS</p><h3>Terawhats — WhatsApp &amp; Telegram</h3></div><button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={15} /> Rafraîchir</button></div>
+    <div className="terawhats-toolbar"><button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={15} /> Rafraîchir</button></div>
     {error && <p className="form-message error" role="alert">{error}</p>}
     {notice && <p className="form-message success" role="status">{notice}</p>}
     <div className="settings-carousel-nav" role="tablist">
@@ -98,7 +98,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
     {tab === 'whatsapp' && <>
       <div className="terawhats-block">
         <h4><Phone size={16} /> Sessions WhatsApp</h4>
-        {sessions.length === 0 && <p className="terawhats-empty">Aucune session. Créez-en une pour afficher un QR code à scanner depuis WhatsApp → Appareils liés.</p>}
+        {sessions.length === 0 && <p className="terawhats-empty">Aucune session.</p>}
         <div className="terawhats-list">{sessions.map(session => <article className="terawhats-card" key={session.id}>
           <div><strong>{session.name || session.id}</strong><small>{session.phone_number || 'Numéro non lié'} · {STATUS_LABEL(session.status)}</small></div>
           <div className="terawhats-actions">
@@ -110,27 +110,27 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
           </div>
         </article>)}</div>
         <div className="terawhats-form-row">
-          <input value={newSessionId} onChange={event => setNewSessionId(event.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} placeholder="Identifiant (ex. principal)" aria-label="Identifiant de session" />
-          <input value={newSessionName} onChange={event => setNewSessionName(event.target.value)} placeholder="Nom du numéro" aria-label="Nom du numéro" />
+          <input value={newSessionId} onChange={event => setNewSessionId(event.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} placeholder="Identifiant" aria-label="Identifiant de session" />
+          <input value={newSessionName} onChange={event => setNewSessionName(event.target.value)} placeholder="Nom" aria-label="Nom du numéro" />
           <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
         </div>
       </div>
 
       {qrImage && <div className="terawhats-qr">
-        <div><h4>Lier le numéro — {qrImage.session}</h4><p className="terawhats-empty">Dans WhatsApp : Réglages → Appareils liés → Lier un appareil, puis scannez ce code. Statut : {STATUS_LABEL(qrImage.status)}.</p>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={qrImage.src} alt="QR code WhatsApp" width={260} height={260} /></div>
+        <div><h4>Lier le numéro — {qrImage.session}</h4><p className="terawhats-empty">Scannez dans WhatsApp → Appareils liés. {STATUS_LABEL(qrImage.status)}</p>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={qrImage.src} alt="QR code WhatsApp" width={260} height={260} /></div>
         <button type="button" className="secondary-button" onClick={() => { setQrImage(null); void load() }}>Fermer</button>
       </div>}
 
       <div className="terawhats-block">
-        <h4><Send size={16} /> Envoyer un message WhatsApp</h4>
+        <h4><Send size={16} /> Envoyer un message</h4>
         <div className="terawhats-form-row">
-          <select value={waSend.session} onChange={event => setWaSend({ ...waSend, session: event.target.value })} aria-label="Session"><option value="">Choisir une session</option>{sessions.map(session => <option key={session.id} value={session.id}>{session.name || session.id}</option>)}</select>
-          <input value={waSend.to} onChange={event => setWaSend({ ...waSend, to: event.target.value })} placeholder="Destinataire (numéro ou JID)" aria-label="Destinataire" />
+          <select value={waSend.session} onChange={event => setWaSend({ ...waSend, session: event.target.value })} aria-label="Session"><option value="">Session</option>{sessions.map(session => <option key={session.id} value={session.id}>{session.name || session.id}</option>)}</select>
+          <input value={waSend.to} onChange={event => setWaSend({ ...waSend, to: event.target.value })} placeholder="Destinataire" aria-label="Destinataire" />
         </div>
         <textarea value={waSend.text} onChange={event => setWaSend({ ...waSend, text: event.target.value })} placeholder="Message" rows={3} aria-label="Message" />
         <div className="terawhats-form-row">
-          <input value={waSend.url} onChange={event => setWaSend({ ...waSend, url: event.target.value })} placeholder="Lien fichier PDF (https://…)" aria-label="URL du document" />
-          <input value={waSend.filename} onChange={event => setWaSend({ ...waSend, filename: event.target.value })} placeholder="Nom du fichier (devis.pdf)" aria-label="Nom du fichier" />
+          <input value={waSend.url} onChange={event => setWaSend({ ...waSend, url: event.target.value })} placeholder="Lien du PDF" aria-label="URL du document" />
+          <input value={waSend.filename} onChange={event => setWaSend({ ...waSend, filename: event.target.value })} placeholder="Nom du fichier" aria-label="Nom du fichier" />
           <button type="button" className="primary-button" disabled={busy !== '' || !waSend.session || !waSend.to || (!waSend.text && !waSend.url)} onClick={() => void act('wa-send', { action: 'session.send', id: waSend.session, to: waSend.to, text: waSend.text, url: waSend.url || undefined, kind: 'document', filename: waSend.filename || 'document.pdf', caption: waSend.caption || waSend.text }, 'Message WhatsApp envoyé.')}><Send size={15} /> Envoyer</button>
         </div>
       </div>
@@ -139,7 +139,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
     {tab === 'telegram' && <>
       <div className="terawhats-block">
         <h4><Bot size={16} /> Bots Telegram</h4>
-        {bots.length === 0 && <p className="terawhats-empty">Aucun bot enregistré. Ajoutez le jeton d’un bot créé avec @BotFather.</p>}
+        {bots.length === 0 && <p className="terawhats-empty">Aucun bot enregistré.</p>}
         <div className="terawhats-list">{bots.map(bot => <article className="terawhats-card" key={bot.id}>
           <div><strong>{bot.name} {bot.username ? <span className="terawhats-muted">@{bot.username}</span> : null}</strong><small>{bot.enabled ? 'Actif' : 'Désactivé'} · {(chats[bot.id] || []).length} chat(s) suivi(s)</small></div>
           <div className="terawhats-actions">
