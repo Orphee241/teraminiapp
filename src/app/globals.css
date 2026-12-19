@@ -851,6 +851,14 @@ select, textarea) {
 .terawhats-actions .secondary-button, .terawhats-form-row .primary-button { padding:8px 12px; font-size:12px; white-space:nowrap; }
 .terawhats-form-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
 .terawhats-form-row input, .terawhats-form-row select { flex:1 1 180px; min-width:0; min-height:42px; padding:9px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; }
+.terawhats-contacts { margin-bottom:8px; }
+.terawhats-contact-list { display:flex; flex-direction:column; gap:4px; max-height:260px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-right:4px; scrollbar-width:thin; }
+.terawhats-contact-list::-webkit-scrollbar { width:6px; }
+.terawhats-contact-list::-webkit-scrollbar-thumb { border-radius:3px; background:rgba(255,255,255,.18); }
+.terawhats-contact { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:9px 11px; color:#e9edf4; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
+.terawhats-contact:hover, .terawhats-contact.active { border-color:rgba(82,214,139,.55); background:#10271d; }
+.terawhats-contact-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.terawhats-contact-phone { flex:0 0 auto; color:var(--muted); font-size:12px; white-space:nowrap; }
 .terawhats-panel textarea { width:100%; margin-bottom:8px; padding:10px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; resize:vertical; }
 .terawhats-qr { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-top:12px; padding:14px; border:1px solid var(--line); border-radius:6px; background:#0c0f15; }
 .terawhats-qr h4 { margin:0 0 6px; font-size:14px; }

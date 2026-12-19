@@ -70,6 +70,11 @@ export async function GET(request: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.sessionGroups(ctx, id))
     }
+    if (view === 'contacts') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.sessionContacts(ctx, id))
+    }
     const [sessions, bots, stats] = await Promise.all([terawhats.sessions(ctx), terawhats.bots(ctx), terawhats.stats(ctx)])
     return NextResponse.json({ sessions: sessions.sessions || [], bots: bots.bots || [], stats: stats.stats || {} })
   } catch (error) { return failure(error) }

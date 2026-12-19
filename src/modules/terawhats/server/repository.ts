@@ -85,6 +85,7 @@ export const terawhats = {
   provisionWebhook: (ctx: TerawhatsContext, id: string) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/webhook`),
   logoutSession: (ctx: TerawhatsContext, id: string) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/logout`),
   sessionGroups: (ctx: TerawhatsContext, id: string) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/groups`),
+  sessionContacts: (ctx: TerawhatsContext, id: string, limit = 300) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/contacts?limit=${limit}&offset=0`, { timeoutMs: 25_000 }) as Promise<{ contacts: Array<{ jid: string; phone: string; name: string }>; total: number }>,
   sendWhatsApp: (ctx: TerawhatsContext, id: string, body: Record<string, unknown>) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/messages`, { body, timeoutMs: 30_000 }),
   bots: (ctx: TerawhatsContext) => call(ctx, 'GET', '/telegram/bots') as Promise<{ bots: any[] }>,
   addBot: (ctx: TerawhatsContext, body: { token: string; name: string }) => call(ctx, 'POST', '/telegram/bots', { body }),

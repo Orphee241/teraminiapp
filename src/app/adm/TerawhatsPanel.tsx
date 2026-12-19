@@ -27,6 +27,10 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   const [newToken, setNewToken] = useState('')
   const [newBotName, setNewBotName] = useState('')
   const [waSend, setWaSend] = useState<{ session: string; to: string; text: string; url: string; filename: string; caption: string }>({ session: '', to: '', text: '', url: '', filename: '', caption: '' })
+  const [contacts, setContacts] = useState<{ jid: string; phone: string; name: string }[]>([])
+  const [contactsTotal, setContactsTotal] = useState(0)
+  const [contactsFor, setContactsFor] = useState<string | null>(null)
+  const [contactQuery, setContactQuery] = useState('')
   const [tgSend, setTgSend] = useState<{ bot: string; chatId: string; text: string }>({ bot: '', chatId: '', text: '' })
   const [newChat, setNewChat] = useState<{ bot: string; chatId: string }>({ bot: '', chatId: '' })
   const [qrImage, setQrImage] = useState<{ session: string; src: string; status: string } | null>(null)
@@ -67,6 +71,18 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   }, [request, showToast])
 
   useEffect(() => { if (initData) void load(true) }, [initData, load])
+
+  async function loadContacts(sessionId: string) {
+    if (!sessionId) { showToast('Choisissez une session.', 'error'); return }
+    if (contactsFor === sessionId && contacts.length) { setContactsFor(null); return }
+    setBusy(`contacts:${sessionId}`)
+    try {
+      const data = await request(`${apiBase}?view=contacts&session=${encodeURIComponent(sessionId)}`) as { contacts?: { jid: string; phone: string; name: string }[]; total?: number }
+      setContacts(Array.isArray(data?.contacts) ? data.contacts : []); setContactsTotal(Number(data?.total || data?.contacts?.length || 0))
+      setContactsFor(sessionId); setContactQuery('')
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Contacts indisponibles.', 'error') }
+    finally { setBusy('') }
+  }
 
   async function act(label: string, body: Record<string, unknown>, success: string, resultMessage?: (result: any) => { message: string; kind: 'success' | 'error' }) {
     setBusy(label); setToast(null)
@@ -156,7 +172,36 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <div className="terawhats-form-row">
           <select value={waSend.session} onChange={event => setWaSend({ ...waSend, session: event.target.value })} aria-label="Session"><option value="">Session</option>{sessions.map(session => <option key={session.id} value={session.id}>{session.name || session.id}</option>)}</select>
           <input value={waSend.to} onChange={event => setWaSend({ ...waSend, to: event.target.value })} placeholder="Destinataire" aria-label="Destinataire" />
+          <button type="button" className="secondary-button" disabled={busy !== '' || !waSend.session} onClick={() => void loadContacts(waSend.session)}>Contacts</button>
         </div>
+        {contactsFor === waSend.session && contacts.length > 0 && (
+          <div className="terawhats-contacts">
+            <div className="terawhats-form-row">
+              <input value={contactQuery} onChange={event => setContactQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" />
+              <span className="terawhats-empty">{contactsTotal} contact{contactsTotal > 1 ? 's' : ''}</span>
+            </div>
+            <div className="terawhats-contact-list" role="listbox" aria-label="Contacts WhatsApp">
+              {contacts
+                .filter(contact => {
+                  const q = contactQuery.trim().toLowerCase()
+                  if (!q) return true
+                  return contact.name.toLowerCase().includes(q) || contact.phone.includes(q.replace(/\D/g, ''))
+                })
+                .map(contact => (
+                  <button
+                    key={contact.jid}
+                    type="button"
+                    role="option"
+                    className={`terawhats-contact${waSend.to === contact.phone ? ' active' : ''}`}
+                    onClick={() => { setWaSend({ ...waSend, to: contact.phone }); setContactsFor(null) }}
+                  >
+                    <span className="terawhats-contact-name">{contact.name || contact.phone}</span>
+                    <span className="terawhats-contact-phone">+{contact.phone}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
         <textarea value={waSend.text} onChange={event => setWaSend({ ...waSend, text: event.target.value })} placeholder="Message" rows={3} aria-label="Message" />
         <div className="terawhats-form-row">
           <input value={waSend.url} onChange={event => setWaSend({ ...waSend, url: event.target.value })} placeholder="Lien du PDF" aria-label="URL du document" />
