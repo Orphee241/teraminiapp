@@ -30,7 +30,12 @@ async function guard(request: NextRequest) {
 const failure = (error: unknown) => {
   if (error instanceof TerawhatsRequestError) {
     const status = error.status === 404 ? 404 : error.status >= 400 && error.status < 500 ? error.status : 503
-    const safe = error.status >= 400 && error.status < 500 ? error.message : 'Service Terawhats momentanément indisponible.'
+    // On remonte le motif lisible (ex. numero inconnu de WhatsApp) au lieu d'un message generique.
+    const raw = String(error.message || '').trim()
+    const readable = raw && raw !== 'error' && !/^\[object/i.test(raw)
+    const safe = error.status >= 400 && error.status < 500
+      ? error.message
+      : readable ? raw.slice(0, 180) : 'Service Terawhats momentanément indisponible.'
     return NextResponse.json({ error: safe }, { status })
   }
   if (error instanceof TerawhatsUnavailable) return NextResponse.json({ error: 'Service Terawhats momentanément indisponible.' }, { status: 503 })
