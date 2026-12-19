@@ -1007,3 +1007,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
   .content:has(.tw-shell) { overflow:hidden; padding-top:22px; padding-bottom:22px; display:flex; flex-direction:column; }
   .content:has(.tw-shell) > .screen { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:none; }
 }
+
+.tw-coord-row { display:flex; gap:8px; }
+.tw-coord-row .tw-input { flex:1; min-width:0; }
+.tw-hint { margin:0; color:var(--muted); font-size:11px; line-height:1.4; }

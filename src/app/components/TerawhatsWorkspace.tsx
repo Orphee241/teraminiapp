@@ -177,17 +177,20 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   const toggleTarget = (value: string) => setSelectedTargets((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
 
-  /** Géolocalisation du navigateur : l'utilisateur autorise, la position est remplie (comme WhatsApp). */
+  /** Géolocalisation : l'utilisateur autorise, la position est remplie (comme WhatsApp). */
   const locateMe = React.useCallback(() => {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.', 'error'); return }
-    setLocating(true)
+    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.', 'error'); setComposer('location'); return }
+    setComposer('location'); setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocation({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6), name: '' })
-        setComposer('location'); setLocating(false)
+        setLocating(false)
       },
-      () => { setLocating(false); showToast('Impossible d’obtenir votre position. Autorisez la localisation.', 'error') },
-      { enableHighAccuracy: true, timeout: 10_000 },
+      () => {
+        setLocating(false)
+        showToast('Autorisez la localisation pour envoyer votre position. Vous pouvez sinon saisir le lieu ci-dessous.', 'error')
+      },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
     )
   }, [showToast])
 
@@ -432,13 +435,18 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 <div className="tw-panel-head"><strong>Votre position</strong><button type="button" className="close-button" aria-label="Fermer" onClick={() => setComposer('text')}><X size={15} /></button></div>
                 <div className="tw-map">
                   <MapPin size={26} />
-                  <span>{location.latitude && location.longitude ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : 'Position non détectée'}</span>
+                  <span>{locating ? 'Recherche de la position…' : location.latitude && location.longitude ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : 'Position non détectée'}</span>
                 </div>
                 <input className="tw-input" value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} placeholder="Lieu (facultatif)" aria-label="Lieu" />
+                <div className="tw-coord-row">
+                  <input className="tw-input" value={location.latitude} onChange={(event) => setLocation({ ...location, latitude: event.target.value })} placeholder="Latitude" aria-label="Latitude" inputMode="decimal" />
+                  <input className="tw-input" value={location.longitude} onChange={(event) => setLocation({ ...location, longitude: event.target.value })} placeholder="Longitude" aria-label="Longitude" inputMode="decimal" />
+                </div>
                 <div className="tw-panel-actions">
                   <button type="button" className="secondary-button" onClick={locateMe} disabled={locating}>{locating ? 'Localisation…' : 'Utiliser ma position'}</button>
-                  <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== '' || !location.latitude}><Send size={15} /> Envoyer</button>
+                  <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== '' || !location.latitude || !location.longitude}><Send size={15} /> Envoyer</button>
                 </div>
+                <p className="tw-hint">Si la localisation est bloquée par votre appareil, saisissez le lieu puis les coordonnées (ex. Libreville : 0.4162, 9.4673).</p>
               </div>
             )}
 
