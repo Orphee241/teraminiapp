@@ -13,7 +13,7 @@ type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (han
 type Session = { id: string; name?: string; phone_number?: string; status?: string; is_logged_in?: boolean }
 type Bot = { id: string; name?: string; username?: string; bot_id?: string; enabled?: boolean }
 type Conversation = { remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number }
-type Message = { id: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; created_at: string }
+type Message = { id: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; edited?: boolean; created_at: string }
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -72,6 +72,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [locating, setLocating] = React.useState(false)
   const [location, setLocation] = React.useState({ latitude: '', longitude: '', name: '' })
   const [poll, setPoll] = React.useState({ name: '', options: ['', ''] as string[] })
+  const [contextMenu, setContextMenu] = React.useState<{ x: number; y: number; kind: 'conversation' | 'message'; item: Conversation | Message } | null>(null)
+  const [dialog, setDialog] = React.useState<{ kind: 'delete-conversation' | 'delete-message' | 'edit-message'; item: Conversation | Message } | null>(null)
+  const [editText, setEditText] = React.useState('')
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInput = React.useRef<HTMLInputElement | null>(null)
   const messagesRef = React.useRef<HTMLDivElement | null>(null)
@@ -269,6 +272,46 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     finally { setBusy('') }
   }, [post, showToast])
 
+  const deleteMessageFor = React.useCallback(async (item: Message, scope: 'everyone' | 'me') => {
+    setBusy('delete-msg')
+    try {
+      await post({ action: 'message.delete', id: item.id, scope })
+      setMessages((current) => current.filter((entry) => entry.id !== item.id))
+      showToast(scope === 'everyone' ? 'Message supprimé pour tout le monde.' : 'Message supprimé pour vous.', 'success')
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
+    finally { setBusy(''); setDialog(null) }
+  }, [post, showToast])
+
+  const editMessage = React.useCallback(async (item: Message, nextText: string) => {
+    const clean = nextText.trim()
+    if (!clean) { showToast('Le message ne peut pas être vide.', 'error'); return }
+    setBusy('edit-msg')
+    try {
+      await post({ action: 'message.edit', id: item.id, text: clean })
+      setMessages((current) => current.map((entry) => entry.id === item.id ? { ...entry, body: clean, edited: true } : entry))
+      showToast('Message modifié.', 'success')
+      setDialog(null)
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Modification impossible.', 'error') }
+    finally { setBusy('') }
+  }, [post, showToast])
+
+  React.useEffect(() => {
+    if (!contextMenu) return
+    const close = () => setContextMenu(null)
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('click', close); window.removeEventListener('scroll', close, true); window.removeEventListener('keydown', onKey) }
+  }, [contextMenu])
+
+  const openContextMenu = (event: React.MouseEvent, kind: 'conversation' | 'message', item: Conversation | Message) => {
+    event.preventDefault(); event.stopPropagation()
+    const x = Math.min(event.clientX, typeof window !== 'undefined' ? window.innerWidth - 220 : event.clientX)
+    const y = Math.min(event.clientY, typeof window !== 'undefined' ? window.innerHeight - 150 : event.clientY)
+    setContextMenu({ x, y, kind, item })
+  }
+
   React.useEffect(() => {
     onBackHandlerChange?.(() => {
       if (pickerOpen) { setPickerOpen(false); return true }
@@ -315,7 +358,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             {filteredConversations.map((item) => {
               const name = displayName(item)
               return (
-                <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}`}>
+                <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}`} onContextMenu={(event) => openContextMenu(event, 'conversation', item)}>
                   <button type="button" className="tw-conversation-main" onClick={() => { setMenuId(null); void openConversation(item) }}>
                     <span className="tw-avatar">{(name || '?').slice(0, 1).toUpperCase()}</span>
                     <span className="tw-conversation-copy">
@@ -347,10 +390,10 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 {messages.map((item) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (
-                    <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}`}>
+                    <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}`} onContextMenu={(event) => openContextMenu(event, 'message', item)}>
                       {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
                       {item.body && <span>{item.body}</span>}
-                      <footer><time>{formatTime(item.created_at)}</time><button type="button" aria-label="Supprimer le message" onClick={() => void deleteMessage(item)} disabled={busy !== ''}><X size={12} /></button></footer>
+                      <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time><button type="button" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button></footer>
                     </div>
                   )
                 })}
@@ -450,6 +493,66 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               </select>
             )}
             <button type="button" className="primary-button" onClick={() => setPickerOpen(false)}>Terminé ({selectedTargets.length})</button>
+          </div>
+        </div>
+      )}
+
+      {contextMenu && (
+        <div className="tw-context" style={{ left: contextMenu.x, top: contextMenu.y }} role="menu">
+          {contextMenu.kind === 'conversation' ? (
+            <button type="button" className="danger" role="menuitem" onClick={() => { const item = contextMenu.item as Conversation; setContextMenu(null); setDialog({ kind: 'delete-conversation', item }) }}><Trash2 size={14} /> Supprimer la conversation</button>
+          ) : (
+            <>
+              {(contextMenu.item as Message).direction === 'out' && (contextMenu.item as Message).kind === 'text' && (contextMenu.item as Message).channel === 'whatsapp' && (
+                <button type="button" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setEditText(item.body || ''); setContextMenu(null); setDialog({ kind: 'edit-message', item }) }}>Modifier</button>
+              )}
+              {(contextMenu.item as Message).direction === 'out' && (contextMenu.item as Message).channel === 'whatsapp' && (
+                <button type="button" className="danger" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setContextMenu(null); setDialog({ kind: 'delete-message', item }) }}><Trash2 size={14} /> Supprimer…</button>
+              )}
+              <button type="button" className="danger" role="menuitem" onClick={() => { const item = contextMenu.item as Message; setContextMenu(null); void deleteMessageFor(item, 'me') }}>Supprimer pour moi</button>
+            </>
+          )}
+        </div>
+      )}
+
+      {dialog?.kind === 'delete-conversation' && (
+        <div className="tw-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Supprimer la conversation">
+          <div className="tw-dialog">
+            <h3>Supprimer la conversation</h3>
+            <p>Voulez-vous supprimer cette conversation de votre espace ? Les messages restent sur WhatsApp ; ils seront aussi retirés de l’historique ici.</p>
+            <div className="tw-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setDialog(null)}>Annuler</button>
+              <button type="button" className="danger-button" disabled={busy !== ''} onClick={() => { const item = dialog.item as Conversation; setDialog(null); void deleteConversation(item) }}>Supprimer</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dialog?.kind === 'delete-message' && (
+        <div className="tw-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Supprimer le message">
+          <div className="tw-dialog">
+            <h3>Supprimer le message</h3>
+            <p>Choisissez comment supprimer ce message.</p>
+            <div className="tw-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setDialog(null)}>Annuler</button>
+              {(dialog.item as Message).direction === 'out' && (dialog.item as Message).channel === 'whatsapp' && (dialog.item as Message).kind === 'text' && (
+                <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void deleteMessageFor(dialog.item as Message, 'everyone')}>Pour tout le monde</button>
+              )}
+              <button type="button" className="danger-button" disabled={busy !== ''} onClick={() => void deleteMessageFor(dialog.item as Message, 'me')}>Pour moi uniquement</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dialog?.kind === 'edit-message' && (
+        <div className="tw-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Modifier le message">
+          <div className="tw-dialog">
+            <h3>Modifier le message</h3>
+            <textarea value={editText} onChange={(event) => setEditText(event.target.value)} aria-label="Nouveau texte" />
+            <div className="tw-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setDialog(null)}>Annuler</button>
+              <button type="button" className="primary-button" disabled={busy !== ''} onClick={() => void editMessage(dialog.item as Message, editText)}>Enregistrer</button>
+            </div>
           </div>
         </div>
       )}

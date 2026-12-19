@@ -887,6 +887,8 @@ select, textarea) {
 .tw-sidebar, .tw-chat { display:flex; flex-direction:column; min-height:0; border:1px solid var(--line); border-radius:6px; background:#0c0f15; overflow:hidden; }
 .tw-toolbar { display:flex; gap:8px; padding:10px; border-bottom:1px solid var(--line); }
 .tw-search { display:flex; align-items:center; gap:8px; flex:1; min-width:0; padding:0 10px; border:1px solid var(--line); border-radius:5px; background:#10131b; }
+.tw-search:focus-within { border-color:rgba(82,214,139,.45); }
+.tw-search input::placeholder { color:var(--muted); }
 .tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:13px; outline:none; }
 .tw-new { padding:0 12px; height:38px; }
 .tw-warning { margin:8px 10px 0; padding:8px 10px; color:#f4b8c8; border:1px solid rgba(212,46,91,.45); border-radius:5px; background:#21121a; font-size:12px; line-height:1.4; }
@@ -961,4 +963,47 @@ select, textarea) {
   .tw-chat { min-height:60vh; }
   .tw-chat-back { display:inline-flex; }
   .tw-bubble { max-width:88%; }
+}
+
+
+/* Barres de défilement sombres cohérentes avec le thème (jamais blanches). */
+* { scrollbar-width: thin; scrollbar-color: rgba(140,150,170,.35) transparent; }
+*::-webkit-scrollbar { width:8px; height:8px; }
+*::-webkit-scrollbar-track { background:transparent; }
+*::-webkit-scrollbar-thumb { border-radius:8px; background:rgba(140,150,170,.32); border:2px solid transparent; background-clip:content-box; }
+*::-webkit-scrollbar-thumb:hover { background:rgba(140,150,170,.5); background-clip:content-box; }
+*::-webkit-scrollbar-corner { background:transparent; }
+
+/* Espace Terawhats : tient dans l'écran, aucun défilement externe. */
+.tw-shell { height:calc(100dvh - 170px); max-height:calc(100dvh - 170px); min-height:360px; overflow:hidden; }
+@media (min-width:801px) { .tw-shell { height:auto; max-height:none; flex:1; min-height:0; } }
+html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
+.tw-messages, .tw-conversations, .tw-picker-list { scrollbar-width:thin; scrollbar-color:rgba(140,150,170,.35) transparent; }
+.tw-messages::-webkit-scrollbar, .tw-conversations::-webkit-scrollbar, .tw-picker-list::-webkit-scrollbar { width:8px; }
+.tw-messages::-webkit-scrollbar-thumb, .tw-conversations::-webkit-scrollbar-thumb, .tw-picker-list::-webkit-scrollbar-thumb { border-radius:8px; background:rgba(140,150,170,.32); }
+.tw-messages::-webkit-scrollbar-track, .tw-conversations::-webkit-scrollbar-track, .tw-picker-list::-webkit-scrollbar-track { background:transparent; }
+
+/* Toolbar : bouton + compact sans rectangle parasite. */
+.tw-toolbar { align-items:center; }
+.tw-new { flex:0 0 38px; width:38px; min-width:38px; padding:0; display:grid; place-items:center; }
+
+/* Menu contextuel (clic droit) des conversations et messages. */
+.tw-context { position:fixed; z-index:80; min-width:200px; padding:5px; border:1px solid var(--line); border-radius:6px; background:#10131b; box-shadow:0 16px 36px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:2px; }
+.tw-context button { display:flex; align-items:center; gap:8px; width:100%; padding:9px 11px; color:#e9edf4; border:0; border-radius:5px; background:transparent; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
+.tw-context button:hover { background:#1a2130; }
+.tw-context button.danger { color:#f4b8c8; }
+.tw-context button.danger:hover { background:#21121a; }
+.tw-dialog-backdrop { position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.72); }
+.tw-dialog { width:min(100%,420px); padding:18px; border:1px solid var(--line); border-radius:6px; background:#0f1219; display:flex; flex-direction:column; gap:12px; }
+.tw-dialog h3 { margin:0; font-size:15px; }
+.tw-dialog p { margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
+.tw-dialog-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.tw-dialog textarea { width:100%; min-height:84px; padding:10px 12px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#10131b; font:inherit; font-size:13px; resize:vertical; }
+@media (max-width:800px) { .tw-shell { height:auto; max-height:none; min-height:0; overflow:visible; } html:has(.tw-shell), body:has(.tw-shell) { overflow:auto; } }
+
+
+/* Terawhats sur desktop : la zone de contenu ne défile pas elle-même (seuls messages et conversations défilent). */
+@media (min-width:801px) {
+  .content:has(.tw-shell) { overflow:hidden; padding-top:22px; padding-bottom:22px; display:flex; flex-direction:column; }
+  .content:has(.tw-shell) > .screen { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:none; }
 }

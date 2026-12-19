@@ -111,7 +111,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(await terawhats.deleteConversation(guarded.ctx, { channel, remoteJid }))
     }
     if (action === 'message.delete') {
+      const scope = String(body.scope || 'local')
+      if (scope === 'everyone' || scope === 'me') return NextResponse.json(await terawhats.deleteMessageFor(guarded.ctx, String(body.id || ''), scope))
       return NextResponse.json(await terawhats.deleteMessage(guarded.ctx, String(body.id || '')))
+    }
+    if (action === 'message.edit') {
+      const text = String(body.text || '').trim()
+      if (!text) return NextResponse.json({ error: 'Le message ne peut pas être vide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.editMessage(guarded.ctx, String(body.id || ''), text))
     }
     return NextResponse.json({ error: 'Action inconnue.' }, { status: 400 })
   } catch (error) {
