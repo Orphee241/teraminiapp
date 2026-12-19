@@ -68,11 +68,12 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
 
   useEffect(() => { if (initData) void load(true) }, [initData, load])
 
-  async function act(label: string, body: Record<string, unknown>, success: string, resultMessage?: (result: any) => string) {
+  async function act(label: string, body: Record<string, unknown>, success: string, resultMessage?: (result: any) => { message: string; kind: 'success' | 'error' }) {
     setBusy(label); setToast(null)
     try {
       const result = await request(apiBase, { method: 'POST', body: JSON.stringify(body) })
-      showToast(resultMessage ? resultMessage(result) : success, 'success'); await load()
+      const outcome = resultMessage ? resultMessage(result) : { message: success, kind: 'success' as const }
+      showToast(outcome.message, outcome.kind); await load()
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Opération impossible.', 'error') }
     finally { setBusy('') }
   }
@@ -139,7 +140,9 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <div className="terawhats-form-row">
           <input value={newSessionId} onChange={event => setNewSessionId(event.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} placeholder="Identifiant" aria-label="Identifiant de session" />
           <input value={newSessionName} onChange={event => setNewSessionName(event.target.value)} placeholder="Nom" aria-label="Nom du numéro" />
-          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.', (result) => (result?.reused || result?.session?.reused) ? 'Cette session existe déjà : elle a été réutilisée.' : 'Session créée. Affichez le QR code.')}><Plus size={15} /> Ajouter</button>
+          <button type="button" className="primary-button" disabled={busy !== '' || !newSessionId} onClick={() => void act('create', { action: 'session.create', id: newSessionId, name: newSessionName }, 'Session créée. Affichez le QR code.', (result) => (result?.reused || result?.session?.reused)
+            ? { message: 'Cet identifiant de session est déjà utilisé.', kind: 'error' }
+            : { message: 'Session créée. Affichez le QR code.', kind: 'success' })}><Plus size={15} /> Ajouter</button>
         </div>
       </div>
 
