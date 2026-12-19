@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, QrCode, RefreshCw, Send, Trash2, Plus, Bot, Phone, LogOut } from 'lucide-react'
 
 type Session = { id: string; name: string; phone_number: string; push_name?: string; status: string; is_logged_in: boolean }
@@ -68,20 +68,40 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
     finally { setBusy('') }
   }
 
+  const qrTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const stopQrRefresh = useCallback(() => {
+    if (qrTimer.current) { clearInterval(qrTimer.current); qrTimer.current = null }
+  }, [])
+
+  const renderQr = useCallback(async (sessionId: string) => {
+    const qr = await request(`${apiBase}?view=qr&session=${encodeURIComponent(sessionId)}`)
+    const code = Array.isArray(qr.qr_codes) ? qr.qr_codes[0] : ''
+    const status = String(qr.status || '')
+    if (!code || status === 'logged_in' || status === 'connected') {
+      stopQrRefresh()
+      if (status === 'logged_in' || status === 'connected') { setQrImage(null); void load() }
+      return
+    }
+    const QR = (await import('qrcode')).default
+    const svg = await QR.toString(code, { type: 'svg', margin: 1, width: 260, errorCorrectionLevel: 'L' })
+    setQrImage({ session: sessionId, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, status })
+  }, [apiBase, load, request, stopQrRefresh])
+
   async function showQr(sessionId: string) {
     setBusy(`qr:${sessionId}`); setError('')
+    stopQrRefresh()
     try {
-      const svgResponse = await fetch(`${apiBase}?view=qr-svg&session=${encodeURIComponent(sessionId)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
-      const qr = await request(`${apiBase}?view=qr&session=${encodeURIComponent(sessionId)}`)
-      if (svgResponse.ok) {
-        const svg = await svgResponse.text()
-        setQrImage({ session: sessionId, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, status: String(qr.status || '') })
-      } else if (Array.isArray(qr.qr_codes) && qr.qr_codes[0]) {
-        setQrImage({ session: sessionId, src: `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(qr.qr_codes[0])}`, status: String(qr.status || '') })
-      } else { setError('Aucun QR code disponible pour le moment. Réessayez dans quelques secondes.') }
+      await renderQr(sessionId)
+      // Le QR WhatsApp se renouvelle environ toutes les 60 s : on re-affiche le code courant.
+      qrTimer.current = setInterval(() => { void renderQr(sessionId).catch(() => undefined) }, 5000)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'QR code indisponible.') }
     finally { setBusy('') }
   }
+
+  function closeQr() { stopQrRefresh(); setQrImage(null); void load() }
+
+  useEffect(() => stopQrRefresh, [stopQrRefresh])
 
   if (loading) return <section className="admin-panel"><div className="panel-heading"><h3>Terawhats</h3></div><p className="terawhats-loading"><Loader2 size={18} className="spin" /> Chargement…</p></section>
 
@@ -118,7 +138,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
 
       {qrImage && <div className="terawhats-qr">
         <div><h4>Lier le numéro — {qrImage.session}</h4><p className="terawhats-empty">Scannez dans WhatsApp → Appareils liés. {STATUS_LABEL(qrImage.status)}</p>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={qrImage.src} alt="QR code WhatsApp" width={260} height={260} /></div>
-        <button type="button" className="secondary-button" onClick={() => { setQrImage(null); void load() }}>Fermer</button>
+        <button type="button" className="secondary-button" onClick={closeQr}>Fermer</button>
       </div>}
 
       <div className="terawhats-block">
