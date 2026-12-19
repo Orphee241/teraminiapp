@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticate } from '../../_auth'
+import { authenticate, userStaffRole } from '../../_auth'
 import { memberOrganization } from '../../../../modules/client-dashboard/server/repository'
 import { terawhats, TerawhatsRequestError, TerawhatsUnavailable, type TerawhatsContext } from '../../../../modules/terawhats/server/repository'
 import { takeRateLimit } from '../../../../lib/rate-limit'
@@ -14,8 +14,11 @@ async function serviceContext(request: NextRequest) {
   if (!takeRateLimit(`terawhats-service:${userId}`, 240, 60_000)) {
     return { response: NextResponse.json({ error: 'Trop d’opérations rapprochées.' }, { status: 429 }) }
   }
-  const organization = await memberOrganization(userId).catch(() => null)
-  const tenant = organization?.id ? String(organization.id) : 'terainterface'
+  // Le personnel Terainterface administre le tenant 'terainterface' (ou il a configuré les sessions).
+  // Un client, lui, reste strictement dans le tenant de sa propre organisation.
+  const staffRole = await userStaffRole(userId).catch(() => null)
+  const organization = staffRole ? null : await memberOrganization(userId).catch(() => null)
+  const tenant = staffRole ? 'terainterface' : organization?.id ? String(organization.id) : `client:${userId}`
   const ctx: TerawhatsContext = { tenant, user: userId }
   return { userId, ctx }
 }
