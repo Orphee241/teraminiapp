@@ -6,6 +6,7 @@ import {
   Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Contact as ContactIcon,
 } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
+import { searchMatch } from '../../lib/search-match'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
@@ -227,11 +228,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   if (loading) return <div className="tw-shell"><p className="terawhats-empty">Chargement…</p></div>
 
-  const filteredConversations = conversations.filter((item) => {
-    const query = search.trim().toLowerCase()
-    if (!query) return true
-    return item.title.toLowerCase().includes(query) || item.remote_jid.toLowerCase().includes(query) || item.last_message.toLowerCase().includes(query)
-  })
+  const filteredConversations = conversations.filter((item) => searchMatch(search, item.title, item.remote_jid, item.last_message))
   const pickerItems = channel === 'whatsapp'
     ? [
         ...contacts.map((item) => ({ value: item.phone, label: item.name || `+${item.phone}`, sub: `+${item.phone}`, group: 'Contacts' })),
@@ -373,10 +370,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             )}
             <div className="tw-search"><Search size={15} /><input value={pickerQuery} onChange={(event) => setPickerQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
             <div className="tw-picker-list">
-              {pickerItems.filter((item) => {
-                const query = pickerQuery.trim().toLowerCase()
-                return !query || item.label.toLowerCase().includes(query) || item.sub.toLowerCase().includes(query) || item.value.includes(query.replace(/\D/g, ''))
-              }).map((item) => (
+              {pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).map((item) => (
                 <button type="button" key={`${item.group}:${item.value}`} className={`tw-picker-item${selectedTargets.includes(item.value) ? ' active' : ''}`} onClick={() => toggleTarget(item.value)}>
                   <span className="tw-avatar small">{item.label.slice(0, 1).toUpperCase()}</span>
                   <span><strong>{item.label}</strong><small>{item.group} · {item.sub}</small></span>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, QrCode, RefreshCw, Send, Trash2, Plus, Bot, Phone, LogOut, X } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
+import { searchMatch } from '../../lib/search-match'
 
 type Session = { id: string; name: string; phone_number: string; push_name?: string; status: string; is_logged_in: boolean }
 type BotRow = { id: string; name: string; username: string; bot_id: string; enabled: boolean }
@@ -182,11 +183,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
             </div>
             <div className="terawhats-contact-list" role="listbox" aria-label="Contacts WhatsApp">
               {contacts
-                .filter(contact => {
-                  const q = contactQuery.trim().toLowerCase()
-                  if (!q) return true
-                  return contact.name.toLowerCase().includes(q) || contact.phone.includes(q.replace(/\D/g, ''))
-                })
+                .filter(contact => searchMatch(contactQuery, contact.name || '', contact.phone || ''))
                 .map(contact => (
                   <button
                     key={contact.jid}
