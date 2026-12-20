@@ -477,9 +477,23 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         await post({ action: 'message.send', id, kind: 'telegram', botId: id, chatId: selectedTargets[0], text })
       } else if (selectedTargets.length > 1) {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
-        const result = await post({ action: 'broadcast', id: sessionId, to: selectedTargets, text })
-        const failed = (result?.results || []).filter((item: { ok: boolean }) => !item.ok).length
-        showToast(failed ? `${failed} envoi(s) sur ${selectedTargets.length} ont échoué.` : `Message envoyé à ${selectedTargets.length} contacts.`, failed ? 'error' : 'success')
+        // Envoi groupé cadencé : un destinataire à la fois, avec la pause configurée pour la session.
+        // La cadence se lit côté serveur (réglage de la session) ; la progression s'affiche dans le toast.
+        let delayMs = 3000
+        try { const pacing = await api('pacing', { session: sessionId }); delayMs = Math.max(0, Number(pacing?.delayMs ?? delayMs)) } catch { /* réglage par défaut */ }
+        let sent = 0
+        let failed = 0
+        let lastError = ''
+        for (let index = 0; index < selectedTargets.length; index += 1) {
+          const target = selectedTargets[index]
+          showToast(`Envoi ${index + 1}/${selectedTargets.length} — patientez…`, 'success')
+          try {
+            await post({ action: 'message.send', id: sessionId, to: target, kind: 'text', text })
+            sent += 1
+          } catch (cause) { failed += 1; lastError = cause instanceof Error ? cause.message : 'Envoi impossible.' }
+          if (index < selectedTargets.length - 1 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
+        }
+        showToast(failed ? `${failed} envoi(s) sur ${selectedTargets.length} ont échoué${lastError ? ` : ${lastError}` : ''}.` : `Message envoyé à ${sent} contact${sent > 1 ? 's' : ''}.`, failed ? 'error' : 'success')
       } else {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
         let payload: Record<string, unknown>
@@ -500,7 +514,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       if (active) await openConversation(active)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Envoi impossible.', 'error') }
     finally { setBusy('') }
-  }, [active, bots, botId, channel, composer, loadConversations, loadOverview, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
+  }, [active, api, bots, botId, channel, composer, loadConversations, loadOverview, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
 
   const sendMedia = React.useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]

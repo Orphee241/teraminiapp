@@ -63,6 +63,11 @@ export async function GET(request: NextRequest) {
       if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
     }
+    if (view === 'pacing') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.pacingSettings(guarded.ctx, id))
+    }
     if (view === 'presence') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       const jid = String(request.nextUrl.searchParams.get('jid') || '')
@@ -122,6 +127,11 @@ export async function POST(request: NextRequest) {
       if (body.data) { payload.data = String(body.data); payload.mimetype = String(body.mimetype || 'application/octet-stream'); payload.filename = String(body.filename || 'fichier'); payload.caption = String(body.caption || '') }
       if (kind === 'text') payload.text = String(body.text || '')
       return NextResponse.json(await terawhats.sendWhatsApp(guarded.ctx, id, payload))
+    }
+    if (action === 'pacing') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.setPacingSettings(guarded.ctx, id, { delayMs: body.delayMs === undefined ? undefined : Number(body.delayMs), dailyQuota: body.dailyQuota === undefined ? undefined : Number(body.dailyQuota) }))
     }
     if (action === 'broadcast') {
       const id = String(body.id || '').trim()
