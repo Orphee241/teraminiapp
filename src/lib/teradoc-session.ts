@@ -65,3 +65,29 @@ export function clearTeradocSession(initData: string, scope: string): boolean {
   if (!key) return false
   try { window.sessionStorage.removeItem(key); return true } catch { return false }
 }
+
+// ---------------------------------------------------------------------------
+// Navigation persistante entre rechargements (sessionStorage).
+// Le bouton « recharger » natif de Telegram recrée la WebApp : on doit rouvrir
+// le même écran, le même service et la même conversation au lieu de retomber
+// sur l'accueil ou sur la liste des services.
+// ---------------------------------------------------------------------------
+type NavSnapshot = {
+  tab?: unknown
+  teradocOpen?: unknown
+  terawhatsOpen?: unknown
+  accountPage?: unknown
+  terawhatsChannel?: unknown
+  terawhatsActive?: unknown
+  formOpen?: unknown
+  formKind?: unknown
+}
+
+export function readNavigationSession<T = NavSnapshot>(initData: string, now = Date.now()): Partial<T> | null {
+  const value = readTeradocSession<Partial<T>>(initData, 'navigation', now)
+  return value && typeof value === 'object' ? value : null
+}
+
+export function saveNavigationSession(initData: string, value: NavSnapshot, now = Date.now()): boolean {
+  return saveTeradocSession(initData, 'navigation', value, now)
+}

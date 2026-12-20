@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { searchMatch } from '../../lib/search-match'
+import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
@@ -52,7 +53,8 @@ function formatTime(value: string) {
 export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
-  const [channel, setChannel] = React.useState<'whatsapp' | 'telegram'>('whatsapp')
+  const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string }>(initData, 'terawhats')), [initData])
+  const [channel, setChannel] = React.useState<'whatsapp' | 'telegram'>(savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp')
   const [conversations, setConversations] = React.useState<Conversation[]>([])
   const [active, setActive] = React.useState<Conversation | null>(null)
   const [messages, setMessages] = React.useState<Message[]>([])
@@ -146,6 +148,12 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   React.useEffect(() => { if (initData) { setActive(null); setMessages([]); void loadConversations(channel) } }, [channel, initData, loadConversations])
 
+  React.useEffect(() => {
+    if (!initData) return
+    saveTeradocSession(initData, 'terawhats', { channel, remoteJid: active?.remote_jid || '' })
+  }, [initData, channel, active])
+
+
   const targetOf = (item: Pick<Conversation, 'remote_jid'>) => {
     const jid = item.remote_jid || ''
     if (jid.includes('@g.us')) return jid
@@ -161,6 +169,15 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       setMessages(Array.isArray(data?.messages) ? data.messages : [])
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Messages indisponibles.', 'error') }
   }, [api, showToast])
+  // Rechargement Telegram : on rouvre la conversation qui était ouverte.
+  const restoreRef = React.useRef(false)
+  React.useEffect(() => {
+    if (restoreRef.current || !initData || conversations.length === 0) return
+    const targetJid = savedTw?.remoteJid
+    if (!targetJid) { restoreRef.current = true; return }
+    const target = conversations.find((item) => item.remote_jid === targetJid && item.channel === (savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp'))
+    if (target) { restoreRef.current = true; void openConversation(target) }
+  }, [conversations, initData, openConversation, savedTw])
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearTeradocSession, readTeradocSession, saveTeradocSession, teradocSessionKey, TERADOC_SESSION_TTL_MS } from '../../lib/teradoc-session'
+import { clearTeradocSession, readNavigationSession, readTeradocSession, saveNavigationSession, saveTeradocSession, teradocSessionKey, TERADOC_SESSION_TTL_MS } from '../../lib/teradoc-session'
 
 const initData = `auth_date=123&user=${encodeURIComponent(JSON.stringify({ id: 246810 }))}&hash=signature-that-must-not-be-stored`
 
@@ -28,5 +28,12 @@ describe('Teradoc session recovery', () => {
     window.sessionStorage.setItem(key, '{bad-json')
     expect(readTeradocSession(initData, 'workspace')).toBeNull()
     expect(saveTeradocSession(initData, 'workspace', { content: 'x'.repeat(200_000) })).toBe(false)
+  })
+})
+
+describe('Navigation persistante au rechargement Telegram', () => {
+  it('restaure le service ouvert et le formulaire en cours', () => {
+    expect(saveNavigationSession(initData, { tab: 'services', terawhatsOpen: true, accountPage: 'menu', formOpen: false }, 10_000)).toBe(true)
+    expect(readNavigationSession(initData, 10_001)).toMatchObject({ tab: 'services', terawhatsOpen: true })
   })
 })
