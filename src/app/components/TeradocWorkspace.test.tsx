@@ -156,7 +156,7 @@ describe('Teradoc workspace catalogue', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('opens a delete confirmation after holding one saved CV for 1 second', async () => {
+  it('opens a delete confirmation after holding one saved CV for 0.5 second', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       if (String(input).startsWith('/api/teradoc/cv?') || String(input) === '/api/teradoc/cv') return Promise.resolve({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV à supprimer', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) } as Response)
       throw new Error(`unexpected request: ${String(input)}`)
@@ -167,7 +167,7 @@ describe('Teradoc workspace catalogue', () => {
     const row = await screen.findByRole('button', { name: /CV à supprimer/i })
 
     fireEvent.pointerDown(row)
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1050)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 550)) })
     fireEvent.pointerUp(row)
 
     expect(await screen.findByRole('dialog', { name: /supprimer ce CV/i })).toBeInTheDocument()

@@ -89,7 +89,7 @@ describe('InvoiceCenter bulk selection and deletion', () => {
     const row = await screen.findByRole('button', { name: /DEV-TEST-42/i })
 
     fireEvent.pointerDown(row)
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1050)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 550)) })
     fireEvent.pointerUp(row)
     expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler le document' })).toBeDisabled()
@@ -112,7 +112,7 @@ describe('InvoiceCenter bulk selection and deletion', () => {
     await user.click(screen.getByRole('button', { name: /voir mes devis et factures/i }))
     const row = await screen.findByRole('button', { name: /DEV-TEST-42/i })
     fireEvent.pointerDown(row)
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1050)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 550)) })
     fireEvent.pointerUp(row)
     expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Modifier' }).querySelectorAll('svg')).toHaveLength(1)
