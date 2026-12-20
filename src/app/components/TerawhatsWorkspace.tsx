@@ -647,19 +647,22 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 {messages.map((item) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (
-                    <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
-                      {item.kind === 'location' ? (
-                        <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>
-                          <span className="tw-location-icon"><MapPin size={18} /></span>
-                          <span className="tw-location-copy"><strong>{locationLabel(item.body)}</strong><small>{mapUrl(item.body) ? 'Ouvrir la position' : 'Localisation'}</small></span>
-                        </button>
-                      ) : (
-                        <>
-                          {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
-                          {item.body && <span>{item.body}</span>}
-                        </>
-                      )}
-                      <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}<button type="button" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button></footer>
+                    <div key={item.id} className={`tw-row ${item.direction === 'out' ? 'out' : 'in'}`}>
+                      <div className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
+                        {item.kind === 'location' ? (
+                          <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>
+                            <span className="tw-location-icon"><MapPin size={18} /></span>
+                            <span className="tw-location-copy"><strong>{locationLabel(item.body)}</strong><small>{mapUrl(item.body) ? 'Ouvrir la position' : 'Localisation'}</small></span>
+                          </button>
+                        ) : (
+                          <>
+                            {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
+                            {item.body && <span className="tw-bubble-text">{item.body}</span>}
+                          </>
+                        )}
+                        <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}</footer>
+                        <button type="button" className="tw-bubble-delete" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button>
+                      </div>
                     </div>
                   )
                 })}
