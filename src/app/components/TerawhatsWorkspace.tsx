@@ -13,7 +13,7 @@ type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (han
 
 type Session = { id: string; name?: string; phone_number?: string; status?: string; is_logged_in?: boolean }
 type Bot = { id: string; name?: string; username?: string; bot_id?: string; enabled?: boolean }
-type Conversation = { remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number }
+type Conversation = { remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number; unread?: number }
 type Message = { id: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; edited?: boolean; created_at: string }
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
@@ -168,7 +168,10 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       const data = await api('thread', { channel: item.channel, remote_jid: item.remote_jid })
       setMessages(Array.isArray(data?.messages) ? data.messages : [])
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Messages indisponibles.', 'error') }
-  }, [api, showToast])
+    // Ouverture = lecture : le badge de non-lus disparaît (côté serveur aussi).
+    setConversations((current) => current.map((entry) => (entry.channel === item.channel && entry.remote_jid === item.remote_jid ? { ...entry, unread: 0 } : entry)))
+    if ((item.unread || 0) > 0) { try { await post({ action: 'conversation.read', channel: item.channel, remote_jid: item.remote_jid }) } catch { /* best effort */ } }
+  }, [api, post, showToast])
   // Rechargement Telegram : on rouvre la conversation qui était ouverte.
   const restoreRef = React.useRef(false)
   React.useEffect(() => {
@@ -178,6 +181,35 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     const target = conversations.find((item) => item.remote_jid === targetJid && item.channel === (savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp'))
     if (target) { restoreRef.current = true; void openConversation(target) }
   }, [conversations, initData, openConversation, savedTw])
+
+  // Temps réel : tant que Terawhats est ouvert et la page visible, on rafraîchit
+  // les conversations et le fil ouvert sans action de l'utilisateur (comme WhatsApp).
+  React.useEffect(() => {
+    if (!initData) return
+    const silentConversations = async () => {
+      try {
+        const data = await api('conversations', { channel })
+        if (Array.isArray(data?.conversations)) setConversations(data.conversations)
+      } catch { /* silencieux */ }
+    }
+    const silentThread = async () => {
+      if (!active) return
+      try {
+        const data = await api('thread', { channel: active.channel, remote_jid: active.remote_jid })
+        if (Array.isArray(data?.messages)) {
+          setMessages((current) => {
+            const next = data.messages
+            if (current.length === next.length && current.every((entry, index) => entry.id === next[index]?.id && entry.body === next[index]?.body)) return current
+            return next
+          })
+        }
+      } catch { /* silencieux */ }
+    }
+    const tick = () => { if (document.visibilityState === 'visible') { void silentConversations(); void silentThread() } }
+    const interval = window.setInterval(tick, 4000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
+  }, [active, api, channel, initData])
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 
@@ -497,6 +529,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                       <strong>{name}</strong>
                       <small>{item.last_message || `[${item.last_kind}]`}</small>
                     </span>
+                    {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
                     <time>{formatTime(item.last_at)}</time>
                   </button>
                   <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>

@@ -58,6 +58,9 @@ export async function GET(request: NextRequest) {
       if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
     }
+    if (view === 'unread') {
+      return NextResponse.json(await terawhats.unreadCount(guarded.ctx))
+    }
     if (view === 'contacts') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
@@ -104,6 +107,12 @@ export async function POST(request: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       const to = Array.isArray(body.to) ? body.to.map(String) : []
       return NextResponse.json(await terawhats.broadcastWhatsApp(guarded.ctx, id, { to, text: String(body.text || '') }))
+    }
+    if (action === 'conversation.read') {
+      const channel = String(body.channel || '')
+      const remoteJid = String(body.remote_jid || body.remoteJid || '')
+      if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.markConversationRead(guarded.ctx, { channel, remoteJid }))
     }
     if (action === 'conversation.delete') {
       const channel = String(body.channel || '')
