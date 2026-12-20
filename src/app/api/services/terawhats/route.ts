@@ -14,8 +14,8 @@ async function serviceContext(request: NextRequest, scope: 'read' | 'write' = 'r
   // Deux compteurs distincts : les lectures (polling, rafraîchissements après envoi) ne doivent
   // jamais bloquer un envoi, et vice versa.
   const allowed = scope === 'write'
-    ? takeRateLimit(`terawhats-send:${userId}`, 120, 60_000)
-    : takeRateLimit(`terawhats-read:${userId}`, 600, 60_000)
+    ? takeRateLimit(`terawhats-send:${userId}`, 200, 60_000)
+    : takeRateLimit(`terawhats-read:${userId}`, 1000, 60_000)
   if (!allowed) {
     return { response: NextResponse.json({ error: scope === 'write' ? 'Trop d’envois rapprochés. Réessayez dans quelques secondes.' : 'Trop de consultations rapprochées.' }, { status: 429, headers: { 'retry-after': '5' } }) }
   }
