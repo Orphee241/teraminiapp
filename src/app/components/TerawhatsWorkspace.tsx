@@ -6,6 +6,7 @@ import {
   Trash2, Users, X, MessageCircle, FileText, Video, BarChart3, Trash, CheckSquare,
 } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
+import { LONG_PRESS_MS } from '../../lib/gestures'
 import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
@@ -18,8 +19,6 @@ type Message = { id: string; message_id?: string; channel: string; direction: st
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
-
-const LONG_PRESS_MS = 1000
 
 const CHANNELS = [
   { id: 'whatsapp', label: 'WhatsApp' },
@@ -154,6 +153,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const [pickerQuery, setPickerQuery] = React.useState('')
   const [selectedTargets, setSelectedTargets] = React.useState<string[]>([])
+  const [pickerMenu, setPickerMenu] = React.useState<{ x: number; y: number; value: string; label: string } | null>(null)
   const [sessionId, setSessionId] = React.useState('')
   const [botId, setBotId] = React.useState('')
   const [text, setText] = React.useState('')
@@ -425,6 +425,35 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   }, [bots, botId, channel, loadContacts])
 
   const toggleTarget = (value: string) => setSelectedTargets((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
+  // Menu d'appui long (mobile) / clic droit (ordinateur) sur un contact : tout sélectionner, désélectionner ou supprimer la sélection.
+  const pickerPressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pickerPressStart = React.useRef<{ x: number; y: number } | null>(null)
+  const pickerPressTriggered = React.useRef(false)
+  const cancelPickerPress = React.useCallback(() => { if (pickerPressTimer.current) { clearTimeout(pickerPressTimer.current); pickerPressTimer.current = null } pickerPressStart.current = null }, [])
+  const openPickerMenu = (x: number, y: number, item: { value: string; label: string }) => {
+    const maxX = typeof window !== 'undefined' ? window.innerWidth - 240 : x
+    const maxY = typeof window !== 'undefined' ? window.innerHeight - 190 : y
+    setPickerMenu({ x: Math.max(8, Math.min(x, maxX)), y: Math.max(8, Math.min(y, maxY)), value: item.value, label: item.label })
+  }
+  const pickerMenuHandlers = (item: { value: string; label: string }) => ({
+    onTouchStart: (event: React.TouchEvent) => {
+      const touch = event.touches[0]; if (!touch) return
+      pickerPressTriggered.current = false; cancelPickerPress()
+      pickerPressStart.current = { x: touch.clientX, y: touch.clientY }
+      pickerPressTimer.current = setTimeout(() => { pickerPressTimer.current = null; pickerPressTriggered.current = true; openPickerMenu(touch.clientX, touch.clientY, item) }, LONG_PRESS_MS)
+    },
+    onTouchMove: (event: React.TouchEvent) => {
+      const touch = event.touches[0]; const start = pickerPressStart.current
+      if (!touch || !start) return
+      if (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10) cancelPickerPress()
+    },
+    onTouchEnd: cancelPickerPress,
+    onTouchCancel: cancelPickerPress,
+    onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); cancelPickerPress(); openPickerMenu(event.clientX, event.clientY, item) },
+    onClickCapture: (event: React.MouseEvent) => { if (pickerPressTriggered.current) { event.preventDefault(); event.stopPropagation(); pickerPressTriggered.current = false } },
+  })
+  React.useEffect(() => { if (!pickerMenu) return; const close = () => setPickerMenu(null); window.addEventListener('pointerdown', close); window.addEventListener('scroll', close, true); return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('scroll', close, true) } }, [pickerMenu])
+  React.useEffect(() => { if (!pickerOpen) setPickerMenu(null) }, [pickerOpen])
 
   const conversationKey = (item: Pick<Conversation, 'channel' | 'remote_jid'>) => `${item.channel}:${item.remote_jid}`
   const toggleConversation = (item: Conversation) => {
@@ -657,6 +686,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         ...groups.map((item) => ({ value: String(item.jid || item.id || ''), label: String(item.subject || item.name || 'Groupe'), sub: 'Groupe', group: 'Groupes' })),
       ]
     : [] as { value: string; label: string; sub: string; group: string }[]
+  const visiblePickerItems = pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value))
 
   return (
     <div className="tw-shell">
@@ -843,8 +873,8 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               {pickerQuery.trim() && ` · ${pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).length} résultat${pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).length > 1 ? 's' : ''}`}
             </p>
             <div className="tw-picker-list">
-              {pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).map((item) => (
-                <button type="button" key={`${item.group}:${item.value}`} className={`tw-picker-item${selectedTargets.includes(item.value) ? ' active' : ''}`} onClick={() => toggleTarget(item.value)}>
+              {visiblePickerItems.map((item) => (
+                <button type="button" key={`${item.group}:${item.value}`} className={`tw-picker-item${selectedTargets.includes(item.value) ? ' active' : ''}`} onClick={() => toggleTarget(item.value)} {...pickerMenuHandlers(item)}>
                   <ContactAvatar initData={initData} sessionId={sessionId} jid={item.group === 'Contacts' ? (contacts.find((entry) => entry.phone === item.value)?.jid || '') : item.value} label={item.label} small />
                   <span><strong>{item.label}</strong><small>{item.group} · {item.sub}</small></span>
                   {selectedTargets.includes(item.value) && <span className="tw-check">✓</span>}
@@ -852,6 +882,14 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               ))}
               {pickerItems.length === 0 && <p className="terawhats-empty">Aucun contact disponible.</p>}
             </div>
+            {pickerMenu && (
+              <div className="tw-context" style={{ left: pickerMenu.x, top: pickerMenu.y }} role="menu" onPointerDown={(event) => event.stopPropagation()}>
+                <button type="button" onClick={() => { setSelectedTargets((current) => Array.from(new Set([...current, ...visiblePickerItems.map((entry) => entry.value)]))); setPickerMenu(null) }}>Tout sélectionner{visiblePickerItems.length ? ` (${visiblePickerItems.length})` : ''}</button>
+
+                {selectedTargets.includes(pickerMenu.value) && <button type="button" className="danger" onClick={() => { setSelectedTargets((current) => current.filter((entry) => entry !== pickerMenu.value)); setPickerMenu(null) }}>Retirer « {pickerMenu.label} »</button>}
+                {selectedTargets.length > 0 && <button type="button" className="danger" onClick={() => { setSelectedTargets([]); setPickerMenu(null) }}>Supprimer la sélection ({selectedTargets.length})</button>}
+              </div>
+            )}
             {channel === 'telegram' && bots.length > 0 && (
               <select value={botId} onChange={(event) => setBotId(event.target.value)} aria-label="Bot Telegram">
                 {bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name || bot.username || bot.id}</option>)}

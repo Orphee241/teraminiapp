@@ -156,7 +156,7 @@ describe('Teradoc workspace catalogue', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('opens a delete confirmation after holding one saved CV for 1.5 seconds', async () => {
+  it('opens a delete confirmation after holding one saved CV for 1 second', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       if (String(input).startsWith('/api/teradoc/cv?') || String(input) === '/api/teradoc/cv') return Promise.resolve({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV à supprimer', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) } as Response)
       throw new Error(`unexpected request: ${String(input)}`)
@@ -167,7 +167,7 @@ describe('Teradoc workspace catalogue', () => {
     const row = await screen.findByRole('button', { name: /CV à supprimer/i })
 
     fireEvent.pointerDown(row)
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1550)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1050)) })
     fireEvent.pointerUp(row)
 
     expect(await screen.findByRole('dialog', { name: /supprimer ce CV/i })).toBeInTheDocument()
@@ -176,6 +176,17 @@ describe('Teradoc workspace catalogue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
     fireEvent.click(row)
     expect(await screen.findByText('CV form')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the delete confirmation on right click in desktop version', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ documents: [{ id: '11111111-1111-4111-8111-111111111111', title: 'CV clic droit', status: 'DRAFT', updated_at: '2026-01-01T00:00:00.000Z' }] }) }))
+    render(<TeradocWorkspace initData="owner-right-click" onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    const row = await screen.findByRole('button', { name: /CV clic droit/i })
+    fireEvent.contextMenu(row)
+    expect(await screen.findByRole('dialog', { name: /supprimer ce CV/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

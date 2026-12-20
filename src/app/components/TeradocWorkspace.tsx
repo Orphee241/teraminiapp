@@ -5,6 +5,7 @@ import { ArrowLeft, CheckSquare, ChevronRight, FileText, Square, Trash2, X } fro
 import { TERADOC_DOCUMENT_TYPES, type TeradocTemplateOption } from '../../modules/teradoc/document-catalog'
 import TeradocCenter from './TeradocCenter'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
+import { LONG_PRESS_MS } from '../../lib/gestures'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
@@ -141,7 +142,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       pressTimer.current = null
       suppressDocumentClick.current = true
       setDeleteConfirmationIds([document.id])
-    }, 1500)
+    }, LONG_PRESS_MS)
   }
   const cancelDocumentLongPress = () => {
     if (pressTimer.current) clearTimeout(pressTimer.current)
@@ -219,7 +220,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
           {pageDocuments.map(document => selectionMode ? <label key={document.id} className={`teradoc-document-row teradoc-document-row-selectable ${selectedDocumentIds.has(document.id) ? 'selected' : ''}`}>
             <input type="checkbox" aria-label={`Sélectionner ${document.title || 'CV sans nom'}`} checked={selectedDocumentIds.has(document.id)} onChange={() => toggleDocumentSelection(document.id)} />
             <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || 'CV sans nom'}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
-          </label> : <button type="button" key={document.id} className="teradoc-document-row" onPointerDown={() => beginDocumentLongPress(document)} onPointerUp={cancelDocumentLongPress} onPointerCancel={cancelDocumentLongPress} onPointerLeave={cancelDocumentLongPress} onContextMenu={event => event.preventDefault()} onClick={() => {
+          </label> : <button type="button" key={document.id} className="teradoc-document-row" onPointerDown={() => beginDocumentLongPress(document)} onPointerUp={cancelDocumentLongPress} onPointerCancel={cancelDocumentLongPress} onPointerLeave={cancelDocumentLongPress} onContextMenu={event => { event.preventDefault(); cancelDocumentLongPress(); suppressDocumentClick.current = true; setDeleteConfirmationIds([document.id]) }} onClick={() => {
             if (suppressDocumentClick.current) { suppressDocumentClick.current = false; return }
             documentCache.current.delete(initData); setSelectedDocumentId(document.id); setView('cv')
           }}>

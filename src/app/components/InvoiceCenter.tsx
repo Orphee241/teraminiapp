@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createActionGate } from '../../lib/action-gate'
+import { LONG_PRESS_MS } from '../../lib/gestures'
 import PdfViewer from './PdfViewer'
 import './invoice-bulk-selection.css'
 import { canPerform, type StaffRole } from '../../modules/administration/permissions'
@@ -200,7 +201,7 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     pressTimer.current = setTimeout(() => {
       suppressClick.current = true
       setMenu(document)
-    }, 550)
+    }, LONG_PRESS_MS)
   }
   const editDocument = async (document: DocumentRecord) => {
     setEditBusy(true)
