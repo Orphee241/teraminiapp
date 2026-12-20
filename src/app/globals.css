@@ -918,10 +918,11 @@ select, textarea) {
 .tw-row { display:flex; width:100%; }
 .tw-row.out { justify-content:flex-end; }
 .tw-row.in { justify-content:flex-start; }
-.tw-bubble { position:relative; width:fit-content; max-width:84%; display:flex; flex-direction:column; gap:4px; padding:11px 13px; border:0; border-radius:16px 16px 16px 5px; background:#1c222d; color:#e8ecf3; font-family:var(--font-oswald); font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
+.tw-bubble { position:relative; width:fit-content; max-width:84%; min-width:66px; display:flex; flex-direction:column; gap:4px; padding:11px 13px; border:0; border-radius:16px 16px 16px 5px; background:#1c222d; color:#e8ecf3; font-family:var(--font-oswald); font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
 .tw-bubble.out { border-radius:16px 16px 5px 16px; background:#a8234a; }
-.tw-bubble-text { display:block; padding-bottom:8px; }
-.tw-bubble footer { position:absolute; right:10px; bottom:5px; display:flex; align-items:center; gap:4px; color:#9aa3b1; font-size:8.5px; line-height:1; margin:0; }
+.tw-bubble-text { display:block; padding-bottom:10px; }
+.tw-bubble footer { position:absolute; right:10px; bottom:5px; display:flex; align-items:center; gap:4px; color:#9aa3b1; font-size:8.5px; line-height:1; margin:0; pointer-events:none; }
+.tw-bubble footer .tw-ticks { pointer-events:auto; }
 .tw-bubble footer time { letter-spacing:0; }
 .tw-bubble-delete { position:absolute; top:4px; right:4px; border:0; border-radius:50%; background:rgba(0,0,0,.35); color:#cbd2dd; cursor:pointer; padding:3px; display:grid; place-items:center; opacity:0; transition:opacity .15s; }
 .tw-bubble:hover .tw-bubble-delete, .tw-bubble:focus-within .tw-bubble-delete { opacity:1; }
@@ -1079,7 +1080,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-conversation:has(.tw-unread) .tw-conversation-copy small { color:#e8ecf3; }
 
 /* Bulle de localisation cliquable (message reçu ou envoyé). */
-.tw-location { display:flex; align-items:center; gap:9px; width:100%; padding:2px 0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.tw-location { display:flex; align-items:center; gap:9px; width:100%; padding:2px 0 12px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .tw-location-icon { flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.12); color:#e8ecf3; }
 .tw-location-copy { display:flex; flex-direction:column; gap:1px; min-width:0; }
 .tw-location-copy strong { font-size:13px; font-weight:600; color:#e8ecf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

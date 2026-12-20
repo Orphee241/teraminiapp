@@ -82,10 +82,16 @@ function MessageTicks({ status }: { status: string }) {
 function parseLocation(body: string): { lat: number; lng: number; place: string } | null {
   const [coords, ...rest] = String(body || '').split('|')
   const [latText, lngText] = coords.split(',')
-  const lat = Number(String(latText || '').trim())
-  const lng = Number(String(lngText || '').trim())
+  const latRaw = String(latText || '').trim()
+  const lngRaw = String(lngText || '').trim()
+  // Coordonnées réelles uniquement : un body vide ou un texte "Localisation" ne doit jamais
+  // devenir 0.00000, 0.00000 (Number('') === 0).
+  if (!latRaw || !lngRaw) return null
+  const lat = Number(latRaw)
+  const lng = Number(lngRaw)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  if (lat === 0 && lng === 0) return null
   return { lat, lng, place: rest.join('|').trim() }
 }
 function mapUrl(body: string): string | null {
@@ -96,6 +102,9 @@ function locationLabel(body: string): string {
   const parsed = parseLocation(body)
   if (!parsed) return 'Localisation'
   return parsed.place || `${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)}`
+}
+function locationHint(body: string): string {
+  return mapUrl(body) ? 'Ouvrir la position' : 'Position non fournie'
 }
 
 // --- Photos de profil WhatsApp (annuaire) -------------------------------------
@@ -652,7 +661,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                         {item.kind === 'location' ? (
                           <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>
                             <span className="tw-location-icon"><MapPin size={18} /></span>
-                            <span className="tw-location-copy"><strong>{locationLabel(item.body)}</strong><small>{mapUrl(item.body) ? 'Ouvrir la position' : 'Localisation'}</small></span>
+                            <span className="tw-location-copy"><strong>{locationLabel(item.body)}</strong><small>{locationHint(item.body)}</small></span>
                           </button>
                         ) : (
                           <>
