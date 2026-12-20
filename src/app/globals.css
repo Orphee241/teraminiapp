@@ -898,6 +898,8 @@ select, textarea) {
 .tw-conversation.active .tw-conversation-main, .tw-conversation-main:hover { border-color:var(--line); background:#10131b; }
 .tw-avatar { flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#1c2330; color:#dfe5ee; font-size:13px; font-weight:600; }
 .tw-avatar.small { width:28px; height:28px; font-size:12px; }
+.tw-avatar.has-photo { overflow:hidden; background:#1c2330; }
+.tw-avatar img { width:100%; height:100%; object-fit:cover; display:block; border-radius:50%; }
 .tw-conversation-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .tw-conversation-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
 .tw-conversation-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:12px; }

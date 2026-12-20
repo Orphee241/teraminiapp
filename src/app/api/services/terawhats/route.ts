@@ -58,6 +58,15 @@ export async function GET(request: NextRequest) {
       if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
     }
+    if (view === 'avatar') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      const jid = String(request.nextUrl.searchParams.get('jid') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !jid) return NextResponse.json({ error: 'Contact invalide.' }, { status: 400 })
+      try {
+        const result = await terawhats.contactAvatar(guarded.ctx, id, jid)
+        return NextResponse.json({ url: result?.url || null }, { headers: { 'cache-control': 'private, max-age=300' } })
+      } catch { return NextResponse.json({ url: null }) }
+    }
     if (view === 'unread') {
       return NextResponse.json(await terawhats.unreadCount(guarded.ctx))
     }

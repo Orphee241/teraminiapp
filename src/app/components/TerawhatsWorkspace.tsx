@@ -50,6 +50,40 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
+// --- Photos de profil WhatsApp (annuaire) -------------------------------------
+const avatarCache = new Map<string, { url: string | null; at: number }>()
+const AVATAR_TTL_MS = 10 * 60 * 1000
+
+async function fetchAvatar(initData: string, sessionId: string, jid: string): Promise<string | null> {
+  const key = `${sessionId}:${jid}`
+  const cached = avatarCache.get(key)
+  if (cached && Date.now() - cached.at < AVATAR_TTL_MS) return cached.url
+  try {
+    const response = await fetch(`/api/services/terawhats?view=avatar&session=${encodeURIComponent(sessionId)}&jid=${encodeURIComponent(jid)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
+    if (!response.ok) { avatarCache.set(key, { url: null, at: Date.now() }); return null }
+    const payload = await response.json()
+    const url = typeof payload?.url === 'string' && payload.url ? payload.url : null
+    avatarCache.set(key, { url, at: Date.now() })
+    return url
+  } catch { return null }
+}
+
+/** Avatar : photo WhatsApp si disponible, sinon initiale. */
+function ContactAvatar({ initData, sessionId, jid, label, small }: { initData: string; sessionId: string; jid: string; label: string; small?: boolean }) {
+  const [url, setUrl] = React.useState<string | null>(() => avatarCache.get(`${sessionId}:${jid}`)?.url ?? null)
+  React.useEffect(() => {
+    if (!initData || !sessionId || !jid || jid.includes('@g.us')) { setUrl(null); return }
+    let cancelled = false
+    void fetchAvatar(initData, sessionId, jid).then((value) => { if (!cancelled) setUrl(value) })
+    return () => { cancelled = true }
+  }, [initData, sessionId, jid])
+  return (
+    <span className={`tw-avatar${small ? ' small' : ''}${url ? ' has-photo' : ''}`}>
+      {url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setUrl(null)} /> : (label || '?').slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
 export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
@@ -524,7 +558,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                 <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}${selectedConversations.includes(conversationKey(item)) ? ' selected' : ''}`} onContextMenu={(event) => { if (selecting) { event.preventDefault(); event.stopPropagation(); toggleConversation(item); return } openContextMenu(event, 'conversation', item) }} {...longPressHandlers('conversation', item)}>
                   <button type="button" className="tw-conversation-main" onClick={() => handleConversationClick(item)}>
                     {selecting && <span className={`tw-checkbox${selectedConversations.includes(conversationKey(item)) ? ' checked' : ''}`} aria-hidden="true">{selectedConversations.includes(conversationKey(item)) ? '✓' : ''}</span>}
-                    <span className="tw-avatar">{(name || '?').slice(0, 1).toUpperCase()}</span>
+                    <ContactAvatar initData={initData} sessionId={sessionId} jid={item.remote_jid} label={name} />
                     <span className="tw-conversation-copy">
                       <strong>{name}</strong>
                       <small>{item.last_message || `[${item.last_kind}]`}</small>
@@ -549,6 +583,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             <>
               <header className="tw-chat-header">
                 <button type="button" className="secondary-button tw-chat-back" onClick={() => setActive(null)}><ArrowLeft size={16} /></button>
+                <ContactAvatar initData={initData} sessionId={sessionId} jid={active.remote_jid} label={displayName(active)} small />
                 <div><strong>{displayName(active)}</strong><small>{active.remote_jid.includes('@g.us') ? 'Groupe' : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`}</small></div>
               </header>
               {messageSelecting && (
@@ -664,7 +699,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             <div className="tw-picker-list">
               {pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).map((item) => (
                 <button type="button" key={`${item.group}:${item.value}`} className={`tw-picker-item${selectedTargets.includes(item.value) ? ' active' : ''}`} onClick={() => toggleTarget(item.value)}>
-                  <span className="tw-avatar small">{item.label.slice(0, 1).toUpperCase()}</span>
+                  <ContactAvatar initData={initData} sessionId={sessionId} jid={item.group === 'Contacts' ? (contacts.find((entry) => entry.phone === item.value)?.jid || '') : item.value} label={item.label} small />
                   <span><strong>{item.label}</strong><small>{item.group} · {item.sub}</small></span>
                   {selectedTargets.includes(item.value) && <span className="tw-check">✓</span>}
                 </button>
