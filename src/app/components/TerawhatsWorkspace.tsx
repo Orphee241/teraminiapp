@@ -322,9 +322,31 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         source.onmessage = (event) => {
           try {
             const parsed = JSON.parse(event.data) as { type?: string; data?: any }
-            if (parsed.type === 'presence') applyPresence(parsed.data || {})
-            else if (parsed.type === 'status') applyStatus(parsed.data || {})
-            else if (parsed.type === 'message') { applyMessage(parsed.data || {}); void refreshConversationsRef.current?.(false) }
+            const data = parsed.data || {}
+            if (parsed.type === 'presence') applyPresence(data)
+            else if (parsed.type === 'status') applyStatus(data)
+            else if (parsed.type === 'conversation') {
+              // Suppression d'une conversation ou lecture (depuis un autre appareil) : synchro immediate.
+              if (data.op === 'deleted') {
+                setConversations((current) => current.filter((entry) => !(entry.channel === data.channel && entry.remote_jid === data.remoteJid)))
+                if (active && active.channel === data.channel && active.remote_jid === data.remoteJid) { setActive(null); setMessages([]) }
+              } else if (data.op === 'read') {
+                setConversations((current) => current.map((entry) => (entry.channel === data.channel && entry.remote_jid === data.remoteJid ? { ...entry, unread: 0 } : entry)))
+              }
+              void refreshConversationsRef.current?.(true)
+            } else if (parsed.type === 'message') {
+              if (data.op === 'deleted') {
+                const rid = String(data.recordId || '')
+                if (active && (!data.remoteJid || data.remoteJid === active.remote_jid)) {
+                  setMessages((current) => current.filter((entry) => entry.id !== rid && (data.messageId ? entry.message_id !== data.messageId : true)))
+                }
+              } else if (data.op === 'edited') {
+                void refreshThreadRef.current?.()
+              } else {
+                applyMessage(data)
+              }
+              void refreshConversationsRef.current?.(true)
+            }
           } catch { /* événement illisible */ }
         }
         source.onerror = () => { /* reconnexion automatique du navigateur */ }
@@ -343,7 +365,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       void refreshThreadRef.current?.()
       void refreshPresenceRef.current?.()
     }
-    const interval = window.setInterval(tick, 30_000)
+    const interval = window.setInterval(tick, 15_000)
     document.addEventListener('visibilitychange', tick)
     return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
   }, [initData])
