@@ -7,12 +7,17 @@ import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-
 
 /** Espace de messagerie Terawhats (WhatsApp + Telegram) pour l'utilisateur connecté.
  *  Le tenant Terawhats est TOUJOURS résolu côté serveur depuis l'identité Telegram signée. */
-async function serviceContext(request: NextRequest) {
+async function serviceContext(request: NextRequest, scope: 'read' | 'write' = 'read') {
   const auth = await authenticate(request)
   if (auth.response) return { response: auth.response }
   const userId = String(auth.user?.id || '')
-  if (!takeRateLimit(`terawhats-service:${userId}`, 240, 60_000)) {
-    return { response: NextResponse.json({ error: 'Trop d’opérations rapprochées.' }, { status: 429 }) }
+  // Deux compteurs distincts : les lectures (polling, rafraîchissements après envoi) ne doivent
+  // jamais bloquer un envoi, et vice versa.
+  const allowed = scope === 'write'
+    ? takeRateLimit(`terawhats-send:${userId}`, 120, 60_000)
+    : takeRateLimit(`terawhats-read:${userId}`, 600, 60_000)
+  if (!allowed) {
+    return { response: NextResponse.json({ error: scope === 'write' ? 'Trop d’envois rapprochés. Réessayez dans quelques secondes.' : 'Trop de consultations rapprochées.' }, { status: 429, headers: { 'retry-after': '5' } }) }
   }
   // Le personnel Terainterface administre le tenant 'terainterface' (ou il a configuré les sessions).
   // Un client, lui, reste strictement dans le tenant de sa propre organisation.
@@ -93,7 +98,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const guarded = await serviceContext(request)
+  const guarded = await serviceContext(request, 'write')
   if ('response' in guarded) return guarded.response
   if (!terawhats.isConfigured()) return NextResponse.json({ error: 'Service Terawhats non configuré.' }, { status: 503 })
   try {
