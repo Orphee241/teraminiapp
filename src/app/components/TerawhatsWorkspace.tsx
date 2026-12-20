@@ -477,23 +477,14 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         await post({ action: 'message.send', id, kind: 'telegram', botId: id, chatId: selectedTargets[0], text })
       } else if (selectedTargets.length > 1) {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
-        // Envoi groupé cadencé : un destinataire à la fois, avec la pause configurée pour la session.
-        // La cadence se lit côté serveur (réglage de la session) ; la progression s'affiche dans le toast.
-        let delayMs = 3000
-        try { const pacing = await api('pacing', { session: sessionId }); delayMs = Math.max(0, Number(pacing?.delayMs ?? delayMs)) } catch { /* réglage par défaut */ }
-        let sent = 0
-        let failed = 0
-        let lastError = ''
-        for (let index = 0; index < selectedTargets.length; index += 1) {
-          const target = selectedTargets[index]
-          showToast(`Envoi ${index + 1}/${selectedTargets.length} — patientez…`, 'success')
-          try {
-            await post({ action: 'message.send', id: sessionId, to: target, kind: 'text', text })
-            sent += 1
-          } catch (cause) { failed += 1; lastError = cause instanceof Error ? cause.message : 'Envoi impossible.' }
-          if (index < selectedTargets.length - 1 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
-        }
-        showToast(failed ? `${failed} envoi(s) sur ${selectedTargets.length} ont échoué${lastError ? ` : ${lastError}` : ''}.` : `Message envoyé à ${sent} contact${sent > 1 ? 's' : ''}.`, failed ? 'error' : 'success')
+        // Envoi groupé : file native Waxum (un destinataire à la fois, pause + pause aléatoire,
+        // essais automatiques). L'interface n'attend pas la fin de la file : le serveur la lance
+        // et répond vite ; la progression continue côté Waxum même si on ferme l'écran.
+        showToast(`Envoi groupé lancé vers ${selectedTargets.length} contacts — patientez…`, 'success')
+        const result = await post({ action: 'broadcast', id: sessionId, to: selectedTargets, text })
+        const stopped = String(result?.stopped || '')
+        if (stopped) showToast(stopped, 'error')
+        else showToast(`Envoi groupé en cours vers ${Number(result?.queued || selectedTargets.length)} contacts — la file continue en arrière-plan.`, 'success')
       } else {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
         let payload: Record<string, unknown>
