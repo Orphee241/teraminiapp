@@ -1004,7 +1004,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 
 /* Terawhats sur desktop : la zone de contenu ne défile pas elle-même (seuls messages et conversations défilent). */
 @media (min-width:801px) {
-  .content:has(.tw-shell) { overflow:hidden; padding-bottom:24px; display:flex; flex-direction:column; }
+  .content:has(.tw-shell) { overflow:hidden; padding-top:0; padding-bottom:24px; display:flex; flex-direction:column; }
   .content:has(.tw-shell) > .screen { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:none; }
 }
 
@@ -1040,3 +1040,14 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-composer-row .tw-input { line-height:normal; }
 .tw-header { min-height:0; padding:0; margin:0; }
 .tw-shell { gap:10px; }
+
+
+
+/* Terawhats desktop : en-tête (logo + « Terainterface ») uniquement sur la colonne gauche,
+   le contenu central démarre à la même hauteur que le logo. */
+@media (min-width:801px) {
+  .app-shell:has(.tw-shell) { grid-template-rows:1fr; }
+  .app-shell:has(.tw-shell) .app-header { grid-column:1; grid-row:1; padding-right:18px; align-self:start; }
+  .app-shell:has(.tw-shell) .app-header .header-actions { display:none; }
+  .app-shell:has(.tw-shell) .content { grid-column:2; grid-row:1 / span 2; padding-top:calc(14px + var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)); }
+}
