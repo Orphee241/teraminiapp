@@ -50,6 +50,54 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
+/** Dernière connexion : "il y a X min" puis "1 jour", "3 jours", "une semaine", et date au-delà. */
+function lastSeenLabel(raw: string): string {
+  if (!raw) return ''
+  const stamp = /Z$|[+-]\d\d:?\d\d$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`
+  const date = new Date(stamp)
+  const time = date.getTime()
+  if (!Number.isFinite(time)) return ''
+  const diffMs = Date.now() - time
+  const minutes = Math.floor(diffMs / 60_000)
+  if (minutes < 1) return 'en ligne à l’instant'
+  if (minutes < 60) return `il y a ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `il y a ${hours} h`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'il y a 1 jour'
+  if (days < 7) return `il y a ${days} jours`
+  const day = date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Libreville' })
+  return `Dernière connexion le ${day}`
+}
+
+/** Accusés WhatsApp : un crochet (envoyé), deux gris (reçu), deux bleus (lu). */
+function MessageTicks({ status }: { status: string }) {
+  const state = String(status || '').toLowerCase()
+  if (state === 'read') return <span className="tw-ticks read" aria-label="Lu">✓✓</span>
+  if (state === 'delivered') return <span className="tw-ticks" aria-label="Reçu">✓✓</span>
+  return <span className="tw-ticks" aria-label="Envoyé">✓</span>
+}
+
+/** Localisation : "lat,lng" ou "lat,lng|lieu" → URL de carte ouverte au clic. */
+function parseLocation(body: string): { lat: number; lng: number; place: string } | null {
+  const [coords, ...rest] = String(body || '').split('|')
+  const [latText, lngText] = coords.split(',')
+  const lat = Number(String(latText || '').trim())
+  const lng = Number(String(lngText || '').trim())
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  return { lat, lng, place: rest.join('|').trim() }
+}
+function mapUrl(body: string): string | null {
+  const parsed = parseLocation(body)
+  return parsed ? `https://www.google.com/maps/search/?api=1&query=${parsed.lat},${parsed.lng}` : null
+}
+function locationLabel(body: string): string {
+  const parsed = parseLocation(body)
+  if (!parsed) return 'Localisation'
+  return parsed.place || `${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)}`
+}
+
 // --- Photos de profil WhatsApp (annuaire) -------------------------------------
 const avatarCache = new Map<string, { url: string | null; at: number }>()
 const AVATAR_TTL_MS = 10 * 60 * 1000
@@ -57,7 +105,7 @@ const AVATAR_TTL_MS = 10 * 60 * 1000
 async function fetchAvatar(initData: string, sessionId: string, jid: string): Promise<string | null> {
   const key = `${sessionId}:${jid}`
   const cached = avatarCache.get(key)
-  if (cached && Date.now() - cached.at < AVATAR_TTL_MS) return cached.url
+  if (cached && Date.now() - cached.at < (cached.url ? AVATAR_TTL_MS : 2 * 60 * 1000)) return cached.url
   try {
     const response = await fetch(`/api/services/terawhats?view=avatar&session=${encodeURIComponent(sessionId)}&jid=${encodeURIComponent(jid)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
     if (!response.ok) { avatarCache.set(key, { url: null, at: Date.now() }); return null }
@@ -102,11 +150,12 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [text, setText] = React.useState('')
   const [busy, setBusy] = React.useState('')
   const [loading, setLoading] = React.useState(true)
+  const [presence, setPresence] = React.useState<{ online: boolean; typing: boolean; lastSeen: string }>({ online: false, typing: false, lastSeen: '' })
   const [overviewLoaded, setOverviewLoaded] = React.useState(false)
   const [toast, setToast] = React.useState<Toast | null>(null)
   const [menuId, setMenuId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState('')
-  const [composer, setComposer] = React.useState<'text' | 'location' | 'poll'>('text')
+  const [composer, setComposer] = React.useState<'text' | 'poll'>('text')
   const [locating, setLocating] = React.useState(false)
   const [location, setLocation] = React.useState({ latitude: '', longitude: '', name: '' })
   const [poll, setPoll] = React.useState({ name: '', options: ['', ''] as string[] })
@@ -239,11 +288,20 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         }
       } catch { /* silencieux */ }
     }
-    const tick = () => { if (document.visibilityState === 'visible') { void silentConversations(); void silentThread() } }
+    const silentPresence = async () => {
+      if (!active || !sessionId || active.remote_jid.includes('@g.us')) { setPresence({ online: false, typing: false, lastSeen: '' }); return }
+      try {
+        const response = await fetch(`/api/services/terawhats?view=presence&session=${encodeURIComponent(sessionId)}&jid=${encodeURIComponent(active.remote_jid)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
+        if (!response.ok) return
+        const payload = await response.json()
+        setPresence({ online: Boolean(payload?.online), typing: Boolean(payload?.typing), lastSeen: String(payload?.lastSeen || '') })
+      } catch { /* silencieux */ }
+    }
+    const tick = () => { if (document.visibilityState === 'visible') { void silentConversations(); void silentThread(); void silentPresence() } }
     const interval = window.setInterval(tick, 4000)
     document.addEventListener('visibilitychange', tick)
     return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
-  }, [active, api, channel, initData])
+  }, [active, api, channel, initData, sessionId])
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 
@@ -305,22 +363,6 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   }
 
   /** Géolocalisation : l'utilisateur autorise, la position est remplie (comme WhatsApp). */
-  const locateMe = React.useCallback(() => {
-    if (!navigator.geolocation) { showToast('Géolocalisation non disponible sur cet appareil.', 'error'); setComposer('location'); return }
-    setComposer('location'); setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocation({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6), name: '' })
-        setLocating(false)
-      },
-      () => {
-        setLocating(false)
-        showToast('Autorisez la localisation pour envoyer votre position. Vous pouvez sinon saisir le lieu ci-dessous.', 'error')
-      },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
-    )
-  }, [showToast])
-
   const sendMessage = React.useCallback(async () => {
     if (channel === 'whatsapp' && noWhatsApp) { showToast('Configurez WhatsApp dans l’administration.', 'error'); return }
     if (channel === 'telegram' && noTelegram) { showToast('Configurez Telegram dans l’administration.', 'error'); return }
@@ -339,10 +381,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       } else {
         if (!sessionId) throw new Error('Sélectionnez une session WhatsApp.')
         let payload: Record<string, unknown>
-        if (composer === 'location') {
-          if (!location.latitude || !location.longitude) throw new Error('Activez la localisation pour envoyer votre position.')
-          payload = { kind: 'location', latitude: Number(location.latitude), longitude: Number(location.longitude), name: location.name }
-        } else if (composer === 'poll') {
+        if (composer === 'poll') {
           const options = poll.options.map((option) => option.trim()).filter(Boolean)
           if (!poll.name.trim()) throw new Error('Posez une question pour le sondage.')
           if (options.length < 2) throw new Error('Ajoutez au moins deux choix.')
@@ -359,7 +398,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       if (active) await openConversation(active)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Envoi impossible.', 'error') }
     finally { setBusy('') }
-  }, [active, bots, botId, channel, composer, loadConversations, loadOverview, location, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
+  }, [active, bots, botId, channel, composer, loadConversations, loadOverview, noTelegram, noWhatsApp, openConversation, poll, post, selectedTargets, sessionId, showToast, text])
 
   const sendMedia = React.useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -584,7 +623,16 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               <header className="tw-chat-header">
                 <button type="button" className="secondary-button tw-chat-back" onClick={() => setActive(null)}><ArrowLeft size={16} /></button>
                 <ContactAvatar initData={initData} sessionId={sessionId} jid={active.remote_jid} label={displayName(active)} small />
-                <div><strong>{displayName(active)}</strong><small>{active.remote_jid.includes('@g.us') ? 'Groupe' : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`}</small></div>
+                <div className="tw-chat-id">
+                  <strong>{displayName(active)}</strong>
+                  {presence.typing ? (
+                    <small className="tw-typing" aria-live="polite">en train d’écrire<span className="tw-typing-dots" aria-hidden="true"><i /><i /><i /></span></small>
+                  ) : presence.online && !active.remote_jid.includes('@g.us') ? (
+                    <small className="tw-online" aria-label="En ligne"><span className="tw-online-pill">en ligne</span><span className="tw-chat-number">+{active.remote_jid.split('@')[0].replace(/\D/g, '')}</span></small>
+                  ) : (
+                    <small>{active.remote_jid.includes('@g.us') ? 'Groupe' : (lastSeenLabel(presence.lastSeen) ? `${lastSeenLabel(presence.lastSeen)} · +${active.remote_jid.split('@')[0].replace(/\D/g, '')}` : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`)}</small>
+                  )}
+                </div>
               </header>
               {messageSelecting && (
                 <div className="tw-selection-bar">
@@ -600,9 +648,18 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (
                     <div key={item.id} className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
-                      {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
-                      {item.body && <span>{item.body}</span>}
-                      <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time><button type="button" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button></footer>
+                      {item.kind === 'location' ? (
+                        <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>
+                          <span className="tw-location-icon"><MapPin size={18} /></span>
+                          <span className="tw-location-copy"><strong>{locationLabel(item.body)}</strong><small>{mapUrl(item.body) ? 'Ouvrir la position' : 'Localisation'}</small></span>
+                        </button>
+                      ) : (
+                        <>
+                          {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
+                          {item.body && <span>{item.body}</span>}
+                        </>
+                      )}
+                      <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}<button type="button" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button></footer>
                     </div>
                   )
                 })}
@@ -629,30 +686,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               <div className="tw-composer-row">
                 <button type="button" className="tw-tool" title="Média" aria-label="Envoyer un média" onClick={() => fileInput.current?.click()} disabled={busy !== ''}><Paperclip size={18} /></button>
                 <input ref={fileInput} type="file" hidden onChange={sendMedia} />
-                <button type="button" className="tw-tool" title="Localisation" aria-label="Envoyer ma position" onClick={locateMe} disabled={busy !== '' || locating}><MapPin size={18} /></button>
                 <button type="button" className="tw-tool" title="Sondage" aria-label="Créer un sondage" onClick={() => setComposer('poll')}><BarChart3 size={18} /></button>
                 <input className="tw-input" value={text} onChange={(event) => setText(event.target.value)} placeholder="Écrire un message…" aria-label="Message" />
                 <button type="button" className="primary-button tw-send" onClick={() => void sendMessage()} disabled={busy !== ''} aria-label="Envoyer"><Send size={16} /></button>
-              </div>
-            )}
-
-            {composer === 'location' && (
-              <div className="tw-panel">
-                <div className="tw-panel-head"><strong>Votre position</strong><button type="button" className="close-button" aria-label="Fermer" onClick={() => setComposer('text')}><X size={15} /></button></div>
-                <div className="tw-map">
-                  <MapPin size={26} />
-                  <span>{locating ? 'Recherche de la position…' : location.latitude && location.longitude ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : 'Position non détectée'}</span>
-                </div>
-                <input className="tw-input" value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} placeholder="Lieu (facultatif)" aria-label="Lieu" />
-                <div className="tw-coord-row">
-                  <input className="tw-input" value={location.latitude} onChange={(event) => setLocation({ ...location, latitude: event.target.value })} placeholder="Latitude" aria-label="Latitude" inputMode="decimal" />
-                  <input className="tw-input" value={location.longitude} onChange={(event) => setLocation({ ...location, longitude: event.target.value })} placeholder="Longitude" aria-label="Longitude" inputMode="decimal" />
-                </div>
-                <div className="tw-panel-actions">
-                  <button type="button" className="secondary-button" onClick={locateMe} disabled={locating}>{locating ? 'Localisation…' : 'Utiliser ma position'}</button>
-                  <button type="button" className="primary-button" onClick={() => void sendMessage()} disabled={busy !== '' || !location.latitude || !location.longitude}><Send size={15} /> Envoyer</button>
-                </div>
-                <p className="tw-hint">Si la localisation est bloquée par votre appareil, saisissez le lieu puis les coordonnées (ex. Libreville : 0.4162, 9.4673).</p>
               </div>
             )}
 

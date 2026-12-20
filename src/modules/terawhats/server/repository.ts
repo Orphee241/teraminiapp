@@ -85,6 +85,7 @@ export const terawhats = {
   provisionWebhook: (ctx: TerawhatsContext, id: string) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/webhook`),
   logoutSession: (ctx: TerawhatsContext, id: string) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/logout`),
   sessionGroups: (ctx: TerawhatsContext, id: string) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/groups`),
+  getPresence: (ctx: TerawhatsContext, params: { session: string; jid: string }) => call(ctx, 'GET', `/presence?session=${encodeURIComponent(params.session)}&jid=${encodeURIComponent(params.jid)}`) as Promise<{ online: boolean; typing: boolean; lastSeen: string }>,
   contactAvatar: (ctx: TerawhatsContext, id: string, jid: string) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/contact-avatar?jid=${encodeURIComponent(jid)}`) as Promise<{ url: string | null }>,
   sessionContacts: (ctx: TerawhatsContext, id: string, limit = 500) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/contacts?limit=${limit}&offset=0&all=1`, { timeoutMs: 45_000 }) as Promise<{ contacts: Array<{ jid: string; phone: string; name: string }>; total: number }>,
   conversations: (ctx: TerawhatsContext, params: { channel?: string; limit?: number } = {}) => call(ctx, 'GET', `/conversations?channel=${encodeURIComponent(params.channel || '')}&limit=${params.limit || 100}`) as Promise<{ conversations: Array<{ remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number }> }>,

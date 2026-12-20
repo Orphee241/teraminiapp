@@ -1073,3 +1073,28 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-unread { min-width:20px; height:20px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:999px; background:#d71920; color:#fff; font-size:11px; font-weight:700; flex:0 0 auto; }
 .tw-conversation:has(.tw-unread) .tw-conversation-copy strong { color:#fff; }
 .tw-conversation:has(.tw-unread) .tw-conversation-copy small { color:#e8ecf3; }
+
+/* Bulle de localisation cliquable (message reçu ou envoyé). */
+.tw-location { display:flex; align-items:center; gap:9px; width:100%; padding:2px 0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.tw-location-icon { flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.12); color:#e8ecf3; }
+.tw-location-copy { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.tw-location-copy strong { font-size:13px; font-weight:600; color:#e8ecf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tw-location-copy small { font-size:11px; color:#9aa3b1; }
+.tw-bubble.out .tw-location-copy small { color:rgba(232,236,243,.75); }
+/* Mobile : pas de bouton "trois points" sur les conversations (le menu reste accessible par appui long / clic droit). */
+@media (max-width:800px) { .tw-conversation-menu { display:none; } }
+
+/* Accusés de réception / lecture (crochets WhatsApp) et présence dans l'en-tête. */
+.tw-ticks { font-size:10px; line-height:1; letter-spacing:-2px; color:#9aa3b1; }
+.tw-ticks.read { color:#4bd0ff; }
+.tw-bubble.out .tw-ticks { color:rgba(232,236,243,.6); }
+.tw-bubble.out .tw-ticks.read { color:#7fe0ff; }
+.tw-chat-id { min-width:0; }
+.tw-online { display:inline-flex; align-items:center; gap:6px; }
+.tw-online-pill { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; background:#1f9d55; color:#fff; font-size:10px; font-weight:600; line-height:1.4; }
+.tw-typing { color:#4bd0ff; font-size:11px; }
+.tw-typing-dots { display:inline-flex; gap:2px; margin-left:4px; vertical-align:middle; }
+.tw-typing-dots i { width:4px; height:4px; border-radius:50%; background:#4bd0ff; animation:tw-typing-bounce 1s infinite ease-in-out; }
+.tw-typing-dots i:nth-child(2) { animation-delay:.15s; }
+.tw-typing-dots i:nth-child(3) { animation-delay:.3s; }
+@keyframes tw-typing-bounce { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }

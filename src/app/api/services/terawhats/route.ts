@@ -58,6 +58,13 @@ export async function GET(request: NextRequest) {
       if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
     }
+    if (view === 'presence') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      const jid = String(request.nextUrl.searchParams.get('jid') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !jid) return NextResponse.json({ error: 'Contact invalide.' }, { status: 400 })
+      try { return NextResponse.json(await terawhats.getPresence(guarded.ctx, { session: id, jid })) }
+      catch { return NextResponse.json({ online: false, typing: false, lastSeen: '' }) }
+    }
     if (view === 'avatar') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       const jid = String(request.nextUrl.searchParams.get('jid') || '')
