@@ -295,6 +295,43 @@ export default function HomePage() {
     return () => { cancelled = true; window.clearInterval(interval); document.removeEventListener('visibilitychange', loadUnread) }
   }, [initData])
 
+  // Suivi global des envois groupes Terawhats (bannière persistante + toast de fin),
+  // visible partout dans l'application même hors de Terawhats.
+  const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; sent: number; total: number; failed: number; status: string } | null>(null)
+  const announcedBroadcasts = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!initData) return
+    let cancelled = false
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const response = await fetch('/api/services/terawhats?view=broadcasts&limit=3', { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
+        if (!response.ok) return
+        const payload = await response.json()
+        const list = Array.isArray(payload?.broadcasts) ? payload.broadcasts : []
+        if (cancelled) return
+        const running = list.find((item: { status: string }) => ['pending', 'running'].includes(String(item.status)))
+        setActiveBroadcast(running ? { id: String(running.id), sent: Number(running.sent || 0), total: Number(running.total || 0), failed: Number(running.failed || 0), status: String(running.status) } : null)
+        // Toast de fin (une seule fois par envoi) même si on est sur un autre service.
+        for (const item of list) {
+          const id = String(item.id || '')
+          const terminal = ['completed', 'completed_with_failures', 'cancelled', 'failed'].includes(String(item.status))
+          if (!id || !terminal || announcedBroadcasts.current.has(id)) continue
+          announcedBroadcasts.current.add(id)
+          const failed = Number(item.failed || 0)
+          const sent = Number(item.sent || 0)
+          const total = Number(item.total || 0)
+          setMessageKind(failed > 0 ? 'error' : 'success')
+          setMessage(failed > 0 ? `Envoi groupe : ${sent}/${total} envoye(s), ${failed} echec(s).` : `Tous les messages ont ete envoyes (${sent || total}/${total || sent}).`)
+        }
+      } catch { /* silencieux */ }
+    }
+    void check()
+    const interval = window.setInterval(check, activeBroadcast ? 3000 : 8000)
+    document.addEventListener('visibilitychange', check)
+    return () => { cancelled = true; window.clearInterval(interval); document.removeEventListener('visibilitychange', check) }
+  }, [initData, activeBroadcast])
+
   const openTerawhatsFromBadge = () => { setTab('services'); setTerawhatsOpen(true); window.localStorage.setItem('terainterface-tab', 'services') }
 
   useEffect(() => {
@@ -501,6 +538,7 @@ export default function HomePage() {
 
   return <main className="app-shell">
     <header className="app-header"><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Terainterface</h1></div><div className="header-actions">{terawhatsUnread > 0 && <button className="window-action header-unread" type="button" title={`${terawhatsUnread} message${terawhatsUnread > 1 ? 's' : ''} non lu${terawhatsUnread > 1 ? 's' : ''} dans Terawhats`} aria-label="Messages non lus dans Terawhats" onClick={openTerawhatsFromBadge}><MessageCircle size={18} /><span className="unread-dot">{terawhatsUnread > 99 ? '99+' : terawhatsUnread}</span></button>}{desktopTelegram && <button className="window-action" type="button" title={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} aria-label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}</div></header>
+    {activeBroadcast && <button type="button" className="broadcast-banner" onClick={openTerawhatsFromBadge} aria-live="polite"><span className="broadcast-banner-dot" />Envoi groupe en cours — {activeBroadcast.sent}/{activeBroadcast.total} envoyes{activeBroadcast.failed > 0 ? ` · ${activeBroadcast.failed} echec(s)` : ''}</button>}
     <div className="content">
       {tab === 'accueil' && <section className="screen"><h2 className="hero-title">Bienvenue</h2><p className="lead">Gérez vos services depuis un seul espace.</p><div className="home-grid"><HomeCard icon={ShoppingBag} title="Services" text="Découvrir nos solutions et accompagnements." onClick={() => navigate('services')} /><HomeCard icon={MessageCircle} title="Michelle" text="Discuter directement avec notre assistante." onClick={() => { setChatMessages(previous => previous.length ? previous : []); setMichelleOpen(true) }} /></div><div className="info-strip"><span className="strip-icon"><FileText size={18} /></span><span><strong>Des documents professionnels</strong><small>Créez vos devis et factures en quelques secondes.</small></span></div></section>}
       {tab === 'services' && (terawhatsOpen ? <section className="screen"><TerawhatsWorkspace initData={initData} onClose={() => setTerawhatsOpen(false)} onBackHandlerChange={registerTerawhatsBackHandler} /></section> : teradocOpen ? <section className="screen"><TeradocWorkspace initData={initData} onClose={closeTeradoc} onBackHandlerChange={registerTeradocBackHandler} /></section> : <section className="screen"><h2 className="section-title">Services</h2><p className="lead compact">Découvrez tous les services de Terainterface.</p><div className="service-list">{services.filter(service => !service.documentKind).map(service => { const Icon = service.icon; return <button className="service-card" key={service.label} onClick={() => onServiceClick(service)}><span className="service-icon"><Icon size={20} />{service.label === 'Terawhats' && terawhatsUnread > 0 && <span className="unread-dot">{terawhatsUnread > 99 ? '99+' : terawhatsUnread}</span>}</span><span className="service-copy"><strong>{service.label}</strong><small>{service.description}</small></span><span className="chevron">›</span></button> })}<button className="service-card" onClick={() => navigate('facture')}><span className="service-icon"><FileText size={20} /></span><span className="service-copy"><strong>Teradef</strong><small>Créer et retrouver vos devis et factures générés.</small></span><span className="chevron">›</span></button></div></section>)}

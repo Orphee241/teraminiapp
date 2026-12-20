@@ -1105,3 +1105,9 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-typing-dots i:nth-child(2) { animation-delay:.15s; }
 .tw-typing-dots i:nth-child(3) { animation-delay:.3s; }
 @keyframes tw-typing-bounce { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }
+
+/* Bannière persistante des envois groupés Terawhats (visible dans toute l'application). */
+.broadcast-banner { position:fixed; top:calc(var(--telegram-top-inset) + 52px); left:50%; transform:translateX(-50%); z-index:60; display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:#1b1319; color:#f7d7e2; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+.broadcast-banner-dot { width:8px; height:8px; border-radius:50%; background:var(--pink); animation:broadcast-pulse 1.4s ease-in-out infinite; }
+@keyframes broadcast-pulse { 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.4; transform:scale(.8); } }
+@media (min-width:900px) { .broadcast-banner { top:76px; } }

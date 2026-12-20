@@ -63,6 +63,10 @@ export async function GET(request: NextRequest) {
       if (!channel || !remoteJid) return NextResponse.json({ error: 'Conversation invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.conversationMessages(guarded.ctx, { channel, remoteJid }))
     }
+    if (view === 'broadcasts') {
+      const limit = Number(request.nextUrl.searchParams.get('limit') || 5)
+      return NextResponse.json(await terawhats.listBroadcasts(guarded.ctx, Number.isFinite(limit) ? limit : 5))
+    }
     if (view === 'pacing') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })

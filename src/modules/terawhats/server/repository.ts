@@ -97,6 +97,7 @@ export const terawhats = {
   editMessage: (ctx: TerawhatsContext, id: string, text: string) => call(ctx, 'POST', '/messages/edit', { body: { id, text } }),
   deleteMessageFor: (ctx: TerawhatsContext, id: string, scope: 'everyone' | 'me') => call(ctx, 'POST', '/messages/delete', { body: { id, scope } }),
   broadcastWhatsApp: (ctx: TerawhatsContext, id: string, body: { to: string[]; text: string }) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/broadcast`, { body, timeoutMs: 60_000 }) as Promise<{ results: Array<{ to: string; ok: boolean; message_id?: string; error?: string }> }>,
+  listBroadcasts: (ctx: TerawhatsContext, limit = 5) => call(ctx, 'GET', `/broadcasts?limit=${limit}`) as Promise<{ broadcasts: Array<{ id: string; session_id: string; job_id: string; total: number; sent: number; failed: number; status: string; created_at: string; updated_at: string }> }>,
   pacingSettings: (ctx: TerawhatsContext, id: string) => call(ctx, 'GET', `/sessions/${encodeURIComponent(id)}/pacing`) as Promise<{ delayMs: number; dailyQuota: number; sentToday: number; remainingToday: number }>,
   setPacingSettings: (ctx: TerawhatsContext, id: string, body: { delayMs?: number; dailyQuota?: number }) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/pacing`, { body }) as Promise<{ delayMs: number; dailyQuota: number; sentToday: number; remainingToday: number }>,
   sendWhatsApp: (ctx: TerawhatsContext, id: string, body: Record<string, unknown>) => call(ctx, 'POST', `/sessions/${encodeURIComponent(id)}/messages`, { body, timeoutMs: 30_000 }),
