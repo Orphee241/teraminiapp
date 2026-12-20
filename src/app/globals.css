@@ -1060,3 +1060,5 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 /* Spinner rouge centré pour les panneaux d'administration des services. */
 .admin-loading-center { display:grid; place-items:center; min-height:180px; padding:24px; }
 .admin-loading-center .secure-loading-spinner { --spinner-color:#d42e5b; }
+
+.tw-picker-count { margin:0; padding:0 12px 6px; color:var(--muted); font-size:12px; }

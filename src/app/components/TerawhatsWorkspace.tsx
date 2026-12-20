@@ -606,6 +606,11 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
               </select>
             )}
             <div className="tw-search"><Search size={15} /><input value={pickerQuery} onChange={(event) => setPickerQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
+            <p className="tw-picker-count" role="status">
+              {channel === 'whatsapp' ? `${contacts.length} contact${contacts.length > 1 ? 's' : ''}` : ''}
+              {channel === 'whatsapp' && groups.length > 0 ? ` · ${groups.length} groupe${groups.length > 1 ? 's' : ''}` : ''}
+              {pickerQuery.trim() && ` · ${pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).length} résultat${pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).length > 1 ? 's' : ''}`}
+            </p>
             <div className="tw-picker-list">
               {pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value)).map((item) => (
                 <button type="button" key={`${item.group}:${item.value}`} className={`tw-picker-item${selectedTargets.includes(item.value) ? ' active' : ''}`} onClick={() => toggleTarget(item.value)}>
