@@ -1072,6 +1072,8 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-picker-count { margin:0; padding:0 12px 6px; color:var(--muted); font-size:12px; }
 
 /* Badges de notification (non-lus) : conversation Terawhats, service, onglet, en-tête. */
+/* Desktop : pas de bulle de non-lus dans l'en-tête (elle recouvre le titre Terainterface). */
+@media (min-width:900px) { .header-unread { display:none; } }
 .unread-dot { position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; padding:0 4px; display:inline-flex; align-items:center; justify-content:center; border-radius:999px; background:#d71920; color:#fff; font-size:10px; font-weight:700; line-height:1; font-family:system-ui, sans-serif; box-shadow:0 0 0 2px #0e1117; }
 .service-icon, .nav-icon, .header-unread { position:relative; }
 .nav-icon { display:inline-flex; }

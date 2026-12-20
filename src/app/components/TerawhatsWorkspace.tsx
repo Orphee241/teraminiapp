@@ -14,7 +14,7 @@ type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (han
 type Session = { id: string; name?: string; phone_number?: string; status?: string; is_logged_in?: boolean }
 type Bot = { id: string; name?: string; username?: string; bot_id?: string; enabled?: boolean }
 type Conversation = { remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number; unread?: number }
-type Message = { id: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; edited?: boolean; created_at: string }
+type Message = { id: string; message_id?: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; edited?: boolean; created_at: string }
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -252,6 +252,11 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     return jid.split('@')[0].replace(/\D/g, '')
   }
 
+  // Références aux rafraîchissements pour le flux temps réel (évite de recréer l'EventSource).
+  const refreshThreadRef = React.useRef<(() => Promise<void>) | null>(null)
+  const refreshConversationsRef = React.useRef<((silent: boolean) => Promise<void>) | null>(null)
+  const refreshPresenceRef = React.useRef<(() => Promise<void>) | null>(null)
+
   const openConversation = React.useCallback(async (item: Conversation) => {
     setActive(item)
     const target = targetOf(item)
@@ -274,30 +279,97 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     if (target) { restoreRef.current = true; void openConversation(target) }
   }, [conversations, initData, openConversation, savedTw])
 
-  // Temps réel : tant que Terawhats est ouvert et la page visible, on rafraîchit
-  // les conversations et le fil ouvert sans action de l'utilisateur (comme WhatsApp).
+  // Temps réel : flux SSE (messages, accusés de lecture, présence) relayé de Terawhats.
+  // Les événements arrivent instantanément ; un rafraîchissement doux de secours reste
+  // déclenché à chaque événement et toutes les 30 s si le flux est coupé.
+  const eventsRef = React.useRef<EventSource | null>(null)
   React.useEffect(() => {
     if (!initData) return
-    const silentConversations = async () => {
-      try {
-        const data = await api('conversations', { channel })
-        if (Array.isArray(data?.conversations)) setConversations(data.conversations)
-      } catch { /* silencieux */ }
+    let closed = false
+    const applyMessage = (payload: { direction?: string; kind?: string; body?: string; remoteJid?: string; channel?: string }) => {
+      if (!active) return
+      if (payload.remoteJid && payload.remoteJid !== active.remote_jid) return
+      if (payload.channel && payload.channel !== active.channel) return
+      void refreshThreadRef.current?.()
     }
-    const silentThread = async () => {
+    const applyStatus = (payload: { messageIds?: string[]; status?: string; remoteJid?: string }) => {
+      const ids = Array.isArray(payload.messageIds) ? payload.messageIds : []
+      const status = String(payload.status || '')
+      if (!ids.length || !status) return
+      const rank: Record<string, number> = { sent: 0, delivered: 1, read: 2 }
+      setMessages((current) => {
+        let changed = false
+        const next = current.map((entry) => {
+          if (!ids.includes(entry.id) && !ids.includes(entry.message_id || '')) return entry
+          if ((rank[status] ?? 0) > (rank[String(entry.status || '')] ?? -1)) { changed = true; return { ...entry, status } }
+          return entry
+        })
+        return changed ? next : current
+      })
+    }
+    const applyPresence = (payload: { jid?: string; online?: boolean; typing?: boolean; lastSeen?: string; channel?: string; sessionId?: string }) => {
+      if (!active || !payload.jid) return
+      if (payload.jid !== active.remote_jid) return
+      if (payload.channel && payload.channel !== active.channel) return
+      if (payload.sessionId && sessionId && String(payload.sessionId).toLowerCase() !== String(sessionId).toLowerCase()) return
+      setPresence({ online: Boolean(payload.online), typing: Boolean(payload.typing), lastSeen: String(payload.lastSeen || '') })
+    }
+    const connect = () => {
+      if (closed) return
+      try {
+        const source = new EventSource('/api/services/terawhats/events')
+        eventsRef.current = source
+        source.onmessage = (event) => {
+          try {
+            const parsed = JSON.parse(event.data) as { type?: string; data?: any }
+            if (parsed.type === 'presence') applyPresence(parsed.data || {})
+            else if (parsed.type === 'status') applyStatus(parsed.data || {})
+            else if (parsed.type === 'message') { applyMessage(parsed.data || {}); void refreshConversationsRef.current?.(false) }
+          } catch { /* événement illisible */ }
+        }
+        source.onerror = () => { /* reconnexion automatique du navigateur */ }
+      } catch { /* navigateur sans EventSource */ }
+    }
+    connect()
+    return () => { closed = true; eventsRef.current?.close(); eventsRef.current = null }
+  }, [active, initData, sessionId])
+
+  // Secours : rafraîchissement doux toutes les 30 s (et au retour d'onglet) si le flux arrive en retard.
+  React.useEffect(() => {
+    if (!initData) return
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      void refreshConversationsRef.current?.(true)
+      void refreshThreadRef.current?.()
+      void refreshPresenceRef.current?.()
+    }
+    const interval = window.setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
+  }, [initData])
+
+  // Fonctions de rafraîchissement exposées au flux SSE (sans polling agressif).
+  React.useEffect(() => {
+    refreshThreadRef.current = async () => {
       if (!active) return
       try {
         const data = await api('thread', { channel: active.channel, remote_jid: active.remote_jid })
         if (Array.isArray(data?.messages)) {
           setMessages((current) => {
-            const next = data.messages
-            if (current.length === next.length && current.every((entry, index) => entry.id === next[index]?.id && entry.body === next[index]?.body)) return current
-            return next
+            const next = data.messages as Message[]
+            const same = current.length === next.length && current.every((entry, index) => entry.id === next[index]?.id && entry.body === next[index]?.body && entry.status === next[index]?.status)
+            return same ? current : next
           })
         }
       } catch { /* silencieux */ }
     }
-    const silentPresence = async () => {
+    refreshConversationsRef.current = async (silent: boolean) => {
+      try {
+        const data = await api('conversations', { channel })
+        if (Array.isArray(data?.conversations)) setConversations(data.conversations)
+      } catch (cause) { if (!silent) showToast(cause instanceof Error ? cause.message : 'Conversations indisponibles.', 'error') }
+    }
+    refreshPresenceRef.current = async () => {
       if (!active || !sessionId || active.remote_jid.includes('@g.us')) { setPresence({ online: false, typing: false, lastSeen: '' }); return }
       try {
         const response = await fetch(`/api/services/terawhats?view=presence&session=${encodeURIComponent(sessionId)}&jid=${encodeURIComponent(active.remote_jid)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
@@ -306,11 +378,10 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         setPresence({ online: Boolean(payload?.online), typing: Boolean(payload?.typing), lastSeen: String(payload?.lastSeen || '') })
       } catch { /* silencieux */ }
     }
-    const tick = () => { if (document.visibilityState === 'visible') { void silentConversations(); void silentThread(); void silentPresence() } }
-    const interval = window.setInterval(tick, 4000)
-    document.addEventListener('visibilitychange', tick)
-    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
-  }, [active, api, channel, initData, sessionId])
+    // Au changement de conversation : charge tout de suite (pas d'attente du prochain tick).
+    void refreshThreadRef.current?.()
+    void refreshPresenceRef.current?.()
+  }, [active, api, channel, initData, sessionId, showToast])
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 
