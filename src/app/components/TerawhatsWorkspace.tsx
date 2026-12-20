@@ -419,7 +419,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     return () => onBackHandlerChange?.(null)
   }, [active, composer, contextMenu, dialog, messageSelecting, onBackHandlerChange, pickerOpen, selecting])
 
-  if (loading) return <div className="tw-shell"><p className="terawhats-empty">Chargement…</p></div>
+  if (loading) return <div className="tw-shell tw-loading" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" style={{ '--spinner-color': '#d42e5b' } as React.CSSProperties} aria-hidden="true" /></div>
 
   const filteredConversations = conversations.filter((item) => searchMatch(search, displayName(item), item.remote_jid, item.last_message, item.title))
   const pickerItems = channel === 'whatsapp'

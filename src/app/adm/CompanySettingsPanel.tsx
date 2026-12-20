@@ -70,7 +70,7 @@ export default function CompanySettingsPanel({ initData }: { initData: string })
   const modifiedKeys = settings.filter(item => (draft[item.key] ?? item.value) !== item.value).map(item => item.key)
   async function saveAll() { const snapshot = { ...draft }; for (const key of modifiedKeys) { await save(key, true, snapshot[key]) } setMessage('Changements enregistrés. Michelle les utilise immédiatement.') }
 
-  if (loading) return <section className="admin-panel"><p className="form-message">Chargement des paramètres…</p></section>
+  if (loading) return <section className="admin-panel"><div className="admin-loading-center" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" style={{ '--spinner-color': '#d42e5b' } as React.CSSProperties} aria-hidden="true" /></div></section>
 
   return <section className="admin-panel company-settings-panel"><div className="panel-heading"><div><h3>Informations utilisées par Michelle</h3></div><span>{settings.length}</span></div><p className="company-settings-hint">Ces données alimentent Michelle (services, tarifs, coordonnées) et les documents. Les modifications sont immédiates, sans redéploiement.</p>
     <button type="button" className="primary-button company-settings-save-all" disabled={savingKey !== null || !modifiedKeys.length} onClick={() => void saveAll()}>Enregistrer tous les changements{modifiedKeys.length ? ` (${modifiedKeys.length})` : ''}</button>

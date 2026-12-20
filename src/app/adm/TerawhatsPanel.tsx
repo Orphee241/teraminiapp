@@ -130,7 +130,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
 
   useEffect(() => stopQrRefresh, [stopQrRefresh])
 
-  if (loading) return <section className="admin-panel"><div className="panel-heading"><h3>Terawhats</h3></div><p className="terawhats-loading"><Loader2 size={18} className="spin" /> Chargement…</p></section>
+  if (loading) return <section className="admin-panel"><div className="panel-heading"><h3>Terawhats</h3></div><div className="admin-loading-center" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" style={{ '--spinner-color': '#d42e5b' } as React.CSSProperties} aria-hidden="true" /></div></section>
 
   return <section className="admin-panel terawhats-panel">
     <div className="terawhats-toolbar"><button type="button" className="secondary-button" onClick={() => void load()}><RefreshCw size={15} /> Rafraîchir</button></div>
