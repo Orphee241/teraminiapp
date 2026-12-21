@@ -167,3 +167,45 @@ describe('Lettres Teradoc — espaces et retours à la ligne comptés comme des 
     expect(first && second && Math.abs((first.y - second.y) - 2 * 16.15)).toBeLessThan(0.1)
   })
 })
+
+describe('Lettres Teradoc — destinataire : retour à la ligne à la marge droite', () => {
+  const base = { templateId: 'job-application' as const, title: 'Demande d’emploi', city: 'Ntoum', subject: 'Demande d’emploi', body: 'Madame, Monsieur,\n\nJe vous écris pour un poste passionnant.', signatureName: 'NOM' }
+  const render = (recipient: string) => {
+    const pdf = renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom\nAdresse', recipient }))
+    const start = pdf.indexOf(Buffer.from('stream\n')); const end = pdf.indexOf(Buffer.from('\nendstream'), start)
+    const stream = pdf.subarray(start, end).toString('latin1').replace(/\\([0-7]{3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+    return Array.from(stream.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm \(((?:[^()\\]|\\.)*)\) Tj/g)).map(match => ({ x: Number(match[1]), y: Number(match[2]), text: match[3].replace(/\\([()])/g, '$1') }))
+  }
+  // Largeur mesurée avec les métriques réelles embarquées (Tinos 13 pt) : on vérifie par les coordonnées du PDF.
+  it('replie une ligne trop longue sous « Monsieur » sans jamais dépasser la marge droite', () => {
+    const rows = render('A\nMonsieur le Directeur Général du Budget et de la fonction publique du Gabon et des Finances\nSociété')
+    expect(rows.find(row => row.text === 'A')?.x).toBe(456.82)
+    // Les lignes du destinataire commencent toutes à 327,6 pt ; la longue est repliée en plusieurs lignes.
+    const block = rows.filter(row => row.x === 327.6)
+    const wrapped = block.slice(0, block.length - 1) // la dernière ligne « à 327,6 » est « Société » ici
+    expect(wrapped.length).toBeGreaterThanOrEqual(2)
+    expect(wrapped.map(row => row.text).join('').replace(/\s+/g, ' ').trim()).toBe('Monsieur le Directeur Général du Budget et de la fonction publique du Gabon et des Finances')
+    expect(block[block.length - 1].text).toBe('Société')
+    // Aucun fragment ne reproduit la ligne entière : elle est bien repliée.
+    expect(rows.some(row => row.text.includes('du Gabon et des Finances') && row.text.startsWith('Monsieur'))).toBe(false)
+  })
+
+  it('« A Monsieur… » sur une seule ligne : le A reste à sa place et le texte reprend en dessous', () => {
+    const rows = render('A Monsieur le Directeur Général du Budget et de la fonction publique\nSociété')
+    const a = rows.find(row => row.text === 'A')
+    expect(a?.x).toBe(456.82)
+    const monsieur = rows.find(row => row.text.startsWith('Monsieur'))
+    expect(monsieur?.x).toBe(327.6)
+    const nextLine = rows.filter(row => row.x === 327.6).sort((l, r) => r.y - l.y)
+    expect(nextLine[0].text.startsWith('Monsieur')).toBe(true)
+    // Le texte n'est pas dupliqué : « A » n'apparaît qu'une seule fois.
+    expect(rows.filter(row => row.text.includes('A Monsieur') || row.text === 'A').length).toBe(1)
+  })
+
+  it('le modèle de référence n’est pas modifié (A à 456,82 et lignes à 327,6)', () => {
+    const rows = render('A\nMonsieur le Directeur générale de la\nSociété que j’aime')
+    expect(rows.find(row => row.text === 'A')?.x).toBe(456.82)
+    expect(rows.find(row => row.text === 'Monsieur le Directeur générale de la')?.x).toBe(327.6)
+    expect(rows.find(row => row.text.startsWith('Société que'))?.x).toBe(327.6)
+  })
+})

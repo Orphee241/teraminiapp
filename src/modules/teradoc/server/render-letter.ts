@@ -157,7 +157,6 @@ export function parseRuns(value: string): Run[] {
   return runs
 }
 
-const runText = (runs: Run[]) => runs.map(run => run.text).join('')
 const wrapRuns = (runs: Run[], width: number, size: number) => {
   const lines: Run[][] = [[]]
   const current = () => lines[lines.length - 1]
@@ -272,26 +271,36 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
     const recipientLines = lines(letter.recipient)
     const MODEL_RECIPIENT_X = 327.6
     const MODEL_FIRST_LINE_X = 456.82
+    // La largeur disponible du bloc destinataire s'arrête à la marge droite (524,52 pt) :
+    // toute ligne plus longue revient à la ligne suivante.
+    const RECIPIENT_RIGHT_X = PAGE_WIDTH - MARGIN_X
+    const recipientWidth = RECIPIENT_RIGHT_X - MODEL_RECIPIENT_X
     const firstNonEmpty = recipientLines.findIndex(line => line.trim().length > 0)
+    const emitRecipientLine = (text: string, x: number, width: number) => {
+      for (const wrapped of wrapRuns([{ text, bold: false, italic: false }], width, FONT_SIZE)) {
+        ensure(LEADING)
+        const joined = wrapped.map(run => run.text).join('')
+        push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(joined)}) Tj ET`)
+        y -= LEADING
+      }
+    }
     recipientLines.forEach((line, index) => {
       if (!line.trim()) { ensure(LEADING); y -= LEADING; return }
-      if (index === firstNonEmpty) {
-        const runs: Run[] = [{ text: line, bold: false, italic: false }]
+      if (index === firstNonEmpty && (line.trim() === 'A' || /^A\b/.test(line))) {
+        // « A » à l'emplacement exact du modèle (x = 456,82 pt). Le reste éventuel de la ligne
+        // poursuit en dessous, aligné comme les autres lignes (x = 327,6 pt), sans dépasser la marge.
+        const trimmed = line.trim()
+        // Le « A » est posé seul à l'emplacement du modèle ; tout le texte qui le suit sur la même
+        // ligne saisie (ex. « A Monsieur le Directeur… ») reprend en dessous, aligné sur les autres
+        // lignes du destinataire, et se replie à la marge droite si nécessaire.
         ensure(LEADING)
-        let x = MODEL_FIRST_LINE_X
-        if (runText(runs) === 'A' || /^A\b/.test(line)) {
-          push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${MODEL_FIRST_LINE_X.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(line)}) Tj ET`)
-          x = MODEL_FIRST_LINE_X + measureRuns(runs, FONT_SIZE)
-        } else {
-          emitRuns(runs, y, 'right')
-        }
-        void x
+        push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${MODEL_FIRST_LINE_X.toFixed(2)} ${y.toFixed(2)} Tm (A) Tj ET`)
         y -= LEADING
+        const rest = trimmed === 'A' ? '' : trimmed.slice(1).trimStart()
+        if (rest) emitRecipientLine(rest, MODEL_RECIPIENT_X, recipientWidth)
         return
       }
-      ensure(LEADING)
-      push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${MODEL_RECIPIENT_X.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(line)}) Tj ET`)
-      y -= LEADING
+      emitRecipientLine(line, MODEL_RECIPIENT_X, recipientWidth)
     })
     y -= 32.1
   }
