@@ -103,3 +103,67 @@ describe('Lettres Teradoc — retours à la ligne et position du « A »', () =>
     expect(stream).not.toMatch(/1 0 0 1 456\.82 [\d.]+ Tm \(Monsieur/)
   })
 })
+
+describe('Lettres Teradoc — espaces et retours à la ligne comptés comme des caractères', () => {
+  const base = {
+    templateId: 'internship-application' as const, title: 'Demande de stage', city: 'Ntoum',
+    subject: 'Demande de stage', body: 'Madame, Monsieur,\n\nJe vous écris pour un stage.', signatureName: 'NOM',
+  }
+  const decodedStream = (pdf: Buffer) => {
+    const start = pdf.indexOf(Buffer.from('stream\n', 'latin1'))
+    const end = pdf.indexOf(Buffer.from('\nendstream', 'latin1'), start)
+    return pdf.subarray(start, end).toString('latin1').replace(/\\([0-7]{3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+  }
+  const lines = (pdf: Buffer) => Array.from(decodedStream(pdf).matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm \(((?:[^()\\]|\\.)*)\) Tj/g))
+    .map(match => ({ x: Number(match[1]), y: Number(match[2]), text: match[3].replace(/\\([()])/g, '$1') }))
+
+  it('un espace de plus décale le mot de la largeur exacte de cet espace (comme une lettre)', () => {
+    const one = lines(renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom Prénom', recipient: 'Monsieur' })))
+    const many = lines(renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom    Prénom', recipient: 'Monsieur' })))
+    const textOf = (rows: { text: string }[]) => rows.find(row => row.text.includes('Pr'))!.text
+    expect(textOf(one)).toBe('Nom Prénom')
+    expect(textOf(many)).toBe('Nom    Prénom')
+    // Deux lignes distinctes pour le même destinataire (« Monsieur ») : même position, mais le texte conserve les espaces.
+    const oneRecipient = one.find(row => row.text === 'Monsieur')
+    const manyRecipient = many.find(row => row.text === 'Monsieur')
+    expect(oneRecipient?.x).toBe(manyRecipient?.x)
+    // Espaces en début de ligne : le texte est émis avec ces espaces (décalage à droite dans le rendu).
+    const indented = lines(renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom', recipient: 'Monsieur', body: '  Texte décalé\nFin de phrase assez longue' })))
+    expect(indented.some(row => row.text === '  Texte décalé')).toBe(true)
+  })
+
+  it('chaque retour à la ligne crée exactement une ligne du même interligne ; une ligne vide décale le bloc', () => {
+    const height = 16.15
+    const yOf = (body: string) => {
+      const rows = lines(renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom', recipient: 'Monsieur', body })))
+      return { first: rows.find(row => row.text.startsWith('Ligne un'))?.y, last: rows.find(row => row.text.startsWith('Ligne quatre'))?.y }
+    }
+    const compact = yOf('Ligne un\nLigne deux\nLigne trois\nLigne quatre')
+    const spaced = yOf('Ligne un\n\n\nLigne quatre')
+    expect(compact.first! - compact.last!).toBeCloseTo(3 * height, 1)
+    expect(spaced.first! - spaced.last!).toBeCloseTo(3 * height, 1)
+
+    const withBlanks = yOf('Ligne un\n\n\n\nLigne quatre')
+    expect(withBlanks.first! - withBlanks.last!).toBeCloseTo(4 * height, 1)
+  })
+
+  it('conserve les espaces et lignes vides de tous les champs après validation', () => {
+    const letter = sanitizeTeradocLetter({
+      ...base,
+      sender: 'NOM Prénom\n\n\nAdresse\n\n  email@x.com',
+      recipient: '  A\n\n  Monsieur le Directeur',
+      subject: '  Stage   de\n\nfin d’année ',
+      signatureName: 'NOM Prénom\n\nSignature',
+    })
+    expect(letter.sender).toBe('NOM Prénom\n\n\nAdresse\n\n  email@x.com')
+    expect(letter.recipient).toBe('  A\n\n  Monsieur le Directeur')
+    expect(letter.subject).toBe('  Stage   de\n\nfin d’année ')
+    expect(letter.signatureName).toBe('NOM Prénom\n\nSignature')
+    const rows = lines(renderLetterPdf(letter))
+    // Signature multi-lignes : « NOM PRÉNOM » puis « SIGNATURE » une ligne plus bas.
+    const first = rows.find(row => row.text === 'NOM PRÉNOM' && row.x > 300)
+    const second = rows.find(row => row.text === 'SIGNATURE')
+    // Une ligne vide saisie entre les deux lignes de signature crée un interligne supplémentaire.
+    expect(first && second && Math.abs((first.y - second.y) - 2 * 16.15)).toBeLessThan(0.1)
+  })
+})

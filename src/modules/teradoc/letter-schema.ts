@@ -25,7 +25,10 @@ export class LetterValidationError extends Error {
   constructor(field: keyof TeradocLetter, message: string) { super(message); this.field = field }
 }
 
-const clean = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max) : ''
+// Chaque espace et chaque saut de ligne saisi est un caractère du document :
+// on retire uniquement les caractères de contrôle, sans supprimer aucun espace,
+// saut de ligne ou ligne vide voulu par l'utilisateur.
+const clean = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max) : ''
 
 export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new LetterValidationError('body', 'Données de la lettre invalides.')

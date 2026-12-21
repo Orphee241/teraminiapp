@@ -170,19 +170,24 @@ const wrapRuns = (runs: Run[], width: number, size: number) => {
   }
   const newLine = () => { lines.push([]); used = 0 }
   for (const run of runs) {
+    // Découpage en tokens (mot / suites d'espaces) : chaque espace saisi est un caractère qui
+    // décale le texte vers la droite, exactement comme une lettre.
     const pieces = run.text.split(/(\s+)/).filter(piece => piece.length > 0)
-    for (const piece of pieces) {
-      const space = !piece.trim()
-      const pieceWidth = measureRuns([{ ...run, text: piece }], size)
-      if (space) {
-        if (!current().length) continue
-        if (used + pieceWidth <= width + epsilon) { append(run, piece); used += pieceWidth }
+    for (const rawPiece of pieces) {
+      if (!rawPiece.trim()) {
+        // Chaque espace avance le curseur ; s'il dépasse la ligne, il passe à la ligne suivante.
+        for (const character of Array.from(rawPiece).filter(c => c !== '\n')) {
+          const charWidth = measureRuns([{ ...run, text: character }], size)
+          if (used + charWidth > width + epsilon && current().length) newLine()
+          append(run, character); used += charWidth
+        }
         continue
       }
-      if (used + pieceWidth <= width + epsilon) { append(run, piece); used += pieceWidth; continue }
+      const pieceWidth = measureRuns([{ ...run, text: rawPiece }], size)
+      if (used + pieceWidth <= width + epsilon) { append(run, rawPiece); used += pieceWidth; continue }
       if (current().length) newLine()
       // Mot trop long pour une ligne complète : coupe caractère par caractère.
-      let rest = piece
+      let rest = rawPiece
       while (rest) {
         let take = ''
         for (const character of rest) {
@@ -224,11 +229,10 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
 
   // Chaque retour à la ligne saisi dans un champ produit une ligne correspondante dans le document
   // (une ligne vide = un espace vertical, ce qui permet d'aérer librement chaque bloc).
-  const lines = (value: string) => value.replace(/\r/g, '').split('\n').map(line => line.trimEnd())
+  const lines = (value: string) => value.replace(/\r\n?/g, '\n').split('\n')
   const emitBlankLines = (count: number) => { for (let i = 0; i < count; i++) { ensure(LEADING); y -= LEADING } }
   const emitFieldLines = (value: string, align: 'left' | 'right' = 'left', linkLast = false) => {
     const source = lines(value)
-    while (source.length && !source[source.length - 1].trim()) source.pop()
     const lastNonEmpty = source.reduce((index, line, current) => line.trim() ? current : index, -1)
     source.forEach((line, index) => {
       if (!line.trim()) { ensure(LEADING); y -= LEADING; return }
@@ -238,9 +242,12 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
         const wrappedBaseline = y
         emitLine(wrapped, y, align)
         if (isLink) {
-          const width = measureRuns(wrapped, FONT_SIZE)
-          const startX = align === 'right' ? PAGE_WIDTH - MARGIN_X - width : MARGIN_X
-          push(`0.02 0.39 0.76 RG 0.65 w ${startX.toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} m ${(startX + width + 0.6).toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} l S`)
+          const fullWidth = measureRuns(wrapped, FONT_SIZE)
+          const leadingText = wrapped.map(run => run.text).join('').match(/^\s*/)?.[0] || ''
+          const indent = measureRuns([{ text: leadingText, bold: false, italic: false }], FONT_SIZE)
+          const trimmedWidth = fullWidth - indent - measureRuns([{ text: (wrapped.map(run => run.text).join('').match(/\s*$/) || [''])[0], bold: false, italic: false }], FONT_SIZE)
+          const startX = align === 'right' ? PAGE_WIDTH - MARGIN_X - fullWidth + indent : MARGIN_X + indent
+          push(`0.02 0.39 0.76 RG 0.65 w ${startX.toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} m ${(startX + trimmedWidth + 0.6).toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} l S`)
         }
       }
       void baseline
@@ -263,7 +270,6 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   //    et les lignes suivantes démarrent au même x que sur le modèle (327,6 pt), alignées à gauche.
   if (letter.recipient.trim()) {
     const recipientLines = lines(letter.recipient)
-    while (recipientLines.length && !recipientLines[recipientLines.length - 1].trim()) recipientLines.pop()
     const MODEL_RECIPIENT_X = 327.6
     const MODEL_FIRST_LINE_X = 456.82
     const firstNonEmpty = recipientLines.findIndex(line => line.trim().length > 0)
@@ -304,20 +310,22 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
 
   // 4. Corps : chaque ligne saisie est une ligne ; une ligne vide crée un espace vertical.
   const bodyLines = lines(letter.body)
-  while (bodyLines.length && !bodyLines[bodyLines.length - 1].trim()) bodyLines.pop()
   for (const line of bodyLines) {
     if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
     for (const lineRuns of wrapRuns(parseRuns(line), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
   }
 
-  // 5. Nom de signature en bas à droite (lignes de signature saisies respectées).
-  const signatureName = (letter.signatureName || letter.title || '').replace(/\r/g, '').trim().toUpperCase()
-  if (signatureName) {
-    const signatureLines = signatureName.split('\n').map(line => line.trim()).filter(Boolean)
+  // 5. Nom de signature en bas à droite (lignes, espaces et lignes vides saisis respectés).
+  const rawSignature = (letter.signatureName || letter.title || '').replace(/\r\n?/g, '\n')
+  if (rawSignature.trim()) {
+    const signatureLines = rawSignature.split('\n').map(line => line.toUpperCase())
     y -= 40.3
     const needed = signatureLines.length * LEADING
     if (y - needed < BOTTOM_Y) { y = BOTTOM_Y + needed }
-    for (const line of signatureLines) emitLine([{ text: line, bold: false, italic: false }], y, 'right')
+    for (const line of signatureLines) {
+      if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
+      for (const lineRuns of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y, 'right')
+    }
   }
 
   // Documentation PDF : polices TrueType embarquées (Tinos = métriques Times New Roman).

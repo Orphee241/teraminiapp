@@ -540,7 +540,7 @@ button { cursor:pointer; }
 .teradoc-form-card input,.teradoc-form-card textarea { width:100%; padding:11px 12px; color:#fff; border:1px solid var(--line); border-radius:6px; outline:none; background:#0c0f15; font:inherit; font-size:15px; }
 .teradoc-form-card input[type="month"] { width:100%; max-width:100%; min-width:0; box-sizing:border-box; }
 .teradoc-date-fields input[type="month"] { display:block; -webkit-appearance:none; appearance:none; inline-size:100%; min-inline-size:0; max-inline-size:100%; width:100%; min-width:0; max-width:100%; height:42px; min-height:42px; padding:0 12px; box-sizing:border-box; }
-.teradoc-form-card textarea { resize:vertical; }
+.teradoc-form-card textarea { resize:vertical; white-space:pre-wrap; }
 .teradoc-form-card input:focus,.teradoc-form-card textarea:focus { border-color:#f06a8b; box-shadow:0 0 0 3px rgba(240,106,139,.12); }
 .teradoc-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:12px; margin-top:16px; }
 .teradoc-actions .primary-button,.teradoc-actions .teradoc-previous { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; min-width:0; min-height:44px; margin:0; }
