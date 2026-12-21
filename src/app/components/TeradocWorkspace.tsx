@@ -119,7 +119,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     return () => { active = false }
   }, [navigationReady, view, initData, documentRefreshKey])
 
-  if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring" aria-label="Teradoc" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
+  if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring teradoc-loading-screen" aria-label="Teradoc" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
   if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
   if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onClose={() => { documentCache.current.delete(initData); setView('catalog'); setDocumentRefreshKey(value => value + 1) }} />
 
@@ -203,14 +203,14 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   return <section className="teradoc-workspace" aria-label="Teradoc">
     <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
-      <div><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez un document professionnel en quelques étapes, directement depuis l’application.</p></div>
+      <div><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez vos documents professionnels en quelques étapes.</p></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
     <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">
       <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos brouillons et versions enregistrées</small></span><ChevronRight size={17} /></button>
     </div>
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">
-      {documentsBusy ? <p className="teradoc-document-archive-loading teradoc-loading-center" role="status" aria-live="polite" aria-busy="true"><span className="inline-spinner" aria-hidden="true" /><span>Chargement des documents</span></p> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
+      {documentsBusy ? <div className="teradoc-document-archive-loading teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement des documents" /></div> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
         <div className="teradoc-archive-toolbar" aria-label="Sélection des documents">
           {selectionMode ? <>
             <span aria-live="polite">{selectedDocumentIds.size} sélectionné{selectedDocumentIds.size === 1 ? '' : 's'}</span>
@@ -243,6 +243,6 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     {catalogPageCount > 1 && <nav className="teradoc-pagination" aria-label="Pagination des modèles"><button type="button" aria-label="Page précédente" onClick={() => setCatalogPage(page => Math.max(1, page - 1))} disabled={catalogPage === 1}>Précédente</button><span aria-live="polite">Page {catalogPage} sur {catalogPageCount}</span><button type="button" aria-label="Page suivante" onClick={() => setCatalogPage(page => Math.min(catalogPageCount, page + 1))} disabled={catalogPage === catalogPageCount}>Suivante</button></nav>}
     </>}
     {deleteConfirmationIds.length > 0 && <div className="detail-backdrop confirm-backdrop" onMouseDown={cancelDeleteConfirmation}><section className="confirm-sheet confirm-sheet-compact" role="dialog" aria-modal="true" aria-labelledby="teradoc-delete-title" aria-label={deleteConfirmationIds.length === 1 ? 'Supprimer ce document' : `Supprimer ${deleteConfirmationIds.length} documents`} onMouseDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') cancelDeleteConfirmation() }} tabIndex={-1}><button type="button" className="teradoc-delete-close" aria-label="Fermer" disabled={deleteBusy} onClick={cancelDeleteConfirmation}><X size={18} /></button><h2 id="teradoc-delete-title">{deleteConfirmationIds.length === 1 ? (confirmedDocuments[0]?.document_type === 'letter' ? 'Supprimer cette lettre ?' : 'Supprimer ce CV ?') : `Supprimer ${deleteConfirmationIds.length} document${deleteConfirmationIds.length > 1 ? 's' : ''} ?`}</h2><p>{deleteConfirmationIds.length === 1 ? <>Cette suppression est définitive : <strong>{confirmedDocuments[0]?.title || 'Document sans nom'}</strong> sera retiré de vos documents.</> : <>Cette suppression est définitive pour les {deleteConfirmationIds.length} documents sélectionnés.</>}</p>{deleteConfirmationIds.length > 1 && <ul className="teradoc-delete-preview">{confirmedDocuments.slice(0, 4).map(document => <li key={document.id}>{document.title || 'CV sans nom'}</li>)}{confirmedDocuments.length > 4 && <li>et {confirmedDocuments.length - 4} autres…</li>}</ul>}<div className="confirm-actions"><button type="button" className="secondary-button" disabled={deleteBusy} onClick={cancelDeleteConfirmation}>Garder</button><button type="button" className="danger-button" disabled={deleteBusy} onClick={() => void deleteConfirmedDocuments()}>{deleteBusy ? 'Suppression…' : 'Confirmer la suppression'}</button></div></section></div>}
-    {notice && <p className="teradoc-inline-notice notification-surface" role="status">{notice}</p>}
+    {notice && <div className="toast notification-surface" role="status" aria-live="polite">{notice}</div>}
   </section>
 }

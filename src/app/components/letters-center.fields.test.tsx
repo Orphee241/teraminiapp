@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LettersCenter from './LettersCenter'
@@ -79,5 +80,42 @@ describe('Formulaire de lettre — espaces et retours à la ligne', () => {
     const call = fetchMock.mock.calls.find(call => String(call[0]) === '/api/teradoc/letters')!
     const sent = JSON.parse(String(call[1]?.body)) as { subject: string }
     expect(sent.subject).toBe('  Stage   de\n\nfin d’année ')
+  })
+})
+
+describe('Lettres Teradoc — bouton pleine largeur et notifications en bas à droite', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('place le bouton d’enregistrement sur toute la largeur en bas du formulaire', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    const button = screen.getByRole('button', { name: /Enregistrer la lettre/i })
+    const actions = button.closest('.teradoc-actions')
+    expect(actions?.classList.contains('teradoc-actions--full')).toBe(true)
+    const css = fs.readFileSync('/opt/data/workspace/teraminiapp-b2/src/app/globals.css', 'utf8')
+    expect(css).toMatch(/\.teradoc-actions--full\s*\{\s*grid-template-columns:\s*minmax\(0,1fr\)/)
+    expect(css).toMatch(/\.teradoc-actions \.primary-button[^}]*width:100%/)
+  })
+
+  it('affiche le succès et l’erreur comme un toast (position fixe en bas à droite), pas dans le formulaire', async () => {
+    const { fetchMock } = setup()
+    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer la lettre/i }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]) === '/api/teradoc/letters')).toBe(true))
+    const toast = await screen.findByText('Lettre enregistrée.')
+    expect(toast.classList.contains('toast')).toBe(true)
+    expect(toast.classList.contains('notification-surface')).toBe(true)
+    expect(toast.closest('.teradoc-form-card')).toBeNull()
+    expect(toast.closest('.teradoc-actions')).toBeNull()
+
+    // Erreur serveur : même surface toast.
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response(JSON.stringify({ error: 'Lettre refusée.' }), { status: 400, headers: { 'content-type': 'application/json' } })))
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer la lettre/i }))
+    const error = await screen.findByText('Lettre refusée.')
+    expect(error.classList.contains('toast')).toBe(true)
+    expect(error.getAttribute('role')).toBe('alert')
+
+    const css = fs.readFileSync('/opt/data/workspace/teraminiapp-b2/src/app/globals.css', 'utf8')
+    expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed[^}]*right:\s*16px[^}]*bottom:\s*\d+px[^}]*left:\s*auto/)
   })
 })

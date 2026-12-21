@@ -31,6 +31,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   const [form, setForm] = React.useState<LetterForm>(() => { const { fullName } = telegramSender(initData); return { ...emptyFor(LETTER_TEMPLATES[0]), sender: fullName, signatureName: fullName } })
   const [restoring, setRestoring] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
+  const savedLetterRef = React.useRef('')
   const [message, setMessage] = React.useState('')
   const [messageKind, setMessageKind] = React.useState<'success' | 'error'>('success')
   const [previewBytes, setPreviewBytes] = React.useState<Uint8Array | null>(null)
@@ -43,7 +44,11 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   React.useEffect(() => { if (!message) return; const timer = window.setTimeout(() => setMessage(''), NOTIFICATION_DISMISS_MS); return () => window.clearTimeout(timer) }, [message])
 
   // Reprise : brouillon local (même utilisateur) ou lettre existante du serveur.
+  // Une lettre que ce formulaire vient d'enregistrer lui-même ne doit pas être rechargée :
+  // ce rechargement écrasait la saisie en cours (les espaces tapés juste après l'enregistrement
+  // disparaissaient) et affichait un écran de chargement inutile.
   React.useEffect(() => {
+    if (initialLetterId && savedLetterRef.current === initialLetterId) return
     if (!initialLetterId) {
       const saved = readTeradocSession<LetterForm>(initData, 'letter-form')
       if (saved && findLetterTemplate(saved.templateId)) {
@@ -130,7 +135,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
       const data = await response.json().catch(() => ({})) as { error?: string; document?: { id?: string } }
       if (!response.ok) { setMessageKind('error'); setMessage(data.error || 'Impossible de sauvegarder la lettre.'); return }
       const savedId = String(data.document?.id || letterId || '')
-      if (savedId) { setLetterId(savedId); onLetterSaved?.(savedId) }
+      if (savedId) { savedLetterRef.current = savedId; setLetterId(savedId); onLetterSaved?.(savedId) }
       setMessageKind('success'); setMessage('Lettre enregistrée.')
     } catch { setMessageKind('error'); setMessage('Impossible de sauvegarder la lettre.') }
     finally { setBusy(false) }
@@ -149,7 +154,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
       const saveData = await saveResponse.json().catch(() => ({})) as { error?: string; document?: { id?: string } }
       if (!saveResponse.ok || !saveData.document?.id) throw new Error(saveData.error || 'Impossible de préparer le téléchargement de la lettre.')
       const savedId = String(saveData.document.id)
-      if (savedId !== letterId) { setLetterId(savedId); onLetterSaved?.(savedId) }
+      if (savedId !== letterId) { savedLetterRef.current = savedId; setLetterId(savedId); onLetterSaved?.(savedId) }
       const webApp = (window as Window & { Telegram?: { WebApp?: Pick<TelegramWindow, 'downloadFile'> } }).Telegram?.WebApp
       if (webApp?.downloadFile) {
         const response = await fetch(`/api/teradoc/letters/${encodeURIComponent(savedId)}/pdf`, { method: 'POST', headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
@@ -193,8 +198,8 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   return <section className="teradoc-center teradoc-letters" aria-label="Nouvelle lettre">
     <button type="button" className="back-link" onClick={() => { if (letterId) onClose(); else { setLetterId(''); setScreen('templates') } }}><ArrowLeft size={17} /> {letterId ? 'Retour à Teradoc' : 'Retour aux modèles'}</button>
     <div className="teradoc-heading"><div><h2 className="section-title">{letterId ? 'Modifier votre lettre' : 'Nouvelle lettre'}</h2><p className="lead compact">{template.name} — {template.hint}</p></div><span className="teradoc-mark"><FileText size={22} /></span></div>
-    {restoring ? <p className="teradoc-loading-center" role="status"><span className="inline-spinner" aria-hidden="true" /><span>Chargement de la lettre</span></p> : <>
-      <div className="teradoc-live-preview" aria-label="Prévisualisation de la lettre"><div className="teradoc-live-preview-head"><span>PRÉVISUALISATION A4</span><small>Le PDF affiché est exactement celui qui sera téléchargé.</small></div><div className="teradoc-preview-stage" aria-busy={previewStatus === 'loading'}>{previewBytes && previewStatus === 'ready' ? <PdfViewer key={previewVersion} src={`teradoc-letter:${previewVersion}`} title="Aperçu réel de la lettre au format A4" initData={initData} pdfData={previewBytes} hideDownload pageBleed mobileAction={<button className="teradoc-preview-download" type="button" onClick={() => void downloadPdf()} disabled={previewStatus !== 'ready' || downloadBusy}><Download size={16} />{downloadBusy ? 'Préparation…' : 'Télécharger la lettre'}</button>} /> : <div className={`teradoc-preview-placeholder ${previewStatus === 'error' ? 'error' : ''}`.trim()} role="status">{previewStatus === 'error' ? previewMessage : 'Génération de votre lettre…'}</div>}</div></div>
+    {restoring ? <div className="teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement de la lettre" /></div> : <>
+      <div className="teradoc-live-preview" aria-label="Prévisualisation de la lettre"><div className="teradoc-live-preview-head"><span>PRÉVISUALISATION A4</span><small>Le PDF affiché est exactement celui qui sera téléchargé.</small></div><div className="teradoc-preview-stage" aria-busy={previewStatus === 'loading'}>{previewBytes && previewStatus === 'ready' ? <PdfViewer key={previewVersion} src={`teradoc-letter:${previewVersion}`} title="Aperçu réel de la lettre au format A4" initData={initData} pdfData={previewBytes} hideDownload pageBleed mobileAction={<button className="teradoc-preview-download" type="button" onClick={() => void downloadPdf()} disabled={previewStatus !== 'ready' || downloadBusy}><Download size={16} />{downloadBusy ? 'Préparation…' : 'Télécharger la lettre'}</button>} /> : previewStatus === 'error' ? <div className="teradoc-preview-placeholder error" role="status">{previewMessage}</div> : <div className="teradoc-preview-placeholder" role="status" aria-busy="true"><span className="secure-loading-spinner" aria-label="Génération de votre lettre" /></div>}</div></div>
       <div className="teradoc-form-card">
         <div className="teradoc-section-title"><h3>Contenu de la lettre</h3><small>Les champs entre crochets sont à remplacer.</small></div>
         <div className="teradoc-form-grid">
@@ -208,7 +213,8 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
         <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>
-      <div className="teradoc-actions"><button className="primary-button" type="button" disabled={busy} onClick={() => void save()}><Save size={17} />{busy ? 'Enregistrement…' : 'Enregistrer la lettre'}</button>{message && <p className={`form-message notification-surface ${messageKind}`.trim()} role="status">{message}</p>}</div>
+      <div className="teradoc-actions teradoc-actions--full"><button className="primary-button" type="button" disabled={busy} onClick={() => void save()}><Save size={17} />{busy ? 'Enregistrement…' : 'Enregistrer la lettre'}</button></div>
+      {message && <div className={`toast notification-surface ${messageKind}`.trim()} role={messageKind === 'error' ? 'alert' : 'status'} aria-live={messageKind === 'error' ? 'assertive' : 'polite'}>{message}</div>}
     </>}
   </section>
 }

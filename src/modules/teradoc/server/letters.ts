@@ -32,15 +32,15 @@ export async function createLetterDraft(ownerId: string, input: unknown) {
   await ensureSchema()
   const id = crypto.randomUUID(); const now = new Date().toISOString()
   await query('INSERT INTO teradoc_documents (id,owner_telegram_id,document_type,template_id,title,payload_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
-    [id, ownerId, 'letter', letter.templateId, letter.title, JSON.stringify(letter), 'DRAFT', now, now])
-  return { id, owner_telegram_id: ownerId, document_type: 'letter', template_id: letter.templateId, title: letter.title, status: 'DRAFT', created_at: now, updated_at: now }
+    [id, ownerId, 'letter', letter.templateId, letter.title, JSON.stringify(letter), 'GENERATED', now, now])
+  return { id, owner_telegram_id: ownerId, document_type: 'letter', template_id: letter.templateId, title: letter.title, status: 'GENERATED', created_at: now, updated_at: now }
 }
 
 export async function updateLetterDraft(ownerId: string, id: string, input: unknown) {
   const letter = sanitizeTeradocLetter(input)
   await ensureSchema()
   const now = new Date().toISOString()
-  const rows = await query('UPDATE teradoc_documents SET template_id=?,title=?,payload_json=?,updated_at=? WHERE id=? AND owner_telegram_id=? AND document_type=? RETURNING id',
+  const rows = await query("UPDATE teradoc_documents SET template_id=?,title=?,payload_json=?,status='GENERATED',updated_at=? WHERE id=? AND owner_telegram_id=? AND document_type=? RETURNING id",
     [letter.templateId, letter.title, JSON.stringify(letter), now, id, ownerId, 'letter'])
   if (!rows[0]) return null
   return getLetterDocument(ownerId, id)
