@@ -216,7 +216,7 @@ describe('Teradoc CV draft lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: /étape suivante/i }))
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
-    expect(await screen.findByText('Brouillon enregistré.')).toBeInTheDocument()
+    expect(await screen.findByText('CV enregistré.')).toBeInTheDocument()
   })
 
   it('does not require an education institution when saving a draft', async () => {
@@ -232,7 +232,7 @@ describe('Teradoc CV draft lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer le brouillon/i }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/teradoc/cv', expect.objectContaining({ method: 'POST' })))
-    expect(await screen.findByText('Brouillon enregistré.')).toBeInTheDocument()
+    expect(await screen.findByText('CV enregistré.')).toBeInTheDocument()
   })
 
   it('names the exact fields that must be completed when draft validation fails', async () => {

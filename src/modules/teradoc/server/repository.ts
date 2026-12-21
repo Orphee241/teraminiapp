@@ -30,15 +30,15 @@ export async function createCvDraft(ownerId: string, input: unknown) {
   const cv = sanitizeTeradocCv(input)
   await ensureTeradocSchema()
   const id = crypto.randomUUID(); const now = new Date().toISOString()
-  await query('INSERT INTO teradoc_documents (id,owner_telegram_id,document_type,template_id,title,payload_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?, ?,?)', [id, ownerId, 'cv', cv.templateId, cv.fullName, JSON.stringify(cv), 'DRAFT', now, now])
-  return { id, owner_telegram_id: ownerId, document_type: 'cv', template_id: cv.templateId, title: cv.fullName, status: 'DRAFT', created_at: now, updated_at: now }
+  await query('INSERT INTO teradoc_documents (id,owner_telegram_id,document_type,template_id,title,payload_json,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?, ?,?)', [id, ownerId, 'cv', cv.templateId, cv.fullName, JSON.stringify(cv), 'GENERATED', now, now])
+  return { id, owner_telegram_id: ownerId, document_type: 'cv', template_id: cv.templateId, title: cv.fullName, status: 'GENERATED', created_at: now, updated_at: now }
 }
 
 export async function updateCvDraft(ownerId: string, id: string, input: unknown) {
   const cv = sanitizeTeradocCv(input)
   await ensureTeradocSchema()
   const now = new Date().toISOString()
-  const rows = await query('UPDATE teradoc_documents SET template_id=?,title=?,payload_json=?,updated_at=? WHERE id=? AND owner_telegram_id=? AND document_type=? RETURNING id', [cv.templateId, cv.fullName, JSON.stringify(cv), now, id, ownerId, 'cv'])
+  const rows = await query("UPDATE teradoc_documents SET template_id=?,title=?,payload_json=?,status='GENERATED',updated_at=? WHERE id=? AND owner_telegram_id=? AND document_type=? RETURNING id", [cv.templateId, cv.fullName, JSON.stringify(cv), now, id, ownerId, 'cv'])
   if (!rows[0]) return null
   return getCvDocument(ownerId, id)
 }

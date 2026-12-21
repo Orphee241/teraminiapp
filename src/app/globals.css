@@ -590,6 +590,7 @@ button { cursor:pointer; }
 .teradoc-loading-center { display:flex; align-items:center; justify-content:center; gap:10px; }
 .teradoc-loading-screen { display:flex; align-items:center; justify-content:center; min-height:calc(100dvh - 190px); width:100%; }
 .teradoc-loading-screen .secure-loading-spinner { --spinner-color:#d42e5b; }
+.teradoc-restore-error { display:grid; gap:12px; justify-items:center; padding:24px 16px; color:#f7b9c6; text-align:center; }
 .teradoc-document-group { overflow:hidden; border:1px solid var(--line); border-radius:6px; background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025)); }
 .teradoc-document-row { display:flex; align-items:center; gap:10px; width:100%; min-width:0; min-height:76px; padding:12px 14px; color:#f7f8fa; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:left; }
 .teradoc-document-row:last-child { border-bottom:0; }

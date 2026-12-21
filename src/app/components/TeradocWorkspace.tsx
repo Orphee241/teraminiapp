@@ -207,7 +207,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
     <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">
-      <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos brouillons et versions enregistrées</small></span><ChevronRight size={17} /></button>
+      <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos documents enregistrés</small></span><ChevronRight size={17} /></button>
     </div>
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">
       {documentsBusy ? <div className="teradoc-document-archive-loading teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement des documents" /></div> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
@@ -222,12 +222,12 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
         <div className="teradoc-document-group" role="group" aria-label={`Documents ${pageStart + 1} à ${Math.min(pageStart + documentsPerPage, documents.length)}`}>
           {pageDocuments.map(document => selectionMode ? <label key={document.id} className={`teradoc-document-row teradoc-document-row-selectable ${selectedDocumentIds.has(document.id) ? 'selected' : ''}`}>
             <input type="checkbox" aria-label={`Sélectionner ${document.title || 'CV sans nom'}`} checked={selectedDocumentIds.has(document.id)} onChange={() => toggleDocumentSelection(document.id)} />
-            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
+            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>Généré · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
           </label> : <button type="button" key={document.id} className="teradoc-document-row" onPointerDown={() => beginDocumentLongPress(document)} onPointerUp={cancelDocumentLongPress} onPointerCancel={cancelDocumentLongPress} onPointerLeave={cancelDocumentLongPress} onContextMenu={event => { event.preventDefault(); cancelDocumentLongPress(); suppressDocumentClick.current = true; setDeleteConfirmationIds([document.id]) }} onClick={() => {
             if (suppressDocumentClick.current) { suppressDocumentClick.current = false; return }
             documentCache.current.delete(initData); setSelectedDocumentId(document.id); setView(document.document_type === 'letter' ? 'letters' : 'cv')
           }}>
-            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>{!selectionMode && <ChevronRight size={19} />}
+            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>Généré · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>{!selectionMode && <ChevronRight size={19} />}
           </button>)}
         </div>
         {pageCount > 1 && <nav className="teradoc-pagination" aria-label="Pagination des documents"><button type="button" aria-label="Page précédente" onClick={() => setDocumentsPage(page => Math.max(1, page - 1))} disabled={currentDocumentsPage === 1}>Précédente</button><span aria-live="polite">Page {currentDocumentsPage} sur {pageCount}</span><button type="button" aria-label="Page suivante" onClick={() => setDocumentsPage(page => Math.min(pageCount, page + 1))} disabled={currentDocumentsPage === pageCount}>Suivante</button></nav>}

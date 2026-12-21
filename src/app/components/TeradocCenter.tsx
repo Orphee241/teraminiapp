@@ -251,7 +251,7 @@ export default function TeradocCenter({ initData, onClose, documentId: initialDo
       setServerFieldErrors({})
       if (data.document?.id) { const savedId = String(data.document.id); setDocumentId(savedId); onDocumentSaved?.(savedId) }
       setMessageKind('success')
-      setMessage('Brouillon enregistré.')
+      setMessage('CV enregistré.')
     } catch (error) { setMessageKind('error'); setMessage(error instanceof Error ? error.message : 'Impossible de sauvegarder le CV.') } finally { setBusy(false) }
   }
 

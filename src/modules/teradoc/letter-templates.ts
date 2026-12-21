@@ -12,22 +12,22 @@ export type LetterTemplate = {
   hint: string
 }
 
-const PLACEHOLDER_NAME = '[Nom & Prénom (+ signature si possible)]'
+const PLACEHOLDER_NAME = 'Nom et prénom'
 
 export const LETTER_TEMPLATES: readonly LetterTemplate[] = [
   {
     id: 'motivation',
     name: 'Lettre de motivation',
     description: 'Candidature spontanée ou en réponse à une offre.',
-    subject: 'Candidature au poste de [intitulé du poste]',
+    subject: 'Candidature au poste proposé',
     hint: 'Personnalisez l’entreprise et le poste visé pour sortir du modèle.',
     body: `Madame, Monsieur,
 
-Actuellement [étudiant(e) en niveau/filière à établissement / en démarche de perfectionnement professionnel], je me permets de vous soumettre ma candidature au poste de *[intitulé du poste]* au sein de votre équipe à compter du *[date de début]*.
+Actuellement en formation dans mon domaine de compétence, je me permets de vous soumettre ma candidature au poste proposé au sein de votre équipe, à compter de la date que vous souhaiteriez retenir.
 
-Votre entreprise a particulièrement retenu mon attention pour **[élément concret : activité, projet, positionnement]**. Intégrer *[Nom de l'entreprise]* représenterait pour moi une opportunité concrète d'apporter mon appui sur **[2 ou 3 missions clés : ex. développement web, administration système, production audiovisuelle, gestion/comptabilité]** tout en renforçant mes compétences sur le terrain.
+Votre entreprise a particulièrement retenu mon attention pour son activité et son positionnement. Intégrer votre structure représenterait pour moi une opportunité concrète d'apporter mon appui sur les missions clés du poste tout en renforçant mes compétences sur le terrain.
 
-Au cours de mon parcours, j'ai développé une bonne maîtrise de *[outils, langages ou compétences principales]* ainsi qu'un sens de l'organisation et de l'autonomie qui me permettent de m'adapter rapidement aux contraintes de production et aux délais.
+Au cours de mon parcours, j'ai développé une bonne maîtrise des outils et compétences requis ainsi qu'un sens de l'organisation et de l'autonomie qui me permettent de m'adapter rapidement aux contraintes de production et aux délais.
 
 Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae.
 
@@ -41,11 +41,11 @@ Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distin
     hint: 'Précisez le type de contrat et la disponibilité.',
     body: `Madame, Monsieur,
 
-Je me permets de vous soumettre ma candidature au poste de *[intitulé du poste]* au sein de votre entreprise à compter du *[date de disponibilité]*.
+Je me permets de vous soumettre ma candidature au poste proposé au sein de votre entreprise, à compter de la date de disponibilité que vous souhaiteriez retenir.
 
-Votre structure a particulièrement retenu mon attention pour **[élément concret : activité, projet, positionnement]**. Intégrer *[Nom de l'entreprise]* représenterait pour moi une opportunité concrète d'apporter mon appui sur **[2 ou 3 missions clés]** tout en mettant à profit mes compétences sur le terrain.
+Votre structure a particulièrement retenu mon attention pour son activité et son positionnement. Intégrer votre équipe représenterait pour moi une opportunité concrète d'apporter mon appui sur les missions clés du poste tout en mettant à profit mes compétences sur le terrain.
 
-Au cours de mon parcours, j'ai développé une bonne maîtrise de *[outils, compétences principales]* ainsi qu'un sens des responsabilités et du travail en équipe qui me permettent de m'adapter rapidement aux exigences de la fonction.
+Au cours de mon parcours, j'ai développé une bonne maîtrise des outils et compétences requis ainsi qu'un sens des responsabilités et du travail en équipe qui me permettent de m'adapter rapidement aux exigences de la fonction.
 
 Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae.
 
@@ -59,13 +59,13 @@ Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distin
     hint: 'Indiquez la durée du stage et le cadre scolaire.',
     body: `Madame, Monsieur,
 
-Actuellement [étudiant(e) en niveau/filière à établissement / en démarche de perfectionnement professionnel], je me permets de vous soumettre ma candidature pour un stage au sein de votre équipe à compter du *[date de début]*, pour une durée de *[durée, ex. : 3 mois]*.
+Actuellement en formation dans mon domaine de compétence, je me permets de vous soumettre ma candidature pour un stage au sein de votre équipe, à compter de la date que vous souhaiteriez retenir, pour la durée qui conviendra à votre organisation.
 
-Votre entreprise a particulièrement retenu mon attention pour **[élément concret : activité, projet, positionnement]**. Intégrer *[Nom de l'entreprise]* représenterait pour moi une opportunité concrète d'apporter mon appui sur **[2 ou 3 missions clés : ex. développement web, administration système, production audiovisuelle, gestion/comptabilité]** tout en renforçant mes compétences sur le terrain.
+Votre entreprise a particulièrement retenu mon attention pour son activité et son positionnement. Intégrer votre structure représenterait pour moi une opportunité concrète d'apporter mon appui sur les missions clés du poste tout en renforçant mes compétences sur le terrain.
 
-Au cours de mon parcours, j'ai développé une bonne maîtrise de *[outils, langages ou compétences principales]* ainsi qu'un sens de l'organisation et de l'autonomie qui me permettent de m'adapter rapidement aux contraintes de production et aux délais.
+Au cours de mon parcours, j'ai développé une bonne maîtrise des outils et compétences requis ainsi qu'un sens de l'organisation et de l'autonomie qui me permettent de m'adapter rapidement aux contraintes de production et aux délais.
 
-Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae (ainsi que la convention de stage de mon établissement, le cas échéant).
+Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae ainsi que la convention de stage de mon établissement, le cas échéant.
 
 Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.`,
   },
@@ -73,13 +73,13 @@ Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distin
     id: 'complaint',
     name: 'Lettre de plainte',
     description: 'Modèle de plainte à adapter à votre situation.',
-    subject: 'Plainte concernant [situation]',
+    subject: 'Plainte concernant la situation décrite',
     hint: 'Relisez attentivement les faits, dates et références cités.',
     body: `Madame, Monsieur,
 
-Par la présente, je souhaite porter à votre connaissance un désagrément survenu le *[date]* concernant **[description précise de la situation]**.
+Par la présente, je souhaite porter à votre connaissance un désagrément survenu à la date précisée dans les faits exposés ci-après.
 
-Malgré mes démarches, la situation n'a pas été résolue. C'est pourquoi je vous demande de bien vouloir *[solution attendue : remboursement, réparation, réponse écrite…]* dans un délai raisonnable.
+Malgré mes démarches, la situation n'a pas été résolue. C'est pourquoi je vous demande de bien vouloir prendre la mesure nécessaire, qu'il s'agisse d'un remboursement, d'une réparation ou d'une réponse écrite, dans un délai raisonnable.
 
 En vous remerciant de votre compréhension, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.`,
   },
