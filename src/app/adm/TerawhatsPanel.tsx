@@ -149,11 +149,11 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         <div className="terawhats-list">{sessions.map(session => <article className="terawhats-card" key={session.id}>
           <div><strong>{session.name || session.id}</strong><small>{session.phone_number || 'Numéro non lié'} · {STATUS_LABEL(session.status)}</small></div>
           <div className="terawhats-actions">
-            <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void showQr(session.id)}><QrCode size={15} /> QR code</button>
-            <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`reconnect:${session.id}`, { action: 'session.reconnect', id: session.id }, 'Reconnexion demandée.')}><RefreshCw size={15} /></button>
-            <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`webhook:${session.id}`, { action: 'session.webhook', id: session.id }, 'Webhook actif sur cette session.')}>Webhook</button>
-            {session.is_logged_in && <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`logout:${session.id}`, { action: 'session.logout', id: session.id }, 'Session déconnectée.')}><LogOut size={15} /></button>}
-            <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => setDeleteTarget({ kind: 'session', id: session.id, label: session.name || session.id })}><Trash2 size={15} /></button>
+            <button type="button" className="secondary-button has-tooltip" disabled={busy !== ''} onClick={() => void showQr(session.id)} aria-label="QR code" data-tooltip="QR code — lier ou relier le numéro"><QrCode size={15} /> QR code</button>
+            <button type="button" className="secondary-button has-tooltip" disabled={busy !== ''} onClick={() => void act(`reconnect:${session.id}`, { action: 'session.reconnect', id: session.id }, 'Reconnexion demandée.')} aria-label="Reconnecter la session" data-tooltip="Reconnecter la session"><RefreshCw size={15} /></button>
+            <button type="button" className="secondary-button has-tooltip" disabled={busy !== ''} onClick={() => void act(`webhook:${session.id}`, { action: 'session.webhook', id: session.id }, 'Webhook actif sur cette session.')} aria-label="Activer le webhook" data-tooltip="Webhook — recevoir les messages entrants (notifications WhatsApp)">Webhook</button>
+            {session.is_logged_in && <button type="button" className="secondary-button has-tooltip" disabled={busy !== ''} onClick={() => void act(`logout:${session.id}`, { action: 'session.logout', id: session.id }, 'Session déconnectée.')} aria-label="Déconnecter" data-tooltip="Déconnecter le numéro (sans supprimer la session)"><LogOut size={15} /></button>}
+            <button type="button" className="secondary-button danger has-tooltip" disabled={busy !== ''} onClick={() => setDeleteTarget({ kind: 'session', id: session.id, label: session.name || session.id })} aria-label="Supprimer la session" data-tooltip="Supprimer la session"><Trash2 size={15} /></button>
           </div>
         </article>)}</div>
         <div className="terawhats-form-row">

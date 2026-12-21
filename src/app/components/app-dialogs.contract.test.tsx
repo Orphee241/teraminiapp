@@ -22,6 +22,15 @@ describe('Dialogues natifs Terainterface', () => {
     expect(panel).toContain('confirmLabel="Supprimer"')
   })
 
+  it('les actions de session Terawhats exposent une bulle d’aide', () => {
+    const panel = readFileSync(resolve(process.cwd(), 'src/app/adm/TerawhatsPanel.tsx'), 'utf8')
+    expect(panel).toContain('data-tooltip="QR code')
+    expect(panel).toContain('data-tooltip="Reconnecter la session"')
+    expect(panel).toContain('data-tooltip="Webhook')
+    expect(panel).toContain('data-tooltip="Déconnecter le numéro')
+    expect(panel).toContain('data-tooltip="Supprimer la session"')
+  })
+
   it('les dialogues sont sémantiques et accessibles', () => {
     expect(dialogs).toContain('role="alertdialog"')
     expect(dialogs).toContain('aria-modal="true"')
