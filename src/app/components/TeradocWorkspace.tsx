@@ -16,7 +16,7 @@ type DocumentCache = { documents: CvDocument[] }
 type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
 export default function TeradocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
-  const [view, setView] = React.useState<View>('catalog')
+  const [view, setView] = React.useState<View>('documents')
   const [notice, setNotice] = React.useState('')
   const [documents, setDocuments] = React.useState<CvDocument[]>([])
   const [documentsBusy, setDocumentsBusy] = React.useState(false)
@@ -47,7 +47,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       setDocumentsPage(Number.isInteger(saved.documentsPage) && saved.documentsPage > 0 ? saved.documentsPage : 1)
       setCatalogPage(Number.isInteger(saved.catalogPage) && saved.catalogPage > 0 ? saved.catalogPage : 1)
     } else {
-      setView('catalog')
+      setView('documents')
       setSelectedDocumentId(undefined)
       setDocumentsPage(1)
       setCatalogPage(1)
@@ -86,15 +86,6 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     }
     if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('cv') }
     if (option.documentType === 'letter') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('letters') }
-  }
-
-  const showDocuments = () => {
-    setView('documents')
-    setDocumentsPage(1)
-    setSelectionMode(false)
-    setSelectedDocumentIds(new Set())
-    setDeleteConfirmationIds([])
-    setDocumentRefreshKey(value => value + 1)
   }
 
   React.useEffect(() => {
@@ -203,11 +194,8 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   return <section className="teradoc-workspace" aria-label="Teradoc">
     <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
-      <div><h2 className="section-title">Mes Documents</h2><p className="lead compact">Créez vos documents professionnels en quelques étapes.</p></div>
+      <div><h2 className="section-title">Mes Documents</h2></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
-    </div>
-    <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">
-      <button type="button" className={`teradoc-workspace-action ${view === 'documents' ? 'is-active' : ''}`} onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos documents enregistrés</small></span><ChevronRight size={17} /></button>
     </div>
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">
       {documentsBusy ? <div className="teradoc-document-archive-loading teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement des documents" /></div> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
