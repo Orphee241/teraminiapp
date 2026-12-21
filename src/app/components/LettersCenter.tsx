@@ -201,10 +201,10 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
           <label>Titre du document<input value={form.title} onChange={event => update('title', event.target.value)} maxLength={120} placeholder={template.name} /></label>
           <label>Ville<input value={form.city} onChange={event => update('city', event.target.value)} maxLength={80} placeholder="Libreville" /></label>
         </div>
-        <label>Expéditeur (vous)<textarea rows={3} value={form.sender} onChange={event => update('sender', event.target.value)} placeholder={senderPlaceholder} /></label>
-        <label>Destinataire<textarea rows={3} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /></label>
-        <label>Objet<input aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
-        <label>Nom au-dessus de la signature<input aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="NOM Prénom" /></label>
+        <label>Expéditeur (vous)<textarea rows={5} value={form.sender} onChange={event => update('sender', event.target.value)} placeholder={senderPlaceholder} /><small className="teradoc-field-hint">Chaque retour à la ligne s’applique dans le document ; laissez des lignes vides pour aérer.</small></label>
+        <label>Destinataire<textarea rows={5} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /><small className="teradoc-field-hint">La première ligne « A » se place à l’emplacement du modèle de référence ; les suivantes s’alignent dessous.</small></label>
+        <label>Objet<textarea rows={2} aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
+        <label>Nom de signature (en bas à droite)<textarea rows={2} aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="NOM Prénom" /></label>
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
         <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>

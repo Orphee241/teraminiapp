@@ -157,6 +157,7 @@ export function parseRuns(value: string): Run[] {
   return runs
 }
 
+const runText = (runs: Run[]) => runs.map(run => run.text).join('')
 const wrapRuns = (runs: Run[], width: number, size: number) => {
   const lines: Run[][] = [[]]
   const current = () => lines[lines.length - 1]
@@ -221,52 +222,102 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   }
   const emitLine = (runs: Run[], top: number, align: 'left' | 'right' = 'left') => { ensure(LEADING); emitRuns(runs, top, align); y -= LEADING }
 
+  // Chaque retour à la ligne saisi dans un champ produit une ligne correspondante dans le document
+  // (une ligne vide = un espace vertical, ce qui permet d'aérer librement chaque bloc).
+  const lines = (value: string) => value.replace(/\r/g, '').split('\n').map(line => line.trimEnd())
+  const emitBlankLines = (count: number) => { for (let i = 0; i < count; i++) { ensure(LEADING); y -= LEADING } }
+  const emitFieldLines = (value: string, align: 'left' | 'right' = 'left', linkLast = false) => {
+    const source = lines(value)
+    while (source.length && !source[source.length - 1].trim()) source.pop()
+    const lastNonEmpty = source.reduce((index, line, current) => line.trim() ? current : index, -1)
+    source.forEach((line, index) => {
+      if (!line.trim()) { ensure(LEADING); y -= LEADING; return }
+      const isLink = linkLast && index === lastNonEmpty && (/@/.test(line) || /https?:\/\//.test(line))
+      const baseline = y
+      for (const wrapped of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) {
+        const wrappedBaseline = y
+        emitLine(wrapped, y, align)
+        if (isLink) {
+          const width = measureRuns(wrapped, FONT_SIZE)
+          const startX = align === 'right' ? PAGE_WIDTH - MARGIN_X - width : MARGIN_X
+          push(`0.02 0.39 0.76 RG 0.65 w ${startX.toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} m ${(startX + width + 0.6).toFixed(2)} ${(wrappedBaseline - 1.6).toFixed(2)} l S`)
+        }
+      }
+      void baseline
+    })
+  }
+
   // 1. Expéditeur (gauche) et « Ville le date » (droite) sur la même ligne de base.
-  const senderLines = letter.sender.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean)
   const city = letter.city.trim() || '[Ville]'
   const date = new Date()
   const headerTop = y
-  senderLines.forEach((line, index) => {
-    const last = index === senderLines.length - 1
-    const isLink = last && senderLines.length > 1 && (/@/.test(line) || /https?:\/\//.test(line))
-    const baseline = y
-    emitLine([{ text: line, bold: false, italic: false }], baseline)
-    if (isLink) {
-      const width = measureRuns([{ text: line, bold: false, italic: false }], FONT_SIZE)
-      push(`0.02 0.39 0.76 RG 0.65 w ${MARGIN_X.toFixed(2)} ${(baseline - 1.6).toFixed(2)} m ${(MARGIN_X + width + 0.6).toFixed(2)} ${(baseline - 1.6).toFixed(2)} l S`)
-    }
-  })
+  emitFieldLines(letter.sender, 'left', true)
   const afterSenderY = y
   y = headerTop
   emitRuns([{ text: `${city} le ${dateFormatter.format(date)}`, bold: false, italic: false }], headerTop, 'right')
-  y = afterSenderY - 8
+  y = afterSenderY - 8.0
 
-  // 2. Destinataire aligné à droite (comme sur le modèle).
+  // (écart expéditeur → destinataire : 1,5 interligne comme sur le modèle : 24,1 pt sous la dernière ligne)
+  // 2. Destinataire : reproduit exactement la disposition du modèle de référence.
+  //    La première ligne (« A ») se place à 68 pt à gauche de la marge droite (x = 456,82 pt sur A4),
+  //    et les lignes suivantes démarrent au même x que sur le modèle (327,6 pt), alignées à gauche.
   if (letter.recipient.trim()) {
-    for (const line of letter.recipient.replace(/\r/g, '').split('\n').map(item => item.trim()).filter(Boolean)) {
-      for (const wrapped of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) emitLine(wrapped, y, 'right')
-    }
-    y -= 8
+    const recipientLines = lines(letter.recipient)
+    while (recipientLines.length && !recipientLines[recipientLines.length - 1].trim()) recipientLines.pop()
+    const MODEL_RECIPIENT_X = 327.6
+    const MODEL_FIRST_LINE_X = 456.82
+    const firstNonEmpty = recipientLines.findIndex(line => line.trim().length > 0)
+    recipientLines.forEach((line, index) => {
+      if (!line.trim()) { ensure(LEADING); y -= LEADING; return }
+      if (index === firstNonEmpty) {
+        const runs: Run[] = [{ text: line, bold: false, italic: false }]
+        ensure(LEADING)
+        let x = MODEL_FIRST_LINE_X
+        if (runText(runs) === 'A' || /^A\b/.test(line)) {
+          push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${MODEL_FIRST_LINE_X.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(line)}) Tj ET`)
+          x = MODEL_FIRST_LINE_X + measureRuns(runs, FONT_SIZE)
+        } else {
+          emitRuns(runs, y, 'right')
+        }
+        void x
+        y -= LEADING
+        return
+      }
+      ensure(LEADING)
+      push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${MODEL_RECIPIENT_X.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(line)}) Tj ET`)
+      y -= LEADING
+    })
+    y -= 32.1
   }
 
   // 3. Objet (aligné à gauche, sans gras imposé : la mise en forme suit la saisie).
-  const subjectRuns: Run[] = parseRuns(`Objet : ${letter.subject}`)
-  for (const lineRuns of wrapRuns(subjectRuns, CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
-  y -= 9
+  //    « Objet : » n'est préfixé qu'une fois, sur la première ligne non vide ; les retours à la ligne
+  //    saisis dans le champ produisent des lignes supplémentaires (une ligne vide = un espace).
+  let subjectPrefixed = false
+  for (const line of lines(letter.subject)) {
+    if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
+    const content = subjectPrefixed ? line : `Objet : ${line}`
+    subjectPrefixed = true
+    for (const lineRuns of wrapRuns(parseRuns(content), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
+  }
+  y -= 8.1
 
-  // 4. Corps : chaque ligne saisie est une ligne ; un retour à la ligne vide crée un espace.
-  const paragraphs = letter.body.replace(/\r/g, '').split(/\n/).map(paragraph => paragraph.trim())
-  for (const paragraph of paragraphs) {
-    if (!paragraph) { y -= 8; continue }
-    for (const lineRuns of wrapRuns(parseRuns(paragraph), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
+  // 4. Corps : chaque ligne saisie est une ligne ; une ligne vide crée un espace vertical.
+  const bodyLines = lines(letter.body)
+  while (bodyLines.length && !bodyLines[bodyLines.length - 1].trim()) bodyLines.pop()
+  for (const line of bodyLines) {
+    if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
+    for (const lineRuns of wrapRuns(parseRuns(line), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
   }
 
-  // 5. Nom de signature en bas à droite (avec espace réglable).
-  y -= 34
-  const signatureName = (letter.signatureName || letter.title || '').trim().toUpperCase()
+  // 5. Nom de signature en bas à droite (lignes de signature saisies respectées).
+  const signatureName = (letter.signatureName || letter.title || '').replace(/\r/g, '').trim().toUpperCase()
   if (signatureName) {
-    if (y - LEADING < BOTTOM_Y) { y += 16 }
-    emitLine([{ text: signatureName, bold: false, italic: false }], y, 'right')
+    const signatureLines = signatureName.split('\n').map(line => line.trim()).filter(Boolean)
+    y -= 40.3
+    const needed = signatureLines.length * LEADING
+    if (y - needed < BOTTOM_Y) { y = BOTTOM_Y + needed }
+    for (const line of signatureLines) emitLine([{ text: line, bold: false, italic: false }], y, 'right')
   }
 
   // Documentation PDF : polices TrueType embarquées (Tinos = métriques Times New Roman).
