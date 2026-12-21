@@ -16,7 +16,7 @@ type DocumentCache = { documents: CvDocument[] }
 type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
 export default function TeradocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
-  const [view, setView] = React.useState<View>('documents')
+  const [view, setView] = React.useState<View>('catalog')
   const [notice, setNotice] = React.useState('')
   const [documents, setDocuments] = React.useState<CvDocument[]>([])
   const [documentsBusy, setDocumentsBusy] = React.useState(false)
@@ -47,7 +47,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       setDocumentsPage(Number.isInteger(saved.documentsPage) && saved.documentsPage > 0 ? saved.documentsPage : 1)
       setCatalogPage(Number.isInteger(saved.catalogPage) && saved.catalogPage > 0 ? saved.catalogPage : 1)
     } else {
-      setView('documents')
+      setView('catalog')
       setSelectedDocumentId(undefined)
       setDocumentsPage(1)
       setCatalogPage(1)
@@ -88,6 +88,15 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     if (option.documentType === 'letter') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('letters') }
   }
 
+  const showDocuments = () => {
+    setView('documents')
+    setDocumentsPage(1)
+    setSelectionMode(false)
+    setSelectedDocumentIds(new Set())
+    setDeleteConfirmationIds([])
+    setDocumentRefreshKey(value => value + 1)
+  }
+
   React.useEffect(() => {
     if (!navigationReady || view !== 'documents') return
     let active = true
@@ -111,8 +120,8 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   }, [navigationReady, view, initData, documentRefreshKey])
 
   if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring teradoc-loading-screen" aria-label="Teradoc" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
-  if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
-  if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onClose={() => { documentCache.current.delete(initData); setView('catalog'); setDocumentRefreshKey(value => value + 1) }} />
+  if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => { setView('documents'); setDocumentRefreshKey(value => value + 1) }} />
+  if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onClose={() => { documentCache.current.delete(initData); setView('documents'); setDocumentRefreshKey(value => value + 1) }} />
 
   const pageCount = Math.max(1, Math.ceil(documents.length / documentsPerPage))
   const currentDocumentsPage = Math.min(documentsPage, pageCount)
@@ -197,6 +206,9 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       <div><h2 className="section-title">Mes Documents</h2></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
+    {view === 'catalog' && <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">
+      <button type="button" className="teradoc-workspace-action" onClick={showDocuments}><FileText size={18} /><span><strong>Mes documents</strong><small>Vos documents enregistrés</small></span><ChevronRight size={17} /></button>
+    </div>}
     {view === 'documents' ? <div className="teradoc-document-archive" aria-label="Mes documents">
       {documentsBusy ? <div className="teradoc-document-archive-loading teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement des documents" /></div> : documents.length === 0 ? <p className="teradoc-document-archive-empty" role="status">Aucun document enregistré.</p> : <>
         <div className="teradoc-archive-toolbar" aria-label="Sélection des documents">

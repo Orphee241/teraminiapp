@@ -54,8 +54,7 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
   it('persiste dans la base, marque Généré, et rouvre le contenu saisi', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const onClose = vi.fn()
-    const first = render(<TeradocWorkspace initData="init-data" onClose={onClose} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
+    render(<TeradocWorkspace initData="init-data" onClose={onClose} />)
     fireEvent.click(screen.getByRole('button', { name: /^Lettres/i }))
     fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
 
@@ -67,9 +66,8 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
     expect(docs[0].status).toBe('GENERATED')
     expect(JSON.parse(docs[0].payload_json).body).toContain('MESSAGE PERSONNALISÉ')
 
-    // Fermeture puis réouverture de Teradoc : on arrive directement sur « Mes documents ».
-    first.unmount()
-    render(<TeradocWorkspace initData="init-data" onClose={onClose} />)
+    // Retour depuis une lettre ouverte depuis la liste : on revient directement sur « Mes documents ».
+    fireEvent.click(screen.getByRole('button', { name: /Retour à Teradoc/i }))
     const row = await screen.findByRole('button', { name: /Demande de stage/i })
     expect(row).toHaveTextContent('Généré')
     expect(row).not.toHaveTextContent('Brouillon')
