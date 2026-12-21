@@ -9,6 +9,11 @@ import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { LONG_PRESS_MS } from '../../lib/gestures'
 import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
+import {
+  cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
+  getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
+  getMiscCache, setMiscCache,
+} from './terawhats-cache'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
@@ -144,8 +149,14 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
   const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string }>(initData, 'terawhats')), [initData])
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
   const [channel, setChannel] = React.useState<'whatsapp' | 'telegram'>(savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp')
-  const [conversations, setConversations] = React.useState<Conversation[]>([])
+  const [conversations, setConversations] = React.useState<Conversation[]>(() => getCachedConversations<Conversation>(scope, savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp') || [])
+  // Miroir du cache par canal : on garde en memoire la liste WhatsApp et la liste Telegram
+  // pour rebasculer instantanement entre les onglets sans relire la base.
+  const conversationsByChannel = React.useRef<Partial<Record<'whatsapp' | 'telegram', Conversation[]>>>({})
+  // Conversation active memorisee par canal : en revenant sur un onglet, elle se rouvre depuis le cache.
+  const activeByChannel = React.useRef<Partial<Record<'whatsapp' | 'telegram', Conversation | null>>>({})
   const [active, setActive] = React.useState<Conversation | null>(null)
   const [messages, setMessages] = React.useState<Message[]>([])
   const [contacts, setContacts] = React.useState<Contact[]>([])
@@ -210,16 +221,25 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     return payload
   }, [initData])
 
-  const loadOverview = React.useCallback(async () => {
+  const loadOverview = React.useCallback(async ({ force = false } = {}) => {
+    const cached = !force ? getMiscCache<{ sessions: Session[]; bots: Bot[] }>(scope, 'overview', 60_000) : null
+    if (cached) {
+      setSessions(cached.sessions); setBots(cached.bots); setOverviewLoaded(true); setLoading(false)
+      if (!sessionId && cached.sessions.length) setSessionId(String(cached.sessions[0].id))
+      return
+    }
     try {
       const data = await api('overview')
-      setSessions(Array.isArray(data?.sessions) ? data.sessions : [])
-      setBots(Array.isArray(data?.bots) ? data.bots : [])
+      const nextSessions = Array.isArray(data?.sessions) ? data.sessions : []
+      const nextBots = Array.isArray(data?.bots) ? data.bots : []
+      setMiscCache(scope, 'overview', { sessions: nextSessions, bots: nextBots })
+      setSessions(nextSessions)
+      setBots(nextBots)
       setOverviewLoaded(true)
-      if (!sessionId && data?.sessions?.length) setSessionId(String(data.sessions[0].id))
+      if (!sessionId && nextSessions.length) setSessionId(String(nextSessions[0].id))
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Service Terawhats indisponible.', 'error') }
     finally { setLoading(false) }
-  }, [api, sessionId, showToast])
+  }, [api, scope, sessionId, showToast])
 
   React.useEffect(() => { if (initData) void loadOverview() }, [initData, loadOverview])
 
@@ -231,14 +251,46 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh) }
   }, [loadOverview])
 
-  const loadConversations = React.useCallback(async (nextChannel: string) => {
-    try {
-      const data = await api('conversations', { channel: nextChannel })
-      setConversations(Array.isArray(data?.conversations) ? data.conversations : [])
-    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Conversations indisponibles.', 'error') }
-  }, [api, showToast])
+  // Applique une liste de conversations au canal donne (etat + miroir + cache memoire).
+  const applyConversations = React.useCallback((nextChannel: 'whatsapp' | 'telegram', list: Conversation[]) => {
+    conversationsByChannel.current[nextChannel] = list
+    setCachedConversations(scope, nextChannel, list)
+    if (nextChannel === channel) setConversations(list)
+  }, [channel, scope])
 
-  React.useEffect(() => { if (initData) { setActive(null); setMessages([]); void loadConversations(channel) } }, [channel, initData, loadConversations])
+  const loadConversations = React.useCallback(async (nextChannel: string, { silent = false, force = false } = {}) => {
+    const target = nextChannel === 'telegram' ? 'telegram' : 'whatsapp'
+    const cached = !force ? getCachedConversations<Conversation>(scope, target) : null
+    if (cached) { conversationsByChannel.current[target] = cached; if (target === channel) setConversations(cached); return cached }
+    try {
+      const data = await api('conversations', { channel: target })
+      const list = Array.isArray(data?.conversations) ? (data.conversations as Conversation[]) : []
+      applyConversations(target, list)
+      return list
+    } catch (cause) { if (!silent) showToast(cause instanceof Error ? cause.message : 'Conversations indisponibles.', 'error'); return null }
+  }, [api, applyConversations, channel, scope, showToast])
+
+  // Bascule d'onglet en une seule etape :
+  // 1) la liste deja en memoire (cache) s'affiche instantanement — aucun rechargement ;
+  // 2) la conversation active de chaque canal est conservee (pas de vidage) ;
+  // 3) un rafraichissement doux de secours (15 s) mettra a jour si besoin.
+  React.useEffect(() => {
+    if (!initData) return
+    const cached = getCachedConversations<Conversation>(scope, channel)
+    if (cached) { conversationsByChannel.current[channel] = cached; setConversations(cached) }
+    const remembered = activeByChannel.current[channel] || null
+    setActive(remembered)
+    if (remembered) {
+      setSelectedTargets(targetOf(remembered) ? [targetOf(remembered)] : [])
+      const thread = getCachedThread<Message>(scope, remembered.channel, remembered.remote_jid)
+      setMessages(thread || [])
+      if (!thread) void refreshThreadRef.current?.()
+    } else {
+      setMessages([])
+    }
+    if (!cached) void loadConversations(channel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel, initData])
 
   React.useEffect(() => {
     if (!initData) return
@@ -259,16 +311,27 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   const openConversation = React.useCallback(async (item: Conversation) => {
     setActive(item)
+    activeByChannel.current[item.channel === 'telegram' ? 'telegram' : 'whatsapp'] = item
     const target = targetOf(item)
     setSelectedTargets(target ? [target] : [])
-    try {
-      const data = await api('thread', { channel: item.channel, remote_jid: item.remote_jid })
-      setMessages(Array.isArray(data?.messages) ? data.messages : [])
-    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Messages indisponibles.', 'error') }
+    // Cache memoire : la conversation deja chargee s'affiche immediatement, sans relire la base.
+    const cachedThread = getCachedThread<Message>(scope, item.channel, item.remote_jid)
+    if (cachedThread) {
+      setMessages(cachedThread)
+    } else {
+      try {
+        const data = await api('thread', { channel: item.channel, remote_jid: item.remote_jid })
+        const list = Array.isArray(data?.messages) ? (data.messages as Message[]) : []
+        setCachedThread(scope, item.channel, item.remote_jid, list)
+        setMessages(list)
+      } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Messages indisponibles.', 'error') }
+    }
     // Ouverture = lecture : le badge de non-lus disparaît (côté serveur aussi).
-    setConversations((current) => current.map((entry) => (entry.channel === item.channel && entry.remote_jid === item.remote_jid ? { ...entry, unread: 0 } : entry)))
+    const clearUnread = (current: Conversation[]) => current.map((entry) => (entry.channel === item.channel && entry.remote_jid === item.remote_jid ? { ...entry, unread: 0 } : entry))
+    setConversations(clearUnread)
+    updateCachedConversations<Conversation>(scope, item.channel === 'telegram' ? 'telegram' : 'whatsapp', clearUnread)
     if ((item.unread || 0) > 0) { try { await post({ action: 'conversation.read', channel: item.channel, remote_jid: item.remote_jid }) } catch { /* best effort */ } }
-  }, [api, post, showToast])
+  }, [api, post, scope, showToast])
   // Rechargement Telegram : on rouvre la conversation qui était ouverte.
   const restoreRef = React.useRef(false)
   React.useEffect(() => {
@@ -327,18 +390,26 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
             else if (parsed.type === 'status') applyStatus(data)
             else if (parsed.type === 'conversation') {
               // Suppression d'une conversation ou lecture (depuis un autre appareil) : synchro immediate.
+              const ch = data.channel === 'telegram' ? 'telegram' : 'whatsapp'
               if (data.op === 'deleted') {
-                setConversations((current) => current.filter((entry) => !(entry.channel === data.channel && entry.remote_jid === data.remoteJid)))
-                if (active && active.channel === data.channel && active.remote_jid === data.remoteJid) { setActive(null); setMessages([]) }
+                const drop = (current: Conversation[]) => current.filter((entry) => !(entry.channel === data.channel && entry.remote_jid === data.remoteJid))
+                setConversations(drop)
+                updateCachedConversations<Conversation>(scope, ch, drop)
+                invalidateThread(scope, String(data.channel || ''), String(data.remoteJid || ''))
+                if (active && active.channel === data.channel && active.remote_jid === data.remoteJid) { setActive(null); setMessages([]); activeByChannel.current[ch] = null }
               } else if (data.op === 'read') {
-                setConversations((current) => current.map((entry) => (entry.channel === data.channel && entry.remote_jid === data.remoteJid ? { ...entry, unread: 0 } : entry)))
+                const clear = (current: Conversation[]) => current.map((entry) => (entry.channel === data.channel && entry.remote_jid === data.remoteJid ? { ...entry, unread: 0 } : entry))
+                setConversations(clear)
+                updateCachedConversations<Conversation>(scope, ch, clear)
               }
               void refreshConversationsRef.current?.(true)
             } else if (parsed.type === 'message') {
               if (data.op === 'deleted') {
                 const rid = String(data.recordId || '')
                 if (active && (!data.remoteJid || data.remoteJid === active.remote_jid)) {
-                  setMessages((current) => current.filter((entry) => entry.id !== rid && (data.messageId ? entry.message_id !== data.messageId : true)))
+                  const drop = (current: Message[]) => current.filter((entry) => entry.id !== rid && (data.messageId ? entry.message_id !== data.messageId : true))
+                  setMessages(drop)
+                  updateCachedThread<Message>(scope, active.channel, active.remote_jid, drop)
                 }
               } else if (data.op === 'edited') {
                 void refreshThreadRef.current?.()
@@ -354,7 +425,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     }
     connect()
     return () => { closed = true; eventsRef.current?.close(); eventsRef.current = null }
-  }, [active, initData, sessionId])
+  }, [active, initData, scope, sessionId])
 
   // Secours : rafraîchissement doux toutes les 30 s (et au retour d'onglet) si le flux arrive en retard.
   React.useEffect(() => {
@@ -377,8 +448,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       try {
         const data = await api('thread', { channel: active.channel, remote_jid: active.remote_jid })
         if (Array.isArray(data?.messages)) {
+          const next = data.messages as Message[]
+          setCachedThread(scope, active.channel, active.remote_jid, next)
           setMessages((current) => {
-            const next = data.messages as Message[]
             const same = current.length === next.length && current.every((entry, index) => entry.id === next[index]?.id && entry.body === next[index]?.body && entry.status === next[index]?.status)
             return same ? current : next
           })
@@ -388,35 +460,51 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     refreshConversationsRef.current = async (silent: boolean) => {
       try {
         const data = await api('conversations', { channel })
-        if (Array.isArray(data?.conversations)) setConversations(data.conversations)
+        if (Array.isArray(data?.conversations)) {
+          const list = data.conversations as Conversation[]
+          conversationsByChannel.current[channel] = list
+          setCachedConversations(scope, channel, list)
+          setConversations(list)
+        }
       } catch (cause) { if (!silent) showToast(cause instanceof Error ? cause.message : 'Conversations indisponibles.', 'error') }
     }
     refreshPresenceRef.current = async () => {
       if (!active || !sessionId || active.remote_jid.includes('@g.us')) { setPresence({ online: false, typing: false, lastSeen: '' }); return }
+      const presenceKey = `presence:${sessionId}:${active.remote_jid}`
+      const cachedPresence = getMiscCache<{ online: boolean; typing: boolean; lastSeen: string }>(scope, presenceKey, 15_000)
+      if (cachedPresence) setPresence(cachedPresence)
       try {
         const response = await fetch(`/api/services/terawhats?view=presence&session=${encodeURIComponent(sessionId)}&jid=${encodeURIComponent(active.remote_jid)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
         if (!response.ok) return
         const payload = await response.json()
-        setPresence({ online: Boolean(payload?.online), typing: Boolean(payload?.typing), lastSeen: String(payload?.lastSeen || '') })
+        const nextPresence = { online: Boolean(payload?.online), typing: Boolean(payload?.typing), lastSeen: String(payload?.lastSeen || '') }
+        setMiscCache(scope, presenceKey, nextPresence)
+        setPresence(nextPresence)
       } catch { /* silencieux */ }
     }
     // Au changement de conversation : charge tout de suite (pas d'attente du prochain tick).
     void refreshThreadRef.current?.()
     void refreshPresenceRef.current?.()
-  }, [active, api, channel, initData, sessionId, showToast])
+  }, [active, api, channel, initData, scope, sessionId, showToast])
 
   React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
 
   const loadContacts = React.useCallback(async () => {
     if (channel !== 'whatsapp' || !sessionId) return
     if (contacts.length === 0) {
-      try { const data = await api('contacts', { session: sessionId }); setContacts(Array.isArray(data?.contacts) ? data.contacts : []) }
-      catch (cause) { showToast(cause instanceof Error ? cause.message : 'Contacts indisponibles.', 'error') }
+      const cachedContacts = getMiscCache<Contact[]>(scope, `contacts:${sessionId}`, 5 * 60 * 1000)
+      if (cachedContacts) { setContacts(cachedContacts) } else {
+        try { const data = await api('contacts', { session: sessionId }); const list = Array.isArray(data?.contacts) ? data.contacts : []; setMiscCache(scope, `contacts:${sessionId}`, list); setContacts(list) }
+        catch (cause) { showToast(cause instanceof Error ? cause.message : 'Contacts indisponibles.', 'error') }
+      }
     }
     if (groups.length === 0) {
-      try { const data = await api('groups', { session: sessionId }); setGroups(Array.isArray(data?.groups) ? data.groups : []) } catch { /* optionnel */ }
+      const cachedGroups = getMiscCache<Group[]>(scope, `groups:${sessionId}`, 5 * 60 * 1000)
+      if (cachedGroups) { setGroups(cachedGroups) } else {
+        try { const data = await api('groups', { session: sessionId }); const list = Array.isArray(data?.groups) ? data.groups : []; setMiscCache(scope, `groups:${sessionId}`, list); setGroups(list) } catch { /* optionnel */ }
+      }
     }
-  }, [api, channel, contacts.length, groups.length, sessionId, showToast])
+  }, [api, channel, contacts.length, groups.length, scope, sessionId, showToast])
 
   const openPicker = React.useCallback(async () => {
     setPickerOpen(true); setPickerQuery('')
@@ -468,7 +556,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     setBusy('delete-msg-bulk')
     try {
       for (const id of selectedMessages) await post({ action: 'message.delete', id, scope: 'me' })
-      setMessages((current) => current.filter((entry) => !selectedMessages.includes(entry.id)))
+      const dropBulk = (current: Message[]) => current.filter((entry) => !selectedMessages.includes(entry.id))
+      setMessages(dropBulk)
+      if (active) updateCachedThread<Message>(scope, active.channel, active.remote_jid, dropBulk)
       exitMessageSelection()
       showToast(selectedMessages.length > 1 ? `${selectedMessages.length} messages supprimés.` : 'Message supprimé.', 'success')
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
@@ -485,9 +575,10 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     setBusy('delete-bulk')
     try {
       for (const item of targets) await post({ action: 'conversation.delete', channel: item.channel, remote_jid: item.remote_jid })
-      if (active && selectedConversations.includes(conversationKey(active))) { setActive(null); setMessages([]); setSelectedTargets([]) }
+      for (const item of targets) invalidateThread(scope, item.channel, item.remote_jid)
+      if (active && selectedConversations.includes(conversationKey(active))) { setActive(null); setMessages([]); setSelectedTargets([]); activeByChannel.current[active.channel === 'telegram' ? 'telegram' : 'whatsapp'] = null }
       setSelectedConversations([]); setSelecting(false)
-      await loadConversations(channel)
+      await loadConversations(channel, { force: true })
       showToast(targets.length > 1 ? `${targets.length} conversations supprimées.` : 'Conversation supprimée.', 'success')
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
     finally { setBusy('') }
@@ -529,8 +620,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       }
       showToast('Message envoyé.', 'success')
       setText(''); setComposer('text'); setLocation({ latitude: '', longitude: '', name: '' }); setPoll({ name: '', options: ['', ''] })
-      await loadConversations(channel)
-      await loadOverview()
+      if (active) invalidateThread(scope, active.channel, active.remote_jid)
+      await loadConversations(channel, { force: true })
+      await loadOverview({ force: true })
       if (active) await openConversation(active)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Envoi impossible.', 'error') }
     finally { setBusy('') }
@@ -551,38 +643,44 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       await post({ action: 'message.send', id: sessionId, to: selectedTargets[0], kind, data: base64, mimetype: file.type || 'application/octet-stream', filename: file.name, caption: text })
       showToast('Fichier envoyé.', 'success')
       setText('')
-      await loadConversations(channel)
+      if (active) invalidateThread(scope, active.channel, active.remote_jid)
+      await loadConversations(channel, { force: true })
       if (active) await openConversation(active)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Envoi impossible.', 'error') }
     finally { setBusy('') }
-  }, [active, channel, loadConversations, openConversation, post, selectedTargets, sessionId, showToast, text])
+  }, [active, channel, loadConversations, openConversation, post, scope, selectedTargets, sessionId, showToast, text])
 
   const deleteConversation = React.useCallback(async (item: Conversation) => {
     setBusy('delete')
     try {
       await post({ action: 'conversation.delete', channel: item.channel, remote_jid: item.remote_jid })
-      if (active?.remote_jid === item.remote_jid) { setActive(null); setMessages([]); setSelectedTargets([]) }
-      await loadConversations(channel)
+      if (active?.remote_jid === item.remote_jid) { setActive(null); setMessages([]); setSelectedTargets([]); activeByChannel.current[item.channel === 'telegram' ? 'telegram' : 'whatsapp'] = null }
+      invalidateThread(scope, item.channel, item.remote_jid)
+      await loadConversations(channel, { force: true })
       showToast('Conversation supprimée.', 'success')
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
     finally { setBusy(''); setMenuId(null) }
-  }, [active, channel, loadConversations, post, showToast])
+  }, [active, channel, loadConversations, post, scope, showToast])
 
   const deleteMessage = React.useCallback(async (item: Message) => {
     setBusy('delete-msg')
     try {
       await post({ action: 'message.delete', id: item.id })
-      setMessages((current) => current.filter((entry) => entry.id !== item.id))
+      const dropOne = (current: Message[]) => current.filter((entry) => entry.id !== item.id)
+      setMessages(dropOne)
+      if (active) updateCachedThread<Message>(scope, active.channel, active.remote_jid, dropOne)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
     finally { setBusy('') }
-  }, [post, showToast])
+  }, [active, post, scope, showToast])
 
-  const deleteMessageFor = React.useCallback(async (item: Message, scope: 'everyone' | 'me') => {
+  const deleteMessageFor = React.useCallback(async (item: Message, targetScope: 'everyone' | 'me') => {
     setBusy('delete-msg')
     try {
-      await post({ action: 'message.delete', id: item.id, scope })
-      setMessages((current) => current.filter((entry) => entry.id !== item.id))
-      showToast(scope === 'everyone' ? 'Message supprimé pour tout le monde.' : 'Message supprimé pour vous.', 'success')
+      await post({ action: 'message.delete', id: item.id, scope: targetScope })
+      const dropOne = (current: Message[]) => current.filter((entry) => entry.id !== item.id)
+      setMessages(dropOne)
+      if (active) updateCachedThread<Message>(scope, active.channel, active.remote_jid, dropOne)
+      showToast(targetScope === 'everyone' ? 'Message supprimé pour tout le monde.' : 'Message supprimé pour vous.', 'success')
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
     finally { setBusy(''); setDialog(null) }
   }, [post, showToast])
@@ -593,12 +691,14 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
     setBusy('edit-msg')
     try {
       await post({ action: 'message.edit', id: item.id, text: clean })
-      setMessages((current) => current.map((entry) => entry.id === item.id ? { ...entry, body: clean, edited: true } : entry))
+      const rename = (current: Message[]) => current.map((entry) => entry.id === item.id ? { ...entry, body: clean, edited: true } : entry)
+      setMessages(rename)
+      if (active) updateCachedThread<Message>(scope, active.channel, active.remote_jid, rename)
       showToast('Message modifié.', 'success')
       setDialog(null)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Modification impossible.', 'error') }
     finally { setBusy('') }
-  }, [post, showToast])
+  }, [active, post, scope, showToast])
 
   React.useEffect(() => {
     if (!contextMenu) return
