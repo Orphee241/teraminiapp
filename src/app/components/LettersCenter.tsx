@@ -11,16 +11,24 @@ import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-sessio
 
 type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void }
 
-type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; subject: string; body: string }
+type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; subject: string; body: string; signatureName: string }
 
-const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: '', recipient: '', city: '', subject: template.subject, body: template.body })
-const senderPlaceholder = 'Prénom Nom\nAdresse\nTéléphone · Email'
+const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: '', recipient: '', city: '', subject: template.subject, body: template.body, signatureName: '' })
+
+const telegramSender = (initData: string) => {
+  try {
+    const user = (JSON.parse(decodeURIComponent(new URLSearchParams(initData).get('user') || '{}')) as { first_name?: string; last_name?: string })
+    const fullName = [user.last_name ? user.last_name.toUpperCase() : '', user.first_name || ''].filter(Boolean).join(' ').trim()
+    return { fullName, city: '' }
+  } catch { return { fullName: '', city: '' } }
+}
+const senderPlaceholder = 'NOM Prénom\nAdresse\nTéléphone\nemail@exemple.com'
 const recipientPlaceholder = 'Madame, Monsieur\nNom de l’entreprise / organisme\nAdresse'
 
 export default function LettersCenter({ initData, letterId: initialLetterId, onClose, onLetterSaved }: Props) {
   const [screen, setScreen] = React.useState<'templates' | 'editor'>(initialLetterId ? 'editor' : 'templates')
   const [letterId, setLetterId] = React.useState(initialLetterId || '')
-  const [form, setForm] = React.useState<LetterForm>(() => emptyFor(LETTER_TEMPLATES[0]))
+  const [form, setForm] = React.useState<LetterForm>(() => { const { fullName } = telegramSender(initData); return { ...emptyFor(LETTER_TEMPLATES[0]), sender: fullName, signatureName: fullName } })
   const [restoring, setRestoring] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState('')
@@ -101,8 +109,9 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   }, [payloadKey, screen, restoring, initData]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseTemplate = (template: LetterTemplate) => {
+    const { fullName } = telegramSender(initData)
     setLetterId('')
-    setForm(emptyFor(template))
+    setForm({ ...emptyFor(template), sender: fullName, signatureName: fullName })
     setScreen('editor')
   }
 
@@ -195,7 +204,9 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <label>Expéditeur (vous)<textarea rows={3} value={form.sender} onChange={event => update('sender', event.target.value)} placeholder={senderPlaceholder} /></label>
         <label>Destinataire<textarea rows={3} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /></label>
         <label>Objet<input aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
+        <label>Nom au-dessus de la signature<input aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="NOM Prénom" /></label>
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
+        <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>
       <div className="teradoc-actions"><button className="primary-button" type="button" disabled={busy} onClick={() => void save()}><Save size={17} />{busy ? 'Enregistrement…' : 'Enregistrer la lettre'}</button>{message && <p className={`form-message notification-surface ${messageKind}`.trim()} role="status">{message}</p>}</div>
     </>}

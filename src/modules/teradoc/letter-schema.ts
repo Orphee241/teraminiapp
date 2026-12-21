@@ -14,9 +14,11 @@ export type TeradocLetter = {
   subject: string
   /** Corps de la lettre */
   body: string
+  /** Nom inscrit au-dessus de la signature (en bas à droite) */
+  signatureName: string
 }
 
-const MAX = { title: 120, sender: 400, recipient: 400, city: 80, subject: 200, body: 12_000 }
+const MAX = { title: 120, sender: 400, recipient: 400, city: 80, subject: 200, body: 12_000, signatureName: 80 }
 
 export class LetterValidationError extends Error {
   field: keyof TeradocLetter
@@ -34,6 +36,7 @@ export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
   if (body.length < 20) throw new LetterValidationError('body', 'Le corps de la lettre est trop court.')
   const subject = clean(source.subject, MAX.subject) || template.subject
   if (subject.length < 3) throw new LetterValidationError('subject', 'Indiquez l’objet de la lettre.')
+  const signatureName = clean(source.signatureName, MAX.signatureName) || clean(source.title, MAX.title)
   const letter: TeradocLetter = {
     templateId: template.id,
     title: clean(source.title, MAX.title) || template.name,
@@ -42,6 +45,7 @@ export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
     city: clean(source.city, MAX.city),
     subject,
     body,
+    signatureName,
   }
   return letter
 }

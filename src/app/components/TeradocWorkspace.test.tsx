@@ -234,7 +234,7 @@ describe('Teradoc workspace catalogue', () => {
     expect(screen.getByRole('checkbox', { name: /sélectionner CV 5/i })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: /page précédente/i }))
     fireEvent.click(screen.getByRole('button', { name: /supprimer les 5 sélectionnés/i }))
-    const confirmation = screen.getByRole('dialog', { name: /supprimer 5 CV/i })
+    const confirmation = screen.getByRole('dialog', { name: /supprimer 5 documents/i })
     expect(confirmation).toBeInTheDocument()
     expect(fetchMock.mock.calls).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Garder' }))

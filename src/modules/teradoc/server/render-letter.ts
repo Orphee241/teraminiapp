@@ -1,133 +1,302 @@
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import * as zlib from 'node:zlib'
 import type { TeradocLetter } from '../letter-schema'
 
-const PAGE_WIDTH = 595.28
-const PAGE_HEIGHT = 841.89
-const MARGIN_X = 64
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2
-const TOP_Y = 780
-const BOTTOM_Y = 64
+/**
+ * Rendu fidèle du modèle « Modele lettre » (A4, Times/Tinos 12,96 pt) :
+ * expéditeur en haut à gauche, ville + date à droite sur la même ligne, destinataire aligné à droite,
+ * objet et corps alignés à gauche avec marges 70,8 pt, interligne 16,1 pt, nom de signature en bas à droite.
+ */
 
-const CP1252_SPECIAL: Record<number, number> = {
+const PAGE_WIDTH = 595.32
+const PAGE_HEIGHT = 841.92
+const MARGIN_X = 70.8
+const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2
+const TOP_Y = 759
+const BOTTOM_Y = 70
+const FONT_SIZE = 12.96
+const LEADING = 16.1
+
+export type Run = { text: string; bold: boolean; italic: boolean }
+type FontKey = 'regular' | 'bold' | 'italic' | 'bolditalic'
+
+const FONT_FILES: Record<FontKey, string> = {
+  regular: 'tinos-400.ttf',
+  bold: 'tinos-700.ttf',
+  italic: 'tinos-400i.ttf',
+  bolditalic: 'tinos-700i.ttf',
+}
+
+const CP1252: Record<number, number> = {
   0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87,
   0x02c6: 0x88, 0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c, 0x017d: 0x8e, 0x2018: 0x91,
   0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x02dc: 0x98,
   0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b, 0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f,
 }
 
-function pdfText(value: string) {
+function toPdfText(value: string) {
   return Array.from(value).map(character => {
-    const point = character.codePointAt(0) || 0x3f
-    let byte = CP1252_SPECIAL[point] ?? (point <= 0xff ? point : 0x3f)
-    if (byte < 0x20 || byte === 0x7f) byte = 0x20
+    const code = character.codePointAt(0) || 0x3f
+    const byte = CP1252[code] ?? (code >= 32 && code <= 0xff ? code : 0x3f)
+    if (byte < 0x20 || byte === 0x7f) return ' '
     if (byte === 0x28 || byte === 0x29 || byte === 0x5c) return `\\${String.fromCharCode(byte)}`
     return byte > 0x7e ? `\\${byte.toString(8).padStart(3, '0')}` : String.fromCharCode(byte)
   }).join('')
 }
 
-const HELVETICA_WIDTHS: Record<string, number> = {
-  ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278,
-  '0': 556, '1': 556, '2': 556, '3': 556, '4': 556, '5': 556, '6': 556, '7': 556, '8': 556, '9': 556, ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
-  A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611,
-  '[': 278, '\\': 278, ']': 278, '^': 469, _: 556, '`': 333, a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833, n: 556, o: 556, p: 556, q: 556, r: 333, s: 500, t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500,
-  '{': 334, '|': 260, '}': 334, '~': 584, '•': 350, '–': 556, '—': 1000, '‘': 222, '’': 222, '“': 333, '”': 333, '…': 1000, '€': 556, '™': 980, '·': 278,
-  'À': 667, 'Â': 667, 'Ä': 667, 'Ç': 722, 'È': 667, 'É': 667, 'Ê': 667, 'Ë': 667, 'Î': 278, 'Ï': 278, 'Ô': 778, 'Ö': 778, 'Ù': 722, 'Û': 722, 'Ü': 722,
-  'à': 556, 'â': 556, 'ä': 556, 'ç': 500, 'è': 556, 'é': 556, 'ê': 556, 'ë': 556, 'î': 222, 'ï': 222, 'ô': 556, 'ö': 556, 'ù': 556, 'û': 556, 'ü': 556, 'ÿ': 500,
-  'Œ': 1000, 'œ': 833, 'ß': 611,
-}
+type FontMetrics = { widths: Record<number, number>; ascent: number; descent: number }
 
-function wrapLines(value: string, width: number, size: number) {
-  const measure = (text: string) => Array.from(text).reduce((total, character) => total + (HELVETICA_WIDTHS[character] ?? 556), 0) * size / 1000
-  const lines: string[] = []
-  for (const paragraph of value.replace(/\r/g, '').split('\n')) {
-    const words = paragraph.trim().split(/\s+/).filter(Boolean)
-    if (!words.length) { lines.push(''); continue }
-    let line = ''
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word
-      if (measure(candidate) <= width) { line = candidate; continue }
-      if (line) { lines.push(line); line = '' }
-      let chunk = ''
-      for (const character of Array.from(word)) {
-        if (chunk && measure(chunk + character) > width) { lines.push(chunk); chunk = character }
-        else chunk += character
-      }
-      line = chunk
+let metricsCache: Record<FontKey, FontMetrics> | null = null
+function loadMetrics(): Record<FontKey, FontMetrics> {
+  if (metricsCache) return metricsCache
+  const dir = path.join(process.cwd(), 'public', 'fonts')
+  const result = {} as Record<FontKey, FontMetrics>
+  for (const key of Object.keys(FONT_FILES) as FontKey[]) {
+    const buffer = fs.readFileSync(path.join(dir, FONT_FILES[key]))
+    const tables: Record<string, { offset: number; length: number }> = {}
+    const numTables = buffer.readUInt16BE(4)
+    for (let i = 0; i < numTables; i++) {
+      const pos = 12 + i * 16
+      tables[buffer.toString('latin1', pos, pos + 4)] = { offset: buffer.readUInt32BE(pos + 8), length: buffer.readUInt32BE(pos + 12) }
     }
-    if (line) lines.push(line)
+    const unitsPerEm = buffer.readUInt16BE(tables.head.offset + 18)
+    const ascent = buffer.readInt16BE(tables.hhea.offset + 4) / unitsPerEm * 1000
+    const descent = buffer.readInt16BE(tables.hhea.offset + 6) / unitsPerEm * 1000
+    const numHMetrics = buffer.readUInt16BE(tables.hhea.offset + 34)
+    const cmap: Record<number, number> = {}
+    const cmapBase = tables.cmap.offset
+    const subCount = buffer.readUInt16BE(cmapBase + 2)
+    let format4 = 0
+    let format12 = 0
+    for (let i = 0; i < subCount; i++) {
+      const record = cmapBase + 4 + i * 8
+      const platform = buffer.readUInt16BE(record)
+      const offset = buffer.readUInt32BE(record + 4) + cmapBase
+      const format = buffer.readUInt16BE(offset)
+      if (format === 12) format12 = offset
+      else if (format === 4 && platform === 3) format4 = offset
+      else if (format === 4 && !format4) format4 = offset
+    }
+    if (format4) {
+      const segX2 = buffer.readUInt16BE(format4 + 6)
+      const endCodes = format4 + 14
+      const startCodes = endCodes + segX2 + 2
+      const idDeltas = startCodes + segX2
+      const idRange = idDeltas + segX2
+      for (let seg = 0; seg < segX2 / 2; seg++) {
+        const end = buffer.readUInt16BE(endCodes + seg * 2)
+        const start = buffer.readUInt16BE(startCodes + seg * 2)
+        const delta = buffer.readInt16BE(idDeltas + seg * 2)
+        const rangeOffset = buffer.readUInt16BE(idRange + seg * 2)
+        for (let code = start; code <= end && code <= 0xffff; code++) {
+          if (code === 0xffff) continue
+          let glyph: number
+          if (!rangeOffset) glyph = (code + delta) & 0xffff
+          else {
+            const glyphPos = idRange + seg * 2 + rangeOffset + (code - start) * 2
+            const glyphIndex = buffer.readUInt16BE(glyphPos)
+            glyph = glyphIndex ? (glyphIndex + delta) & 0xffff : 0
+          }
+          if (glyph) cmap[code] = glyph
+        }
+      }
+    } else if (format12) {
+      const groups = buffer.readUInt32BE(format12 + 12)
+      for (let i = 0; i < groups; i++) {
+        const base = format12 + 16 + i * 12
+        const start = buffer.readUInt32BE(base)
+        const end = buffer.readUInt32BE(base + 4)
+        const glyph = buffer.readUInt32BE(base + 8)
+        for (let code = start; code <= end && code <= 0xffff; code++) cmap[code] = glyph + (code - start)
+      }
+    }
+    const widths: Record<number, number> = {}
+    for (let byte = 32; byte < 256; byte++) {
+      const glyph = cmap[byte] ?? 0
+      const index = Math.min(glyph, numHMetrics - 1)
+      const width = buffer.readUInt16BE(tables.hmtx.offset + index * 4)
+      widths[byte] = width / unitsPerEm * 1000
+    }
+    result[key] = { widths, ascent, descent }
   }
-  return lines
+  metricsCache = result
+  return result
 }
 
-/** Lettre A4 sobre : expéditeur à droite, ville et date, destinataire, objet en gras, corps justifié à gauche. */
+const fontChoice = (bold: boolean, italic: boolean): FontKey => bold && italic ? 'bolditalic' : bold ? 'bold' : italic ? 'italic' : 'regular'
+const winAnsiByte = (character: string) => {
+  const code = character.codePointAt(0) || 0x3f
+  return CP1252[code] ?? (code >= 32 && code <= 0xff ? code : 0x3f)
+}
+
+function measureRuns(runs: Run[], size: number) {
+  const metrics = loadMetrics()
+  return runs.reduce((total, run) => {
+    const widths = metrics[fontChoice(run.bold, run.italic)].widths
+    let runWidth = 0
+    for (const character of run.text) runWidth += widths[winAnsiByte(character)] ?? 556
+    return total + runWidth * size / 1000
+  }, 0)
+}
+
+/** Transforme **gras**, *italique* et ***gras italique*** en segments stylés. */
+export function parseRuns(value: string): Run[] {
+  const runs: Run[] = []
+  const pattern = /\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*\n]+)\*/g
+  let last = 0
+  for (const match of Array.from(value.matchAll(pattern))) {
+    const start = match.index ?? 0
+    if (start > last) runs.push({ text: value.slice(last, start), bold: false, italic: false })
+    if (match[1] !== undefined) runs.push({ text: match[1], bold: true, italic: true })
+    else if (match[2] !== undefined) runs.push({ text: match[2], bold: true, italic: false })
+    else runs.push({ text: match[3], bold: false, italic: true })
+    last = start + match[0].length
+  }
+  if (last < value.length) runs.push({ text: value.slice(last), bold: false, italic: false })
+  return runs
+}
+
+const wrapRuns = (runs: Run[], width: number, size: number) => {
+  const lines: Run[][] = [[]]
+  const current = () => lines[lines.length - 1]
+  let used = 0
+  const epsilon = 0.001
+  const append = (run: Run, text: string) => {
+    const last = current()[current().length - 1]
+    if (last && last.bold === run.bold && last.italic === run.italic) last.text += text
+    else current().push({ ...run, text })
+  }
+  const newLine = () => { lines.push([]); used = 0 }
+  for (const run of runs) {
+    const pieces = run.text.split(/(\s+)/).filter(piece => piece.length > 0)
+    for (const piece of pieces) {
+      const space = !piece.trim()
+      const pieceWidth = measureRuns([{ ...run, text: piece }], size)
+      if (space) {
+        if (!current().length) continue
+        if (used + pieceWidth <= width + epsilon) { append(run, piece); used += pieceWidth }
+        continue
+      }
+      if (used + pieceWidth <= width + epsilon) { append(run, piece); used += pieceWidth; continue }
+      if (current().length) newLine()
+      // Mot trop long pour une ligne complète : coupe caractère par caractère.
+      let rest = piece
+      while (rest) {
+        let take = ''
+        for (const character of rest) {
+          const candidate = take + character
+          if (measureRuns([{ ...run, text: candidate }], size) > width + epsilon && take) break
+          take = candidate
+        }
+        append(run, take); used += measureRuns([{ ...run, text: take }], size)
+        rest = rest.slice(take.length)
+        if (rest) newLine()
+      }
+    }
+  }
+  return lines.filter(line => line.some(run => run.text.length > 0))
+}
+
+const dateFormatter = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+/** Lettre A4 au modèle fourni : Tinos (Times) 12,96 pt, interligne 16,1 pt, marges 70,8 pt. */
 export function renderLetterPdf(letter: TeradocLetter): Buffer {
   const pages: string[][] = [[]]
   let pageIndex = 0
   let y = TOP_Y
   const push = (command: string) => pages[pageIndex].push(command)
-  const text = (value: string, x: number, top: number, size = 10.5, bold = false, color = '0.12 0.14 0.18') => {
-    push(`BT ${color} rg ${bold ? '/F2' : '/F1'} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${top.toFixed(2)} Tm (${pdfText(value)}) Tj ET`)
-  }
-  const rightText = (value: string, top: number, size = 10.5, bold = false, color = '0.12 0.14 0.18') => {
-    const width = Array.from(value).reduce((total, character) => total + (HELVETICA_WIDTHS[character] ?? 556), 0) * size / 1000
-    text(value, Math.max(MARGIN_X, PAGE_WIDTH - MARGIN_X - width), top, size, bold, color)
-  }
   const ensure = (height: number) => {
     if (y - height >= BOTTOM_Y) return
     pages.push([]); pageIndex += 1; y = TOP_Y
   }
-  const block = (value: string, { size = 10.5, bold = false, leading = 16, gapAfter = 10, color = '0.12 0.14 0.18', align = 'left' as 'left' | 'right' }) => {
-    if (!value.trim()) return
-    for (const lineText of wrapLines(value, CONTENT_WIDTH, size)) {
-      ensure(leading)
-      if (lineText) {
-        if (align === 'right') rightText(lineText, y, size, bold, color)
-        else text(lineText, MARGIN_X, y, size, bold, color)
-      }
-      y -= leading
+  const emitRuns = (runs: Run[], top: number, align: 'left' | 'right') => {
+    const totalWidth = measureRuns(runs, FONT_SIZE)
+    let x = align === 'right' ? PAGE_WIDTH - MARGIN_X - totalWidth : MARGIN_X
+    for (const run of runs) {
+      if (run.text) push(`BT 0 0 0 rg /${fontChoice(run.bold, run.italic) === 'regular' ? 'F1' : fontChoice(run.bold, run.italic) === 'bold' ? 'F2' : fontChoice(run.bold, run.italic) === 'italic' ? 'F3' : 'F4'} ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${x.toFixed(2)} ${top.toFixed(2)} Tm (${toPdfText(run.text)}) Tj ET`)
+      x += measureRuns([run], FONT_SIZE)
     }
-    y -= gapAfter
+    return x
   }
+  const emitLine = (runs: Run[], top: number, align: 'left' | 'right' = 'left') => { ensure(LEADING); emitRuns(runs, top, align); y -= LEADING }
 
-  // En-tête : expéditeur aligné à droite (nom en gras sur la première ligne).
-  const senderLines = letter.sender.split('\n').map(l => l.trim()).filter(Boolean)
-  if (senderLines.length) {
-    senderLines.forEach((lineText, index) => {
-      const size = index === 0 ? 11.5 : 9.5
-      for (const wrapped of wrapLines(lineText, CONTENT_WIDTH, size)) {
-        ensure(15); rightText(wrapped, y, size, index === 0, index === 0 ? '0.12 0.14 0.18' : '0.35 0.39 0.45'); y -= size + 4
-      }
-    })
-    y -= 22
-  }
-  const place = [letter.city, new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())].filter(Boolean).join(', le ')
-  block(place, { size: 10.5, align: 'right', gapAfter: 26 })
+  // 1. Expéditeur (gauche) et « Ville le date » (droite) sur la même ligne de base.
+  const senderLines = letter.sender.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean)
+  const city = letter.city.trim() || '[Ville]'
+  const date = new Date()
+  const headerTop = y
+  senderLines.forEach((line, index) => {
+    const last = index === senderLines.length - 1
+    const isLink = last && senderLines.length > 1 && (/@/.test(line) || /https?:\/\//.test(line))
+    const baseline = y
+    emitLine([{ text: line, bold: false, italic: false }], baseline)
+    if (isLink) {
+      const width = measureRuns([{ text: line, bold: false, italic: false }], FONT_SIZE)
+      push(`0.02 0.39 0.76 RG 0.65 w ${MARGIN_X.toFixed(2)} ${(baseline - 1.6).toFixed(2)} m ${(MARGIN_X + width + 0.6).toFixed(2)} ${(baseline - 1.6).toFixed(2)} l S`)
+    }
+  })
+  const afterSenderY = y
+  y = headerTop
+  emitRuns([{ text: `${city} le ${dateFormatter.format(date)}`, bold: false, italic: false }], headerTop, 'right')
+  y = afterSenderY - 8
 
+  // 2. Destinataire aligné à droite (comme sur le modèle).
   if (letter.recipient.trim()) {
-    block(letter.recipient, { size: 10.5, leading: 15, gapAfter: 26 })
+    for (const line of letter.recipient.replace(/\r/g, '').split('\n').map(item => item.trim()).filter(Boolean)) {
+      for (const wrapped of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) emitLine(wrapped, y, 'right')
+    }
+    y -= 8
   }
 
-  // Objet
-  for (const lineText of wrapLines(letter.subject, CONTENT_WIDTH, 11)) {
-    ensure(16); text(lineText, MARGIN_X, y, 11, true); y -= 16
+  // 3. Objet (aligné à gauche, sans gras imposé : la mise en forme suit la saisie).
+  const subjectRuns: Run[] = parseRuns(`Objet : ${letter.subject}`)
+  for (const lineRuns of wrapRuns(subjectRuns, CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
+  y -= 9
+
+  // 4. Corps : chaque ligne saisie est une ligne ; un retour à la ligne vide crée un espace.
+  const paragraphs = letter.body.replace(/\r/g, '').split(/\n/).map(paragraph => paragraph.trim())
+  for (const paragraph of paragraphs) {
+    if (!paragraph) { y -= 8; continue }
+    for (const lineRuns of wrapRuns(parseRuns(paragraph), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
   }
-  y -= 24
 
-  // Corps
-  block(letter.body, { size: 10.8, leading: 16.5, gapAfter: 0 })
+  // 5. Nom de signature en bas à droite (avec espace réglable).
+  y -= 34
+  const signatureName = (letter.signatureName || letter.title || '').trim().toUpperCase()
+  if (signatureName) {
+    if (y - LEADING < BOTTOM_Y) { y += 16 }
+    emitLine([{ text: signatureName, bold: false, italic: false }], y, 'right')
+  }
 
-  const regularId = 3 + 2 * pages.length
+  // Documentation PDF : polices TrueType embarquées (Tinos = métriques Times New Roman).
+  const fontKeys: FontKey[] = ['regular', 'italic', 'bold', 'bolditalic']
+  const metrics = loadMetrics()
+  const dir = path.join(process.cwd(), 'public', 'fonts')
+  const pageCount = pages.length
+  const firstFontId = 3 + 2 * pageCount
   const objects: string[] = ['<< /Type /Catalog /Pages 2 0 R >>']
-  objects.push(`<< /Type /Pages /Kids [${pages.map((_, index) => `${3 + 2 * index} 0 R`).join(' ')}] /Count ${pages.length} >>`)
+  objects.push(`<< /Type /Pages /Kids [${pages.map((_, index) => `${3 + 2 * index} 0 R`).join(' ')}] /Count ${pageCount} >>`)
   pages.forEach((commands, index) => {
     const pageId = 3 + 2 * index
-    const contentId = pageId + 1
     const stream = commands.join('\n')
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${regularId + 1} 0 R >> >> /Contents ${contentId} 0 R >>`)
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${firstFontId} 0 R /F2 ${firstFontId + 2} 0 R /F3 ${firstFontId + 1} 0 R /F4 ${firstFontId + 3} 0 R >> >> /Contents ${pageId + 1} 0 R >>`)
     objects.push(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`)
   })
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>')
-  let pdf = '%PDF-1.4\n'
+  fontKeys.forEach((key, index) => {
+    const widths = Array.from({ length: 224 }, (_, offset) => Math.round(metrics[key].widths[offset + 32] ?? 500)).join(' ')
+    objects.push(`<< /Type /Font /Subtype /TrueType /BaseFont /Tinos-${key} /FirstChar 32 /LastChar 255 /Encoding /WinAnsiEncoding /FontDescriptor ${firstFontId + 4 + index} 0 R /Widths [${widths}] >>`)
+  })
+  fontKeys.forEach((key, index) => {
+    const m = metrics[key]
+    objects.push(`<< /Type /FontDescriptor /FontName /Tinos-${key} /Flags 2 /FontBBox [-568 -307 2046 1036] /ItalicAngle ${key.includes('italic') ? -15 : 0} /Ascent ${Math.round(m.ascent)} /Descent ${Math.round(m.descent)} /CapHeight 700 /StemV 80 /FontFile2 ${firstFontId + 8 + index} 0 R >>`)
+  })
+  fontKeys.forEach(key => {
+    const raw = fs.readFileSync(path.join(dir, FONT_FILES[key]))
+    const compressed = zlib.deflateSync(raw)
+    objects.push(`<< /Length ${compressed.byteLength} /Length1 ${raw.byteLength} /Filter /FlateDecode >>\nstream\n${compressed.toString('latin1')}\nendstream`)
+  })
+  let pdf = '%PDF-1.5\n'
   const offsets = [0]
   objects.forEach((object, index) => { offsets[index + 1] = Buffer.byteLength(pdf, 'latin1'); pdf += `${index + 1} 0 obj\n${object}\nendobj\n` })
   const xref = Buffer.byteLength(pdf, 'latin1')
