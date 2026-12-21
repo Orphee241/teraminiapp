@@ -1,0 +1,52 @@
+import { findLetterTemplate, type LetterTemplateId } from './letter-templates'
+
+export type TeradocLetter = {
+  templateId: LetterTemplateId
+  /** Titre affiché dans la liste des documents */
+  title: string
+  /** En-tête expéditeur (nom, adresse, téléphone, email — texte libre) */
+  sender: string
+  /** Destinataire (nom, fonction, organisme, adresse) */
+  recipient: string
+  /** Ville de rédaction */
+  city: string
+  /** Objet de la lettre */
+  subject: string
+  /** Corps de la lettre */
+  body: string
+}
+
+const MAX = { title: 120, sender: 400, recipient: 400, city: 80, subject: 200, body: 12_000 }
+
+export class LetterValidationError extends Error {
+  field: keyof TeradocLetter
+  constructor(field: keyof TeradocLetter, message: string) { super(message); this.field = field }
+}
+
+const clean = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max) : ''
+
+export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new LetterValidationError('body', 'Données de la lettre invalides.')
+  const source = input as Record<string, unknown>
+  const template = findLetterTemplate(typeof source.templateId === 'string' ? source.templateId : '')
+  if (!template) throw new LetterValidationError('title', 'Modèle de lettre invalide.')
+  const body = clean(source.body, MAX.body)
+  if (body.length < 20) throw new LetterValidationError('body', 'Le corps de la lettre est trop court.')
+  const subject = clean(source.subject, MAX.subject) || template.subject
+  if (subject.length < 3) throw new LetterValidationError('subject', 'Indiquez l’objet de la lettre.')
+  const letter: TeradocLetter = {
+    templateId: template.id,
+    title: clean(source.title, MAX.title) || template.name,
+    sender: clean(source.sender, MAX.sender),
+    recipient: clean(source.recipient, MAX.recipient),
+    city: clean(source.city, MAX.city),
+    subject,
+    body,
+  }
+  return letter
+}
+
+export function letterValidationPayload(error: unknown): { error: string; field?: string } {
+  if (error instanceof LetterValidationError) return { error: error.message, field: error.field }
+  return { error: 'Données de la lettre invalides.' }
+}

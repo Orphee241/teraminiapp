@@ -9,9 +9,20 @@ describe('Teradoc workspace catalogue', () => {
     render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
     expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /CV professionnel/i })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
-    expect(screen.getByRole('button', { name: /Plainte/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Lettres/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Demande de stage/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/facture/i)).not.toBeInTheDocument()
+  })
+
+  it('ouvre le choix des modèles de lettres puis l’éditeur', () => {
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Lettres/i }))
+    expect(screen.getByRole('heading', { name: 'Lettres' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lettre de motivation/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Demande de stage/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lettre de plainte/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
+    expect(screen.getByRole('heading', { name: 'Nouvelle lettre' })).toBeInTheDocument()
   })
 
   it('opens the CV flow and returns to the catalogue', () => {
@@ -39,24 +50,18 @@ describe('Teradoc workspace catalogue', () => {
 
   it('keeps unavailable models inside the workspace with a clear status', () => {
     render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
-    fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Plainte/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Contrat de bail/i }))
     expect(screen.getByRole('status')).toHaveTextContent('bientôt disponible')
   })
 
-  it('shows four document template sections per catalogue page and paginates the remaining templates', () => {
+  it('shows the compact catalogue on a single page (CV, Lettres et modèles juridiques)', () => {
     render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
-
     expect(screen.getByRole('group', { name: /modèles 1 à 4/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /CV professionnel/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Demande de stage/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Plainte/i })).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /page suivante/i }))
-
-    expect(screen.getByRole('group', { name: /modèles 5 à 7/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Plainte/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /CV professionnel/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Lettres/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reconnaissance de dette/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Contrat de bail/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /page suivante/i })).not.toBeInTheDocument()
   })
 
   it('loads owner CVs in Mes documents and opens the selected draft', async () => {

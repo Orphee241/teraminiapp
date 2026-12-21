@@ -4,13 +4,14 @@ import React from 'react'
 import { ArrowLeft, CheckSquare, ChevronRight, FileText, Square, Trash2, X } from 'lucide-react'
 import { TERADOC_DOCUMENT_TYPES, type TeradocTemplateOption } from '../../modules/teradoc/document-catalog'
 import TeradocCenter from './TeradocCenter'
+import LettersCenter from './LettersCenter'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { LONG_PRESS_MS } from '../../lib/gestures'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
 type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
-type View = 'catalog' | 'documents' | 'cv'
-type CvDocument = { id: string; title: string; status: string; updated_at: string }
+type View = 'catalog' | 'documents' | 'cv' | 'letters'
+type CvDocument = { id: string; title: string; status: string; updated_at: string; document_type?: string; template_id?: string }
 type DocumentCache = { documents: CvDocument[] }
 type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
 
@@ -40,7 +41,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   React.useEffect(() => {
     setNavigationReady(false)
     const saved = readTeradocSession<WorkspaceSession>(initData, 'workspace')
-    if (saved && ['catalog', 'documents', 'cv'].includes(saved.view)) {
+    if (saved && ['catalog', 'documents', 'cv', 'letters'].includes(saved.view)) {
       setView(saved.view)
       setSelectedDocumentId(typeof saved.selectedDocumentId === 'string' ? saved.selectedDocumentId : undefined)
       setDocumentsPage(Number.isInteger(saved.documentsPage) && saved.documentsPage > 0 ? saved.documentsPage : 1)
@@ -84,6 +85,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       return
     }
     if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('cv') }
+    if (option.documentType === 'letter') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('letters') }
   }
 
   const showDocuments = () => {
@@ -119,6 +121,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
 
   if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring" aria-label="Teradoc" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
   if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => setView('catalog')} />
+  if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onClose={() => { documentCache.current.delete(initData); setView('catalog'); setDocumentRefreshKey(value => value + 1) }} />
 
   const pageCount = Math.max(1, Math.ceil(documents.length / documentsPerPage))
   const currentDocumentsPage = Math.min(documentsPage, pageCount)
@@ -219,12 +222,12 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
         <div className="teradoc-document-group" role="group" aria-label={`Documents ${pageStart + 1} à ${Math.min(pageStart + documentsPerPage, documents.length)}`}>
           {pageDocuments.map(document => selectionMode ? <label key={document.id} className={`teradoc-document-row teradoc-document-row-selectable ${selectedDocumentIds.has(document.id) ? 'selected' : ''}`}>
             <input type="checkbox" aria-label={`Sélectionner ${document.title || 'CV sans nom'}`} checked={selectedDocumentIds.has(document.id)} onChange={() => toggleDocumentSelection(document.id)} />
-            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || 'CV sans nom'}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
+            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
           </label> : <button type="button" key={document.id} className="teradoc-document-row" onPointerDown={() => beginDocumentLongPress(document)} onPointerUp={cancelDocumentLongPress} onPointerCancel={cancelDocumentLongPress} onPointerLeave={cancelDocumentLongPress} onContextMenu={event => { event.preventDefault(); cancelDocumentLongPress(); suppressDocumentClick.current = true; setDeleteConfirmationIds([document.id]) }} onClick={() => {
             if (suppressDocumentClick.current) { suppressDocumentClick.current = false; return }
-            documentCache.current.delete(initData); setSelectedDocumentId(document.id); setView('cv')
+            documentCache.current.delete(initData); setSelectedDocumentId(document.id); setView(document.document_type === 'letter' ? 'letters' : 'cv')
           }}>
-            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || 'CV sans nom'}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>{!selectionMode && <ChevronRight size={19} />}
+            <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>{document.status === 'GENERATED' ? 'Généré' : 'Brouillon'} · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>{!selectionMode && <ChevronRight size={19} />}
           </button>)}
         </div>
         {pageCount > 1 && <nav className="teradoc-pagination" aria-label="Pagination des documents"><button type="button" aria-label="Page précédente" onClick={() => setDocumentsPage(page => Math.max(1, page - 1))} disabled={currentDocumentsPage === 1}>Précédente</button><span aria-live="polite">Page {currentDocumentsPage} sur {pageCount}</span><button type="button" aria-label="Page suivante" onClick={() => setDocumentsPage(page => Math.min(pageCount, page + 1))} disabled={currentDocumentsPage === pageCount}>Suivante</button></nav>}
@@ -239,7 +242,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     </div>
     {catalogPageCount > 1 && <nav className="teradoc-pagination" aria-label="Pagination des modèles"><button type="button" aria-label="Page précédente" onClick={() => setCatalogPage(page => Math.max(1, page - 1))} disabled={catalogPage === 1}>Précédente</button><span aria-live="polite">Page {catalogPage} sur {catalogPageCount}</span><button type="button" aria-label="Page suivante" onClick={() => setCatalogPage(page => Math.min(catalogPageCount, page + 1))} disabled={catalogPage === catalogPageCount}>Suivante</button></nav>}
     </>}
-    {deleteConfirmationIds.length > 0 && <div className="detail-backdrop confirm-backdrop" onMouseDown={cancelDeleteConfirmation}><section className="confirm-sheet confirm-sheet-compact" role="dialog" aria-modal="true" aria-labelledby="teradoc-delete-title" aria-label={deleteConfirmationIds.length === 1 ? 'Supprimer ce document' : `Supprimer ${deleteConfirmationIds.length} documents`} onMouseDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') cancelDeleteConfirmation() }} tabIndex={-1}><button type="button" className="teradoc-delete-close" aria-label="Fermer" disabled={deleteBusy} onClick={cancelDeleteConfirmation}><X size={18} /></button><h2 id="teradoc-delete-title">{deleteConfirmationIds.length === 1 ? 'Supprimer ce CV ?' : `Supprimer ${deleteConfirmationIds.length} CV ?`}</h2><p>{deleteConfirmationIds.length === 1 ? <>Cette suppression est définitive : <strong>{confirmedDocuments[0]?.title || 'CV sans nom'}</strong> sera retiré de vos documents.</> : <>Cette suppression est définitive pour les {deleteConfirmationIds.length} CV sélectionnés.</>}</p>{deleteConfirmationIds.length > 1 && <ul className="teradoc-delete-preview">{confirmedDocuments.slice(0, 4).map(document => <li key={document.id}>{document.title || 'CV sans nom'}</li>)}{confirmedDocuments.length > 4 && <li>et {confirmedDocuments.length - 4} autres…</li>}</ul>}<div className="confirm-actions"><button type="button" className="secondary-button" disabled={deleteBusy} onClick={cancelDeleteConfirmation}>Garder</button><button type="button" className="danger-button" disabled={deleteBusy} onClick={() => void deleteConfirmedDocuments()}>{deleteBusy ? 'Suppression…' : 'Confirmer la suppression'}</button></div></section></div>}
+    {deleteConfirmationIds.length > 0 && <div className="detail-backdrop confirm-backdrop" onMouseDown={cancelDeleteConfirmation}><section className="confirm-sheet confirm-sheet-compact" role="dialog" aria-modal="true" aria-labelledby="teradoc-delete-title" aria-label={deleteConfirmationIds.length === 1 ? 'Supprimer ce document' : `Supprimer ${deleteConfirmationIds.length} documents`} onMouseDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') cancelDeleteConfirmation() }} tabIndex={-1}><button type="button" className="teradoc-delete-close" aria-label="Fermer" disabled={deleteBusy} onClick={cancelDeleteConfirmation}><X size={18} /></button><h2 id="teradoc-delete-title">{deleteConfirmationIds.length === 1 ? (confirmedDocuments[0]?.document_type === 'letter' ? 'Supprimer cette lettre ?' : 'Supprimer ce CV ?') : `Supprimer ${deleteConfirmationIds.length} document${deleteConfirmationIds.length > 1 ? 's' : ''} ?`}</h2><p>{deleteConfirmationIds.length === 1 ? <>Cette suppression est définitive : <strong>{confirmedDocuments[0]?.title || 'Document sans nom'}</strong> sera retiré de vos documents.</> : <>Cette suppression est définitive pour les {deleteConfirmationIds.length} documents sélectionnés.</>}</p>{deleteConfirmationIds.length > 1 && <ul className="teradoc-delete-preview">{confirmedDocuments.slice(0, 4).map(document => <li key={document.id}>{document.title || 'CV sans nom'}</li>)}{confirmedDocuments.length > 4 && <li>et {confirmedDocuments.length - 4} autres…</li>}</ul>}<div className="confirm-actions"><button type="button" className="secondary-button" disabled={deleteBusy} onClick={cancelDeleteConfirmation}>Garder</button><button type="button" className="danger-button" disabled={deleteBusy} onClick={() => void deleteConfirmedDocuments()}>{deleteBusy ? 'Suppression…' : 'Confirmer la suppression'}</button></div></section></div>}
     {notice && <p className="teradoc-inline-notice notification-surface" role="status">{notice}</p>}
   </section>
 }

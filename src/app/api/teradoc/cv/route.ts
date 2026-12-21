@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticate, requireSameOrigin } from '../../_auth'
 import { readBoundedJson, RequestBodyLimitError } from '../../../../lib/request-body'
 import { enforcePersistentRateLimit } from '../../../../lib/request-security'
-import { createCvDraft, deleteCvDocuments, listCvDocuments } from '../../../../modules/teradoc/server/repository'
+import { createCvDraft } from '../../../../modules/teradoc/server/repository'
+import { deleteTeradocDocuments, listAllTeradocDocuments } from '../../../../modules/teradoc/server/letters'
 import { teraDocCvValidationError } from '../../../../modules/teradoc/cv-schema'
 
 export async function GET(request: NextRequest) {
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   const limit = await enforcePersistentRateLimit(owner, 'teradoc-cv-list', 60, 1200, 60_000)
   if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de consultations rapprochées.' }, { status: 429 })
-  try { return NextResponse.json({ documents: await listCvDocuments(owner) }, { headers: { 'cache-control': 'no-store' } }) }
+  try { return NextResponse.json({ documents: await listAllTeradocDocuments(owner) }, { headers: { 'cache-control': 'no-store' } }) }
   catch { return NextResponse.json({ error: 'Impossible de charger vos CV.' }, { status: 503 }) }
 }
 
@@ -33,10 +34,10 @@ export async function DELETE(request: NextRequest) {
   }
   const uniqueIds = Array.from(new Set(ids as string[]))
   try {
-    const deletedIds = await deleteCvDocuments(owner, uniqueIds)
+    const deletedIds = await deleteTeradocDocuments(owner, uniqueIds)
     if (deletedIds.length !== uniqueIds.length) return NextResponse.json({ error: 'Un ou plusieurs CV sont introuvables. Aucun autre propriétaire n’a été touché.', deletedIds }, { status: 404 })
     return NextResponse.json({ success: true, deletedIds })
-  } catch { return NextResponse.json({ error: 'Impossible de supprimer les CV sélectionnés.' }, { status: 503 }) }
+  } catch { return NextResponse.json({ error: 'Impossible de supprimer les documents sélectionnés.' }, { status: 503 }) }
 }
 
 export async function POST(request: NextRequest) {
