@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, afterEach, it, vi } from 'vitest'
+import { describe, expect, afterEach, beforeEach, it, vi } from 'vitest'
 import InvoiceCenter from './InvoiceCenter'
+import { resetArchiveCache } from './document-archive-cache'
 
 vi.mock('./PdfViewer', () => ({ default: () => <div data-testid="pdf-viewer" /> }))
 
@@ -30,6 +31,7 @@ async function openArchive(fetchMock: typeof fetch, options: { staffRole?: 'admi
 }
 
 describe('InvoiceCenter archive performance contract', () => {
+  beforeEach(() => { resetArchiveCache() })
   afterEach(() => { vi.unstubAllGlobals() })
 
   it.each(['devis', 'facture'] as const)('opens and reloads the %s archive after a successful edit', async kind => {

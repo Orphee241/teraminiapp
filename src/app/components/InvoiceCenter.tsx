@@ -5,6 +5,7 @@ import { createActionGate } from '../../lib/action-gate'
 import { LONG_PRESS_MS } from '../../lib/gestures'
 import PdfViewer from './PdfViewer'
 import './invoice-bulk-selection.css'
+import { archiveScope, getArchive, setArchive, updateArchive, invalidateArchive } from './document-archive-cache'
 import { canPerform, type StaffRole } from '../../modules/administration/permissions'
 import { Archive, FilePlus2, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 
@@ -63,8 +64,36 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const suppressClick = useRef(false)
   const handleBack = useRef<() => void>(() => undefined)
-  const archiveCache = useRef(new Map<string, { documents: DocumentRecord[]; expiresAt: number }>())
-  const cacheTtlMs = 30_000
+  // Cache mémoire partagé (survit au démontage du composant) : l'archive s'affiche
+  // instantanément au retour, sans relire la base.
+  const scope = archiveScope(initData)
+  const inflight = useRef(new Map<string, Promise<DocumentRecord[] | null>>())
+  // Petit drain : après un affichage depuis le cache, on vérifie la fraîcheur en arrière-plan.
+  const revalidate = async (nextSearch: string, nextKind: DocumentKind) => {
+    const normalizedSearch = nextSearch.trim()
+    const key = `${scope}:${nextKind}:${normalizedSearch}`
+    if (inflight.current.has(key)) return inflight.current.get(key)!
+    const promise = (async () => {
+      try {
+        const query = new URLSearchParams({ search: normalizedSearch, status: '', document_type: nextKind })
+        const response = await fetch(`/api/documents?${query}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) return null
+        const nextDocuments = Array.isArray(data.documents) ? data.documents.map((document: DocumentRecord) => {
+          if (document.service_type) return document
+          try {
+            const notes = typeof document.notes === 'string' ? JSON.parse(document.notes || '{}') : document.notes || {}
+            return { ...document, service_type: (notes as { service_type?: string }).service_type }
+          } catch { return document }
+        }) : []
+        setArchive(scope, nextKind, normalizedSearch, nextDocuments)
+        return nextDocuments
+      } catch { return null }
+      finally { inflight.current.delete(key) }
+    })()
+    inflight.current.set(key, promise)
+    return promise
+  }
 
   const kindLabel = (kind: DocumentKind) => kind === 'devis' ? 'devis' : kind === 'facture' ? 'facture' : 'avoir'
   const editableKind = (kind: DocumentKind): EditableDocumentKind => kind === 'devis' ? 'devis' : 'facture'
@@ -98,16 +127,21 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     onBackReady(onBack)
   }, [bulkDeleteConfirmation, confirmDelete, menu, onBackReady, onClose, screen, selected, selectionMode])
 
-  const load = async (nextSearch = search, nextKind = archiveKind) => {
+  const load = async (nextSearch = search, nextKind = archiveKind, { force = false } = {}) => {
     const requestId = ++loadRequestId.current
     const normalizedSearch = nextSearch.trim()
     currentSearch.current = normalizedSearch
-    const cacheKey = `${nextKind}:${normalizedSearch}`
-    const cached = archiveCache.current.get(cacheKey)
-    if (cached && cached.expiresAt > Date.now()) {
-      setDocuments(cached.documents)
+    const cached = !force ? getArchive(scope, nextKind, normalizedSearch) : null
+    if (cached) {
+      // Affichage instantané depuis le cache mémoire : aucun spinner, aucune requête bloquante.
+      setDocuments(cached.documents as DocumentRecord[])
       setLoading(false)
       setError('')
+      if (cached.fresh) return
+      // Liste périmée (> 60 s) : on la rafraîchit en arrière-plan et on remplace en douceur.
+      void revalidate(nextSearch, nextKind).then(nextDocuments => {
+        if (nextDocuments && requestId === loadRequestId.current) setDocuments(nextDocuments)
+      })
       return
     }
     setLoading(true)
@@ -125,7 +159,7 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
             return { ...document, service_type: (notes as { service_type?: string }).service_type }
           } catch { return document }
         }) : []
-        archiveCache.current.set(cacheKey, { documents: nextDocuments, expiresAt: Date.now() + cacheTtlMs })
+        setArchive(scope, nextKind, normalizedSearch, nextDocuments)
         setDocuments(nextDocuments)
       }
     } catch (reason) {
@@ -134,6 +168,19 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
       if (requestId === loadRequestId.current) setLoading(false)
     }
   }
+
+  // Préchargement discret pendant l'écran d'accueil (hub) : quand on clique sur
+  // « Voir mes devis et factures », la liste est déjà en mémoire.
+  useEffect(() => {
+    if (screen !== 'hub') return
+    const timer = window.setTimeout(() => {
+      for (const kind of ['devis', 'facture', 'avoir'] as DocumentKind[]) {
+        const cached = getArchive(scope, kind, '')
+        if (!cached || !cached.fresh) void revalidate('', kind)
+      }
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [screen, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (screen === 'list' && !loaded.current) {
@@ -155,8 +202,8 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     setBulkDeleteConfirmation(false)
     setMenu(null)
     loaded.current = true
-    archiveCache.current.clear()
-    void load('', archiveRefresh.kind)
+    invalidateArchive(scope, archiveRefresh.kind)
+    void load('', archiveRefresh.kind, { force: true })
   }, [archiveRefresh?.key])
 
   useEffect(() => {
@@ -178,13 +225,14 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
   }
 
   const changeArchiveKind = (kind: DocumentKind) => {
+    // Les listes de chaque onglet restent en cache : basculer Devis <-> Factures <-> Avoirs
+    // réaffiche instantanément la liste déjà chargée (puis se rafraîchit en douceur si périmée).
     setArchiveKind(kind)
     setArchivePage(1)
     setSearch('')
     setSelected(null)
     setSelectedIds(new Set())
     setSelectionMode(false)
-    archiveCache.current.clear()
     loaded.current = false
   }
 
@@ -258,7 +306,7 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
       const response = await fetch(`/api/documents/${target.id}/credit-note`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ invoice_id: target.id, reason: cancelReason.trim() }) })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || 'Création de l’avoir impossible.')
-      setCancelTarget(null); setCancelReason(''); setSelected(null); archiveCache.current.clear(); setArchiveKind('avoir'); setScreen('list'); await load('', 'avoir')
+      setCancelTarget(null); setCancelReason(''); setSelected(null); invalidateArchive(scope); setArchiveKind('avoir'); setScreen('list'); loaded.current = true; await load('', 'avoir', { force: true })
       showNotice(`Facture annulée. L’avoir ${payload.credit_note?.number || ''} a été créé.`, 'success')
     } catch (caught) { showNotice(caught instanceof Error ? caught.message : 'Création de l’avoir impossible.') }
     finally { setCancelBusy(false) }
@@ -273,7 +321,7 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
       const response = await fetch(`/api/documents/${target.id}/credit-note-reversal`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ credit_note_id: target.id, reason }) })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || 'Création de la facture d’annulation impossible.')
-      setCancelTarget(null); setCancelReason(''); setSelected(null); archiveCache.current.clear(); setArchiveKind('facture'); setScreen('list'); await load('', 'facture')
+      setCancelTarget(null); setCancelReason(''); setSelected(null); invalidateArchive(scope); setArchiveKind('facture'); setScreen('list'); loaded.current = true; await load('', 'facture', { force: true })
       showNotice(`Avoir annulé. La facture ${payload.invoice?.number || ''} a été créée.`, 'success')
     } catch (caught) { showNotice(caught instanceof Error ? caught.message : 'Création de la facture d’annulation impossible.') }
     finally { setCancelBusy(false) }
@@ -288,8 +336,9 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     const response = await fetch(`/api/documents/${target.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ reason, owner_telegram_id: target.owner_telegram_id }) })
     const payload = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(payload.error || 'Annulation impossible.')
-    setDocuments(previous => previous.map(item => item.id === target.id ? { ...item, statut: 'annule', cancellation_reason: reason } : item))
-    archiveCache.current.clear()
+    const markCancelled = (list: DocumentRecord[]) => list.map(item => item.id === target.id ? { ...item, statut: 'annule', cancellation_reason: reason } : item)
+    setDocuments(markCancelled)
+    updateArchive(scope, archiveKind, currentSearch.current, (current) => markCancelled(current as DocumentRecord[]))
     setCancelTarget(null); setCancelReason(''); setMenu(null); setError('')
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Annulation impossible.') }
   finally { setCancelBusy(false) }
@@ -301,8 +350,9 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     return removeGate.current.run(async () => {
       setDeleteBusy(true)
       const previousDocuments = documents
-      setDocuments(previous => previous.filter(document => !selectedIds.has(document.id)))
-      archiveCache.current.clear()
+      const dropSelected = (list: DocumentRecord[]) => list.filter(document => !selectedIds.has(document.id))
+      setDocuments(dropSelected)
+      updateArchive(scope, archiveKind, currentSearch.current, (current) => dropSelected(current as DocumentRecord[]))
       try {
         const results = await Promise.all(targets.map(async target => {
           const response = await fetch(`/api/documents/${target.id}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } })
@@ -338,12 +388,14 @@ export default function InvoiceCenter({ initData, staffRole = null, onClose, onC
     const previousDocuments = documents
     // Optimistic UI: hide the row immediately after confirmation. If the
     // authoritative request fails, restore the exact previous list.
-    setDocuments(previous => previous.filter(document => document.id !== target.id))
-    archiveCache.current.clear()
+    const dropTarget = (list: DocumentRecord[]) => list.filter(document => document.id !== target.id)
+    setDocuments(dropTarget)
+    updateArchive(scope, archiveKind, currentSearch.current, (current) => dropTarget(current as DocumentRecord[]))
     try {
       const response = await fetch(`/api/documents/${target.id}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } })
       if (!response.ok) {
         setDocuments(previousDocuments)
+        invalidateArchive(scope)
         setError(`Impossible de supprimer cette ${kindLabel(archiveKind)}.`)
         return
       }
