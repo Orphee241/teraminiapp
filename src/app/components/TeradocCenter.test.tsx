@@ -10,6 +10,24 @@ const payload = {
   education: [{ degree: 'Licence', institution: 'Université Test' }], skills: ['Excel'], languages: [], certifications: [],
 }
 
+describe('Teradoc CV required stars', () => {
+  it('garde l’étoile rouge sur la même ligne que le libellé (un seul élément flex dans le label)', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    const { container } = render(<TeradocCenter initData="init-data" onClose={() => undefined} />)
+    const stars = container.querySelectorAll('.teradoc-form-card .required-mark')
+    expect(stars.length).toBeGreaterThanOrEqual(8)
+    for (const star of Array.from(stars)) {
+      const wrapper = star.parentElement
+      expect(wrapper?.classList.contains('teradoc-label-text')).toBe(true)
+      const label = wrapper?.closest('label')
+      // Le label (flex colonne) ne contient que le libellé (span) et le champ : l'étoile n'est pas un élément flex séparé.
+      const directChildren = Array.from(label?.children || [])
+      expect(directChildren.filter(child => child.classList.contains('required-mark'))).toHaveLength(0)
+      expect(directChildren[0]).toBe(wrapper)
+    }
+  })
+})
+
 describe('Teradoc CV draft lifecycle', () => {
   it('renders the phone field as a numeric telephone input with an explicit validation pattern', () => {
     vi.stubGlobal('fetch', vi.fn())

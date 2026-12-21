@@ -519,7 +519,7 @@ button { cursor:pointer; }
 .teradoc-section-title strong { font-size:15px; }
 .teradoc-section-title small,.teradoc-note { color:var(--muted); font-size:12px; line-height:1.45; }
 .teradoc-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-width:0; width:100%; max-width:100%; }
-.teradoc-form-card label { display:flex; flex-direction:column; gap:6px; margin-top:12px; color:#dfe3eb; font-size:12px; }
+.teradoc-form-card label { display:flex; flex-direction:column; gap:6px; margin-top:12px; color:#dfe3eb; font-size:12px; }.teradoc-label-text { display:inline; line-height:1.35; }
 .teradoc-form-grid > label { min-width:0; margin-top:0; }
 .teradoc-extra-section { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
 .teradoc-extra-section > h4 { margin:0; color:#dfe3eb; font-size:13px; font-weight:600; }
