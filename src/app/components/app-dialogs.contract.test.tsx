@@ -14,6 +14,14 @@ describe('Dialogues natifs Terainterface', () => {
     expect(page).toContain('<TextPromptDialog')
   })
 
+  it('aucune modale Telegram/navigateur en dehors des dialogues Terainterface', () => {
+    const panel = readFileSync(resolve(process.cwd(), 'src/app/adm/TerawhatsPanel.tsx'), 'utf8')
+    expect(panel).not.toContain('window.confirm')
+    expect(panel).not.toContain('window.alert')
+    expect(panel).toContain('<ConfirmDialog')
+    expect(panel).toContain('confirmLabel="Supprimer"')
+  })
+
   it('les dialogues sont sémantiques et accessibles', () => {
     expect(dialogs).toContain('role="alertdialog"')
     expect(dialogs).toContain('aria-modal="true"')

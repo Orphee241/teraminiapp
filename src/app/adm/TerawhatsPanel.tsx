@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, QrCode, RefreshCw, Send, Trash2, Plus, Bot, Phone, LogOut, X } from 'lucide-react'
 import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { searchMatch } from '../../lib/search-match'
+import { ConfirmDialog } from '../components/AppDialogs'
 
 type Session = { id: string; name: string; phone_number: string; push_name?: string; status: string; is_logged_in: boolean }
 type BotRow = { id: string; name: string; username: string; bot_id: string; enabled: boolean }
@@ -35,6 +36,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   const [tgSend, setTgSend] = useState<{ bot: string; chatId: string; text: string }>({ bot: '', chatId: '', text: '' })
   const [newChat, setNewChat] = useState<{ bot: string; chatId: string }>({ bot: '', chatId: '' })
   const [qrImage, setQrImage] = useState<{ session: string; src: string; status: string } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: 'session'; id: string; label: string } | { kind: 'bot'; id: string; label: string } | null>(null)
 
   const headers = { 'content-type': 'application/json', 'x-telegram-init-data': initData }
 
@@ -151,7 +153,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`reconnect:${session.id}`, { action: 'session.reconnect', id: session.id }, 'Reconnexion demandée.')}><RefreshCw size={15} /></button>
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`webhook:${session.id}`, { action: 'session.webhook', id: session.id }, 'Webhook actif sur cette session.')}>Webhook</button>
             {session.is_logged_in && <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`logout:${session.id}`, { action: 'session.logout', id: session.id }, 'Session déconnectée.')}><LogOut size={15} /></button>}
-            <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => { if (window.confirm(`Supprimer la session ${session.id} ?`)) void act(`delete:${session.id}`, { action: 'session.delete', id: session.id }, 'Session supprimée.') }}><Trash2 size={15} /></button>
+            <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => setDeleteTarget({ kind: 'session', id: session.id, label: session.name || session.id })}><Trash2 size={15} /></button>
           </div>
         </article>)}</div>
         <div className="terawhats-form-row">
@@ -217,7 +219,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
           <div className="terawhats-actions">
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`sync:${bot.id}`, { action: 'bot.sync', id: bot.id }, 'Chats synchronisés.')}><RefreshCw size={15} /> Synchroniser</button>
             <button type="button" className="secondary-button" disabled={busy !== ''} onClick={() => void act(`toggle:${bot.id}`, { action: 'bot.update', id: bot.id, enabled: !bot.enabled }, bot.enabled ? 'Bot désactivé.' : 'Bot activé.')}>{bot.enabled ? 'Désactiver' : 'Activer'}</button>
-            <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => { if (window.confirm(`Supprimer le bot ${bot.name} ?`)) void act(`botdelete:${bot.id}`, { action: 'bot.delete', id: bot.id }, 'Bot supprimé.') }}><Trash2 size={15} /></button>
+            <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => setDeleteTarget({ kind: 'bot', id: bot.id, label: bot.name })}><Trash2 size={15} /></button>
           </div>
         </article>)}</div>
         <div className="terawhats-form-row">
@@ -260,6 +262,17 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
       </article>)}</div>
     </div>}
 
+    <ConfirmDialog
+      open={Boolean(deleteTarget)}
+      title={deleteTarget?.kind === 'bot' ? 'Supprimer ce bot ?' : 'Supprimer cette session ?'}
+      message={deleteTarget ? (deleteTarget.kind === 'bot' ? `Le bot « ${deleteTarget.label} » sera retiré de Terawhats. Cette action est irréversible.` : `La session WhatsApp « ${deleteTarget.label} » sera supprimée. Le numéro ne sera plus relié et les envois en cours sur cette session s'arrêteront.`) : undefined}
+      confirmLabel="Supprimer"
+      cancelLabel="Annuler"
+      danger
+      busy={busy !== ''}
+      onCancel={() => { if (busy === '') setDeleteTarget(null) }}
+      onConfirm={() => { const target = deleteTarget; if (!target) return; if (target.kind === 'bot') void act(`botdelete:${target.id}`, { action: 'bot.delete', id: target.id }, 'Bot supprimé.').finally(() => setDeleteTarget(null)); else void act(`delete:${target.id}`, { action: 'session.delete', id: target.id }, 'Session supprimée.').finally(() => setDeleteTarget(null)) }}
+    />
     {toast && <div className={`toast notification-surface ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}><span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Fermer"><X size={16} /></button></div>}
   </section>
 }
