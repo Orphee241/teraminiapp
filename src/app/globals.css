@@ -1111,3 +1111,5 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .broadcast-banner-dot { width:8px; height:8px; border-radius:50%; background:var(--pink); animation:broadcast-pulse 1.4s ease-in-out infinite; }
 @keyframes broadcast-pulse { 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.4; transform:scale(.8); } }
 @media (min-width:900px) { .broadcast-banner { top:76px; } }
+.broadcast-banner.paused { background:#241a10; color:#f6e0b8; border-color:rgba(246,224,184,.25); }
+.broadcast-banner.paused .broadcast-banner-dot { background:#e0a030; }
