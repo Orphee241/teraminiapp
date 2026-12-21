@@ -4,7 +4,7 @@ import * as zlib from 'node:zlib'
 import type { TeradocLetter } from '../letter-schema'
 
 /**
- * Rendu fidèle du modèle « Modele lettre » (A4, Times/Tinos 12,96 pt) :
+ * Rendu fidèle du modèle « Modele lettre » (A4, Times/Tinos 13 pt) :
  * expéditeur en haut à gauche, ville + date à droite sur la même ligne, destinataire aligné à droite,
  * objet et corps alignés à gauche avec marges 70,8 pt, interligne 16,1 pt, nom de signature en bas à droite.
  */
@@ -15,8 +15,8 @@ const MARGIN_X = 70.8
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2
 const TOP_Y = 759
 const BOTTOM_Y = 70
-const FONT_SIZE = 12.96
-const LEADING = 16.1
+const FONT_SIZE = 13
+const LEADING = 16.15
 
 export type Run = { text: string; bold: boolean; italic: boolean }
 type FontKey = 'regular' | 'bold' | 'italic' | 'bolditalic'
@@ -201,7 +201,7 @@ const wrapRuns = (runs: Run[], width: number, size: number) => {
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-/** Lettre A4 au modèle fourni : Tinos (Times) 12,96 pt, interligne 16,1 pt, marges 70,8 pt. */
+/** Lettre A4 au modèle fourni : Tinos (Times) 13 pt, interligne 16,15 pt, marges 70,8 pt. */
 export function renderLetterPdf(letter: TeradocLetter): Buffer {
   const pages: string[][] = [[]]
   let pageIndex = 0
