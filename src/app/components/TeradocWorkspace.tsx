@@ -232,7 +232,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
         </div>
         {pageCount > 1 && <nav className="teradoc-pagination" aria-label="Pagination des documents"><button type="button" aria-label="Page précédente" onClick={() => setDocumentsPage(page => Math.max(1, page - 1))} disabled={currentDocumentsPage === 1}>Précédente</button><span aria-live="polite">Page {currentDocumentsPage} sur {pageCount}</span><button type="button" aria-label="Page suivante" onClick={() => setDocumentsPage(page => Math.min(pageCount, page + 1))} disabled={currentDocumentsPage === pageCount}>Suivante</button></nav>}
       </>}
-    </div> : <><div className="teradoc-catalog-heading"><div><strong>Choisissez un document</strong><small>Les modèles juridiques sont à relire et à adapter.</small></div></div>
+    </div> : <><div className="teradoc-catalog-heading"><div><strong>Choisissez un document</strong></div></div>
     <div className="teradoc-document-grid" role="group" aria-label={`Modèles ${catalogStart + 1} à ${Math.min(catalogStart + catalogItemsPerPage, TERADOC_DOCUMENT_TYPES.length)}`}>
       {catalogOptions.map(option => <button type="button" key={option.id} className={`teradoc-document-card ${option.available ? '' : 'is-disabled'}`} onClick={() => open(option)} aria-disabled={!option.available}>
         <span className="teradoc-document-icon"><FileText size={19} /></span>
