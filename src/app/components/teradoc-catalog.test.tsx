@@ -19,14 +19,14 @@ describe('Teradoc document catalog', () => {
     expect(getTeradocOption('lease-standard')?.legalNotice).toBe(true)
   })
 
-  it('propose les modèles de lettres : motivation, demande d’emploi, stage, plainte', () => {
-    expect(LETTER_TEMPLATES.map(item => item.id)).toEqual(['motivation', 'job-application', 'internship-application', 'complaint'])
-    expect(LETTER_TEMPLATES.map(item => item.name)).toEqual(['Lettre de motivation', 'Demande d’emploi', 'Demande de stage', 'Lettre de plainte'])
+  it('propose un seul modèle de lettre : la lettre de motivation', () => {
+    expect(LETTER_TEMPLATES.map(item => item.id)).toEqual(['motivation'])
+    expect(LETTER_TEMPLATES.map(item => item.name)).toEqual(['Lettre de motivation'])
     for (const template of LETTER_TEMPLATES) {
       expect(template.subject.length).toBeGreaterThan(3)
       expect(template.body.length).toBeGreaterThan(40)
     }
-    expect(findLetterTemplate('complaint')?.name).toBe('Lettre de plainte')
+    expect(findLetterTemplate('job-application')?.name).toBe('Lettre de motivation')
     expect(findLetterTemplate('unknown')).toBeNull()
   })
 

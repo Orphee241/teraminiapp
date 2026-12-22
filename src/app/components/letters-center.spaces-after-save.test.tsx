@@ -40,7 +40,7 @@ describe('Lettres Teradoc — le mot bouge à chaque espace, même après enregi
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<LettersCenter initData="" onClose={() => undefined} />)
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
 
     const sender = screen.getByLabelText('Expéditeur') as HTMLTextAreaElement
     const body = screen.getByLabelText('Corps de la lettre') as HTMLTextAreaElement

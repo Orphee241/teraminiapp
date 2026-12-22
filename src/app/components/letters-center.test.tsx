@@ -6,8 +6,8 @@ import { parseRuns, renderLetterPdf } from '../../modules/teradoc/server/render-
 describe('Lettres Teradoc', () => {
   it('valide une lettre et refuse les données invalides', () => {
     const letter = sanitizeTeradocLetter({ templateId: 'complaint', subject: 'Objet de test', body: 'Madame, Monsieur, je vous écris au sujet de ma facture.', city: 'Libreville' })
-    expect(letter.templateId).toBe('complaint')
-    expect(letter.title).toBe('Lettre de plainte')
+    expect(letter.templateId).toBe('motivation')
+    expect(letter.title).toBe('Lettre de motivation')
     expect(() => sanitizeTeradocLetter({ templateId: 'inconnu', body: 'x'.repeat(30) })).toThrow(LetterValidationError)
     expect(() => sanitizeTeradocLetter({ templateId: 'motivation', body: 'trop court' })).toThrow(LetterValidationError)
   })

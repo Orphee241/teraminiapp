@@ -39,7 +39,7 @@ describe('Lettres Teradoc — après enregistrement, les espaces continuent de d
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness />)
-    fireEvent.click(screen.getByRole('button', { name: /Demande d’emploi/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const sender = screen.getByLabelText('Expéditeur') as HTMLTextAreaElement
     fireEvent.change(sender, { target: { value: 'Nom Prénom ' } })
     fireEvent.change(screen.getByLabelText('Corps de la lettre'), { target: { value: 'Madame, Monsieur, une lettre assez longue pour passer.' } })
@@ -90,7 +90,7 @@ describe('Lettres Teradoc — après enregistrement, les espaces continuent de d
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness />)
-    fireEvent.click(screen.getByRole('button', { name: /Demande d’emploi/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     fireEvent.change(screen.getByLabelText('Expéditeur'), { target: { value: 'Nom Prénom' } })
     fireEvent.change(screen.getByLabelText('Corps de la lettre'), { target: { value: 'Madame, Monsieur, une lettre assez longue pour passer.' } })
     await vi.advanceTimersByTimeAsync(700)

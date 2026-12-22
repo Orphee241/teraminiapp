@@ -36,7 +36,7 @@ describe('Formulaire de lettre — espaces et retours à la ligne', () => {
   it('recalcul l’aperçu à chaque espace et à chaque retour à la ligne saisis', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { previews } = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const body = screen.getByLabelText('Corps de la lettre') as HTMLTextAreaElement
     fireEvent.change(body, { target: { value: 'Ligne décalée' } })
     await vi.advanceTimersByTimeAsync(600)
@@ -58,7 +58,7 @@ describe('Formulaire de lettre — espaces et retours à la ligne', () => {
   it('transmet les espaces et lignes vides de l’expéditeur et du destinataire sans les rogner', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { previews } = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const sender = screen.getByLabelText('Expéditeur') as HTMLTextAreaElement
     const recipient = screen.getByLabelText('Destinataire') as HTMLTextAreaElement
     fireEvent.change(sender, { target: { value: 'NOM Prénom\n\n\nAdresse\n\n  Email@x.com' } })
@@ -72,7 +72,7 @@ describe('Formulaire de lettre — espaces et retours à la ligne', () => {
 
   it('conserve le texte exact lors de l’enregistrement (POST /api/teradoc/letters)', async () => {
     const { fetchMock } = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const subject = screen.getByLabelText('Objet de la lettre') as HTMLTextAreaElement
     fireEvent.change(subject, { target: { value: '  Stage   de\n\nfin d’année ' } })
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer la lettre/i }))
@@ -88,7 +88,7 @@ describe('Lettres Teradoc — bouton pleine largeur et notifications en bas à d
 
   it('place le bouton d’enregistrement sur toute la largeur en bas du formulaire', () => {
     setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const button = screen.getByRole('button', { name: /Enregistrer la lettre/i })
     const actions = button.closest('.teradoc-actions')
     expect(actions?.classList.contains('teradoc-actions--full')).toBe(true)
@@ -99,7 +99,7 @@ describe('Lettres Teradoc — bouton pleine largeur et notifications en bas à d
 
   it('affiche le succès et l’erreur comme un toast (position fixe en bas à droite), pas dans le formulaire', async () => {
     const { fetchMock } = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer la lettre/i }))
     await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]) === '/api/teradoc/letters')).toBe(true))
     const toast = await screen.findByText('Lettre enregistrée.')
@@ -126,7 +126,7 @@ describe('Formulaire de lettre — ligne lieu et date', () => {
   it('propose un champ « Lieu et date » modifiable (au lieu d’une simple ville) et transmet sa valeur', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { previews } = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
     const placeDate = screen.getByLabelText('Lieu et date') as HTMLInputElement
     // Prérempli avec la ligne du modèle officiel (lieu + date), modifiable en entier.
     expect(placeDate.value).toMatch(/^(.* )?le \d{2}\/\d{2}\/\d{4}$/)
@@ -137,21 +137,18 @@ describe('Formulaire de lettre — ligne lieu et date', () => {
   })
 })
 
-describe('Modèles de lettres officiels préremplis', () => {
+describe('Modèle unique de lettre officiel prérempli', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
-  it.each([
-    ['Lettre de motivation', 'Jean Luc\nDIPANDA ', 'A Monsieur le Ministre de la Digitalisation, de l’innovation'],
-    ['Demande d’emploi', 'NZIENGUI AKOUMBOU \nGlen Orphée ', 'A Monsieur le Directeur Général de la Fonction Publique'],
-    ['Demande de stage', 'Jean Luc DIPANDA \nEssassa', 'A Monsieur le Directeur Général de IBM Group'],
-    ['Lettre de plainte', 'DIPANDA \nJean Luc', 'A Monsieur le Commandant de la brigade de Ntoum'],
-  ])('« %s » reprend la lettre enregistrée telle qu’elle (expéditeur, destinataire, lieu et date, corps, signature)', (name, senderPrefix, recipient) => {
+  it('« Lettre de motivation » reprend la lettre enregistrée telle qu’elle (expéditeur, destinataire, lieu et date, corps, signature) et le titre reste « Lettre de motivation »', () => {
     setup()
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
-    expect((screen.getByLabelText('Expéditeur') as HTMLTextAreaElement).value).toContain(senderPrefix.split('\n')[0])
-    expect((screen.getByLabelText('Destinataire') as HTMLTextAreaElement).value.trim()).toContain(recipient)
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
+    expect(screen.getByRole('heading', { name: 'Nouvelle lettre' })).toBeInTheDocument()
+    expect(screen.getByText('Lettre de motivation')).toBeInTheDocument()
+    expect((screen.getByLabelText('Expéditeur') as HTMLTextAreaElement).value).toContain('DIPANDA')
+    expect((screen.getByLabelText('Destinataire') as HTMLTextAreaElement).value.trim()).toContain('A Monsieur le Ministre de la Digitalisation')
     expect((screen.getByLabelText('Lieu et date') as HTMLInputElement).value).toBe('Ntoum le 22/12/2026')
-    expect((screen.getByLabelText('Nom de signature') as HTMLTextAreaElement).value.trim().length).toBeGreaterThan(3)
+    expect((screen.getByLabelText('Nom de signature') as HTMLTextAreaElement).value).toContain('Jean Luc DIPANDA')
     expect((screen.getByLabelText('Corps de la lettre') as HTMLTextAreaElement).value.length).toBeGreaterThan(400)
   })
 })

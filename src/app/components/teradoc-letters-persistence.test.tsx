@@ -56,7 +56,7 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
     const onClose = vi.fn()
     render(<TeradocWorkspace initData="init-data" onClose={onClose} />)
     fireEvent.click(screen.getByRole('button', { name: /^Lettres/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
 
     fireEvent.change(screen.getByLabelText('Expéditeur'), { target: { value: 'Aline Mba\nLibreville' } })
     fireEvent.change(screen.getByLabelText('Destinataire'), { target: { value: 'Monsieur le Directeur\nSociété Test' } })
@@ -72,7 +72,7 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
     fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
     expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
-    const row = await screen.findByRole('button', { name: /Demande de stage/i })
+    const row = await screen.findByRole('button', { name: /Lettre de motivation/i })
     expect(row).toHaveTextContent('Généré')
     expect(row).not.toHaveTextContent('Brouillon')
 
@@ -81,6 +81,6 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
     const body = await waitFor(() => screen.getByLabelText('Corps de la lettre') as HTMLTextAreaElement)
     await waitFor(() => expect(body.value).toContain('MESSAGE PERSONNALISÉ'))
     expect((screen.getByLabelText('Expéditeur') as HTMLTextAreaElement).value).toContain('Aline Mba')
-    expect(body.value).not.toContain('je me permets de vous soumettre ma candidature pour un stage')
+    expect(body.value).not.toContain('Actuellement en formation dans mon domaine de compétence')
   })
 })
