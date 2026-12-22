@@ -9,6 +9,7 @@ import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { LONG_PRESS_MS } from '../../lib/gestures'
 import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
+import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels } from './TerawhatsWhatsAppViews'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
@@ -29,6 +30,15 @@ const CHANNELS = [
   { id: 'whatsapp', label: 'WhatsApp' },
   { id: 'telegram', label: 'Telegram' },
 ] as const
+
+/** Sous-vues internes à l'onglet WhatsApp (hiérarchie inférieure, pas des onglets de canal). */
+const WHATSAPP_SECTIONS = [
+  { id: 'conversations', label: 'Conversations' },
+  { id: 'groups', label: 'Groupes' },
+  { id: 'statuses', label: 'Statuts' },
+  { id: 'channels', label: 'Canaux' },
+] as const
+type WhatsAppSection = typeof WHATSAPP_SECTIONS[number]['id']
 
 const KIND_ICON: Record<string, typeof MessageCircle> = {
   image: ImageIcon, audio: Mic, document: FileText, video: Video, poll: BarChart3, location: MapPin,
@@ -148,9 +158,10 @@ function ContactAvatar({ initData, sessionId, jid, label, small }: { initData: s
 export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
-  const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string }>(initData, 'terawhats')), [initData])
+  const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string; section?: string }>(initData, 'terawhats')), [initData])
   const scope = React.useMemo(() => cacheScope(initData), [initData])
   const [channel, setChannel] = React.useState<'whatsapp' | 'telegram'>(savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp')
+  const [whatsOption, setWhatsOption] = React.useState<WhatsAppSection>(() => (WHATSAPP_SECTIONS.some((item) => item.id === savedTw?.section) ? savedTw?.section as WhatsAppSection : 'conversations'))
   const [conversations, setConversations] = React.useState<Conversation[]>(() => getCachedConversations<Conversation>(scope, savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp') || [])
   // Miroir du cache par canal : on garde en memoire la liste WhatsApp et la liste Telegram
   // pour rebasculer instantanement entre les onglets sans relire la base.
@@ -294,8 +305,8 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
 
   React.useEffect(() => {
     if (!initData) return
-    saveTeradocSession(initData, 'terawhats', { channel, remoteJid: active?.remote_jid || '' })
-  }, [initData, channel, active])
+    saveTeradocSession(initData, 'terawhats', { channel, remoteJid: active?.remote_jid || '', section: whatsOption })
+  }, [initData, channel, active, whatsOption])
 
 
   const targetOf = (item: Pick<Conversation, 'remote_jid'>) => {
@@ -799,6 +810,25 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
         </div>
       </div>
 
+      {channel === 'whatsapp' && (
+        <nav className="tw-subtabs" aria-label="Sections WhatsApp">
+          {WHATSAPP_SECTIONS.map((item) => (
+            <button key={item.id} type="button" className={whatsOption === item.id ? 'active' : ''} aria-current={whatsOption === item.id ? 'page' : undefined} onClick={() => setWhatsOption(item.id)}>{item.label}</button>
+          ))}
+        </nav>
+      )}
+
+      {channel === 'whatsapp' && whatsOption === 'groups' && (
+        <WhatsAppGroups initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} onOpenChat={(jid) => { setWhatsOption('conversations'); const target = conversations.find((item) => item.remote_jid === jid); if (target) void openConversation(target) }} />
+      )}
+      {channel === 'whatsapp' && whatsOption === 'statuses' && (
+        <WhatsAppStatuses initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+      )}
+      {channel === 'whatsapp' && whatsOption === 'channels' && (
+        <WhatsAppChannels initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} />
+      )}
+
+      {!(channel === 'whatsapp' && whatsOption !== 'conversations') && (
       <div className="tw-layout">
         <aside className={`tw-sidebar${active ? ' hidden-mobile' : ''}`}>
           <div className="tw-toolbar">
@@ -955,6 +985,7 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
           </div>
         </section>
       </div>
+      )}
 
       {pickerOpen && (
         <div className="tw-picker-backdrop" role="dialog" aria-label="Choisir un destinataire">

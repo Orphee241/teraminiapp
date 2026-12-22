@@ -101,6 +101,22 @@ export async function GET(request: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.sessionGroups(guarded.ctx, id))
     }
+    if (view === 'groupInfo') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      const gid = String(request.nextUrl.searchParams.get('group') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !gid) return NextResponse.json({ error: 'Groupe invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.groupInfo(guarded.ctx, id, gid))
+    }
+    if (view === 'statuses') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.listStatuses(guarded.ctx, id))
+    }
+    if (view === 'channels') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.listChannels(guarded.ctx, id))
+    }
     const [sessions, bots] = await Promise.all([terawhats.sessions(guarded.ctx), terawhats.bots(guarded.ctx)])
     return NextResponse.json({ sessions: sessions.sessions || [], bots: bots.bots || [] })
   } catch (error) { return failure(error) }
@@ -131,6 +147,39 @@ export async function POST(request: NextRequest) {
       if (body.data) { payload.data = String(body.data); payload.mimetype = String(body.mimetype || 'application/octet-stream'); payload.filename = String(body.filename || 'fichier'); payload.caption = String(body.caption || '') }
       if (kind === 'text') payload.text = String(body.text || '')
       return NextResponse.json(await terawhats.sendWhatsApp(guarded.ctx, id, payload))
+    }
+    if (action === 'group.create') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const participants = Array.isArray(body.participants) ? body.participants.map(String) : []
+      return NextResponse.json(await terawhats.createGroup(guarded.ctx, id, { subject: String(body.subject || ''), participants }))
+    }
+    if (action === 'group.subject') {
+      const id = String(body.id || '').trim()
+      const gid = String(body.group || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !gid) return NextResponse.json({ error: 'Groupe invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.setGroupSubject(guarded.ctx, id, gid, String(body.subject || '')))
+    }
+    if (action === 'group.leave') {
+      const id = String(body.id || '').trim()
+      const gid = String(body.group || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !gid) return NextResponse.json({ error: 'Groupe invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.leaveGroup(guarded.ctx, id, gid))
+    }
+    if (action === 'status.post') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const payload: Record<string, unknown> = { kind: String(body.kind || 'text'), text: String(body.text || ''), caption: String(body.caption || '') }
+      if (body.data) payload.data = String(body.data)
+      if (body.url) payload.url = String(body.url)
+      if (body.mimetype) payload.mimetype = String(body.mimetype)
+      if (body.filename) payload.filename = String(body.filename)
+      return NextResponse.json(await terawhats.postStatus(guarded.ctx, id, payload))
+    }
+    if (action === 'channel.publish') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.publishChannelMessage(guarded.ctx, id, { channelId: String(body.channelId || ''), text: String(body.text || '') }))
     }
     if (action === 'pacing') {
       const id = String(body.id || '').trim()
