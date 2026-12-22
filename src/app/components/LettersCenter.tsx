@@ -9,28 +9,20 @@ import { pickPdfFile, savePdf } from '../../lib/document-download'
 import type { TelegramWindow } from '../../lib/telegram-window'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 
-type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void }
+type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
 type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; placeDate: string; subject: string; body: string; signatureName: string }
 
-const todayLabel = () => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date())
-const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: '', recipient: '', city: '', placeDate: `le ${todayLabel()}`, subject: template.subject, body: template.body, signatureName: '' })
+const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: template.sender, recipient: template.recipient, city: '', placeDate: template.placeDate, subject: template.subject, body: template.body, signatureName: template.signatureName })
 
-const telegramSender = (initData: string) => {
-  try {
-    const user = (JSON.parse(decodeURIComponent(new URLSearchParams(initData).get('user') || '{}')) as { first_name?: string; last_name?: string })
-    const fullName = [user.last_name ? user.last_name.toUpperCase() : '', user.first_name || ''].filter(Boolean).join(' ').trim()
-    return { fullName, city: '' }
-  } catch { return { fullName: '', city: '' } }
-}
 const senderPlaceholder = 'NOM Prénom\nAdresse\nTéléphone\nemail@exemple.com'
 const recipientPlaceholder = 'A Monsieur le Directeur Général\nNom de l’organisme\nAdresse'
 
 type LocalLetterDraft = { letterId?: string; form: LetterForm }
-export default function LettersCenter({ initData, letterId: initialLetterId, onClose, onLetterSaved }: Props) {
+export default function LettersCenter({ initData, letterId: initialLetterId, onClose, onLetterSaved, onBackHandlerChange }: Props) {
   const [screen, setScreen] = React.useState<'templates' | 'editor'>(initialLetterId ? 'editor' : 'templates')
   const [letterId, setLetterId] = React.useState(initialLetterId || '')
-  const [form, setForm] = React.useState<LetterForm>(() => { const { fullName } = telegramSender(initData); return { ...emptyFor(LETTER_TEMPLATES[0]), sender: fullName, signatureName: fullName } })
+  const [form, setForm] = React.useState<LetterForm>(() => emptyFor(LETTER_TEMPLATES[0]))
   const [restoring, setRestoring] = React.useState(false)
   const [restoreError, setRestoreError] = React.useState('')
   const [restoreAttempt, setRestoreAttempt] = React.useState(0)
@@ -123,12 +115,37 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   }, [payloadKey, screen, restoring, initData]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseTemplate = (template: LetterTemplate) => {
-    const { fullName } = telegramSender(initData)
+    // Le modèle est repris tel quel, avec son expéditeur, son destinataire, sa ligne lieu et date,
+    // son objet, son corps et sa signature : seules les informations propres à la nouvelle lettre
+    // sont modifiées par l'utilisateur.
     savedLetterRef.current = ''
     setLetterId('')
-    setForm({ ...emptyFor(template), sender: fullName, signatureName: fullName })
+    setForm(emptyFor(template))
     setScreen('editor')
   }
+
+  // Retour d'une seule étape dans le parcours des lettres :
+  //   éditeur d'une nouvelle lettre → modèles de lettres → catalogue Teradoc (géré par le parent)
+  //   lettre enregistrée ouverte depuis « Mes documents » → « Mes documents » (géré par le parent)
+  // Le bouton interne et le bouton Retour Telegram appellent la même fonction.
+  // Une lettre ouverte depuis « Mes documents » (identifiant initial fourni par le parent) remonte
+  // d'un cran vers « Mes documents » ; une nouvelle lettre (du modèle jusqu'à l'enregistrement)
+  // remonte vers la liste des modèles, même après son enregistrement.
+  // On fige dès le montage : un nom d'identifiant qui apparaît après l'enregistrement (propagé par
+  // le parent via onLetterSaved) ne transforme pas une nouvelle lettre en lettre ouverte.
+  const [openedSavedLetter] = React.useState(() => Boolean(initialLetterId))
+  const goBack = React.useCallback(() => {
+    if (screen === 'templates') return false
+    if (openedSavedLetter) return false
+    setLetterId('')
+    setScreen('templates')
+    return true
+  }, [screen, openedSavedLetter])
+  React.useEffect(() => {
+    if (!onBackHandlerChange) return
+    onBackHandlerChange(goBack)
+    return () => onBackHandlerChange(null)
+  }, [goBack, onBackHandlerChange])
 
   const update = (key: keyof LetterForm, value: string) => setForm(previous => ({ ...previous, [key]: value }))
 
@@ -206,7 +223,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
 
   const template = findLetterTemplate(form.templateId) || LETTER_TEMPLATES[0]
   return <section className="teradoc-center teradoc-letters" aria-label="Nouvelle lettre">
-    <button type="button" className="back-link" onClick={() => { if (letterId) onClose(); else { setLetterId(''); setScreen('templates') } }}><ArrowLeft size={17} /> {letterId ? 'Retour à Teradoc' : 'Retour aux modèles'}</button>
+    <button type="button" className="back-link" onClick={() => { if (!goBack()) onClose() }}><ArrowLeft size={17} /> {openedSavedLetter ? 'Retour à Teradoc' : 'Retour aux modèles'}</button>
     <div className="teradoc-heading"><div><h2 className="section-title">{letterId ? 'Modifier votre lettre' : 'Nouvelle lettre'}</h2><p className="lead compact">{template.name} — {template.hint}</p></div><span className="teradoc-mark"><FileText size={22} /></span></div>
     {restoring ? <div className="teradoc-loading-screen" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Chargement de la lettre" /></div> : restoreError ? <div className="teradoc-restore-error" role="alert">{restoreError} <button type="button" className="primary-button" onClick={() => setRestoreAttempt(value => value + 1)}>Réessayer</button></div> : <>
       <div className="teradoc-live-preview" aria-label="Prévisualisation de la lettre"><div className="teradoc-live-preview-head"><span>PRÉVISUALISATION A4</span><small>Le PDF affiché est exactement celui qui sera téléchargé.</small></div><div className="teradoc-preview-stage" aria-busy={previewStatus === 'loading'}>{previewBytes && previewStatus === 'ready' ? <PdfViewer key={previewVersion} src={`teradoc-letter:${previewVersion}`} title="Aperçu réel de la lettre au format A4" initData={initData} pdfData={previewBytes} hideDownload pageBleed mobileAction={<button className="teradoc-preview-download" type="button" onClick={() => void downloadPdf()} disabled={previewStatus !== 'ready' || downloadBusy}><Download size={16} />{downloadBusy ? 'Préparation…' : 'Télécharger la lettre'}</button>} /> : previewStatus === 'error' ? <div className="teradoc-preview-placeholder error" role="status">{previewMessage}</div> : <div className="teradoc-preview-placeholder" role="status" aria-busy="true"><span className="secure-loading-spinner" aria-label="Génération de votre lettre" /></div>}</div></div>

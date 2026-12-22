@@ -128,11 +128,30 @@ describe('Formulaire de lettre — ligne lieu et date', () => {
     const { previews } = setup()
     fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
     const placeDate = screen.getByLabelText('Lieu et date') as HTMLInputElement
-    // Prérempli avec la date du jour, modifiable en entier (lieu + date).
-    expect(placeDate.value).toMatch(/^le \d{2}\/\d{2}\/\d{4}$/)
+    // Prérempli avec la ligne du modèle officiel (lieu + date), modifiable en entier.
+    expect(placeDate.value).toMatch(/^(.* )?le \d{2}\/\d{2}\/\d{4}$/)
     fireEvent.change(placeDate, { target: { value: 'Libreville, le 03 janvier 2027' } })
     await vi.advanceTimersByTimeAsync(600)
     await waitFor(() => expect(previews.length).toBeGreaterThan(0))
     expect(previews[previews.length - 1].placeDate).toBe('Libreville, le 03 janvier 2027')
+  })
+})
+
+describe('Modèles de lettres officiels préremplis', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it.each([
+    ['Lettre de motivation', 'Jean Luc\nDIPANDA ', 'A Monsieur le Ministre de la Digitalisation, de l’innovation'],
+    ['Demande d’emploi', 'NZIENGUI AKOUMBOU \nGlen Orphée ', 'A Monsieur le Directeur Général de la Fonction Publique'],
+    ['Demande de stage', 'Jean Luc DIPANDA \nEssassa', 'A Monsieur le Directeur Général de IBM Group'],
+    ['Lettre de plainte', 'DIPANDA \nJean Luc', 'A Monsieur le Commandant de la brigade de Ntoum'],
+  ])('« %s » reprend la lettre enregistrée telle qu’elle (expéditeur, destinataire, lieu et date, corps, signature)', (name, senderPrefix, recipient) => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
+    expect((screen.getByLabelText('Expéditeur') as HTMLTextAreaElement).value).toContain(senderPrefix.split('\n')[0])
+    expect((screen.getByLabelText('Destinataire') as HTMLTextAreaElement).value.trim()).toContain(recipient)
+    expect((screen.getByLabelText('Lieu et date') as HTMLInputElement).value).toBe('Ntoum le 22/12/2026')
+    expect((screen.getByLabelText('Nom de signature') as HTMLTextAreaElement).value.trim().length).toBeGreaterThan(3)
+    expect((screen.getByLabelText('Corps de la lettre') as HTMLTextAreaElement).value.length).toBeGreaterThan(400)
   })
 })

@@ -66,8 +66,12 @@ describe('Teradoc — une lettre enregistrée se retrouve et s’ouvre avec son 
     expect(docs[0].status).toBe('GENERATED')
     expect(JSON.parse(docs[0].payload_json).body).toContain('MESSAGE PERSONNALISÉ')
 
-    // Retour depuis une lettre ouverte depuis la liste : on revient directement sur « Mes documents ».
-    fireEvent.click(screen.getByRole('button', { name: /Retour à Teradoc/i }))
+    // Retour depuis une nouvelle lettre : on revient aux modèles, puis à Teradoc, puis à « Mes documents ».
+    fireEvent.click(screen.getByRole('button', { name: /Retour aux modèles/i }))
+    expect(screen.getByRole('heading', { name: 'Lettres' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
+    expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
     const row = await screen.findByRole('button', { name: /Demande de stage/i })
     expect(row).toHaveTextContent('Généré')
     expect(row).not.toHaveTextContent('Brouillon')

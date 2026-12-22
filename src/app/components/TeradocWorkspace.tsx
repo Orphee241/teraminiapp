@@ -13,7 +13,7 @@ type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (han
 type View = 'catalog' | 'documents' | 'cv' | 'letters'
 type CvDocument = { id: string; title: string; status: string; updated_at: string; document_type?: string; template_id?: string }
 type DocumentCache = { documents: CvDocument[] }
-type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number }
+type WorkspaceSession = { view: View; selectedDocumentId?: string; documentsPage: number; catalogPage: number; previousView?: View }
 
 export default function TeradocWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
   const [view, setView] = React.useState<View>('catalog')
@@ -25,6 +25,9 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   const [deleteConfirmationIds, setDeleteConfirmationIds] = React.useState<string[]>([])
   const [deleteBusy, setDeleteBusy] = React.useState(false)
   const [selectedDocumentId, setSelectedDocumentId] = React.useState<string>()
+  const [previousView, setPreviousView] = React.useState<View>('catalog')
+  const childBackHandlerRef = React.useRef<(() => boolean) | null>(null)
+  const registerChildBackHandler = React.useCallback((handler: (() => boolean) | null) => { childBackHandlerRef.current = handler }, [])
   const [documentsPage, setDocumentsPage] = React.useState(1)
   const [catalogPage, setCatalogPage] = React.useState(1)
   const [documentRefreshKey, setDocumentRefreshKey] = React.useState(0)
@@ -46,8 +49,10 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
       setSelectedDocumentId(typeof saved.selectedDocumentId === 'string' ? saved.selectedDocumentId : undefined)
       setDocumentsPage(Number.isInteger(saved.documentsPage) && saved.documentsPage > 0 ? saved.documentsPage : 1)
       setCatalogPage(Number.isInteger(saved.catalogPage) && saved.catalogPage > 0 ? saved.catalogPage : 1)
+      setPreviousView(saved.view === 'catalog' && saved.previousView && ['catalog', 'documents', 'cv', 'letters'].includes(saved.previousView) ? saved.previousView : 'catalog')
     } else {
       setView('catalog')
+      setPreviousView('catalog')
       setSelectedDocumentId(undefined)
       setDocumentsPage(1)
       setCatalogPage(1)
@@ -64,32 +69,52 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
     setSelectedDocumentIds(new Set())
     setDeleteConfirmationIds([])
   }, [])
-  React.useEffect(() => {
-    const handler = () => {
-      if (view === 'catalog') return false
-      returnToCatalog()
+  // Retour : une seule étape à la fois, dans l'ordre inverse du parcours réel.
+  //   1. Si l'écran enfant (lettres) a une étape à remonter (éditeur → modèles), c'est lui qui agit.
+  //   2. Sinon on revient à la page d'où l'on vient :
+  //      « Mes documents » → catalogue Teradoc ; CV/lettres ouverts depuis « Mes documents » → « Mes documents » ;
+  //      CV/lettres ouverts depuis le catalogue → catalogue.
+  //   3. Sur le catalogue, on laisse le parent fermer Teradoc vers Services.
+  const goBack = React.useCallback(() => {
+    if (childBackHandlerRef.current?.()) return true
+    if (view === 'catalog') return false
+    if (view === 'documents') { returnToCatalog(); return true }
+    if (previousView === 'documents') {
+      setView('documents')
+      setSelectedDocumentId(undefined)
+      setDocumentRefreshKey(value => value + 1)
       return true
     }
-    onBackHandlerChange?.(handler)
+    returnToCatalog()
+    return true
+  }, [view, previousView, returnToCatalog])
+  React.useEffect(() => {
+    onBackHandlerChange?.(goBack)
     return () => onBackHandlerChange?.(null)
-  }, [view, onBackHandlerChange, returnToCatalog])
+  }, [goBack, onBackHandlerChange])
+
+  const goTo = (next: View) => {
+    if (next === view) return
+    setPreviousView(view)
+    setView(next)
+  }
 
   React.useEffect(() => {
     if (!navigationReady || navigationOwner !== initData) return
-    saveTeradocSession(initData, 'workspace', { view, selectedDocumentId, documentsPage, catalogPage })
-  }, [navigationReady, navigationOwner, initData, view, selectedDocumentId, documentsPage, catalogPage])
+    saveTeradocSession(initData, 'workspace', { view, selectedDocumentId, documentsPage, catalogPage, previousView })
+  }, [navigationReady, navigationOwner, initData, view, selectedDocumentId, documentsPage, catalogPage, previousView])
 
   const open = (option: TeradocTemplateOption) => {
     if (!option.available) {
       setNotice('Ce modèle sera bientôt disponible dans Teradoc.')
       return
     }
-    if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('cv') }
-    if (option.documentType === 'letter') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); setView('letters') }
+    if (option.documentType === 'cv') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); goTo('cv') }
+    if (option.documentType === 'letter') { documentCache.current.delete(initData); setSelectedDocumentId(undefined); goTo('letters') }
   }
 
   const showDocuments = () => {
-    setView('documents')
+    goTo('documents')
     setDocumentsPage(1)
     setSelectionMode(false)
     setSelectedDocumentIds(new Set())
@@ -120,8 +145,15 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   }, [navigationReady, view, initData, documentRefreshKey])
 
   if (!navigationReady) return <section className="teradoc-workspace teradoc-session-restoring teradoc-loading-screen" aria-label="Teradoc" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" aria-label="Restauration de Teradoc" /></section>
-  if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => { setView('documents'); setDocumentRefreshKey(value => value + 1) }} />
-  if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onClose={() => { documentCache.current.delete(initData); setView('documents'); setDocumentRefreshKey(value => value + 1) }} />
+  // Sortie d'un éditeur (bouton interne) : une seule étape, vers la page d'où l'utilisateur vient.
+  const leaveEditor = (refreshDocuments: boolean) => {
+    if (refreshDocuments) documentCache.current.delete(initData)
+    setSelectedDocumentId(undefined)
+    if (previousView === 'documents') { setView('documents'); setDocumentRefreshKey(value => value + 1) }
+    else returnToCatalog()
+  }
+  if (view === 'cv') return <TeradocCenter initData={initData} documentId={selectedDocumentId} onDocumentSaved={id => setSelectedDocumentId(id)} onClose={() => leaveEditor(false)} />
+  if (view === 'letters') return <LettersCenter initData={initData} letterId={selectedDocumentId} onLetterSaved={id => setSelectedDocumentId(id)} onBackHandlerChange={registerChildBackHandler} onClose={() => leaveEditor(true)} />
 
   const pageCount = Math.max(1, Math.ceil(documents.length / documentsPerPage))
   const currentDocumentsPage = Math.min(documentsPage, pageCount)
@@ -201,7 +233,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   const catalogOptions = TERADOC_DOCUMENT_TYPES.slice(catalogStart, catalogStart + catalogItemsPerPage)
 
   return <section className="teradoc-workspace" aria-label="Teradoc">
-    <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
+    <button type="button" className="back-link" onClick={() => { if (!goBack()) onClose() }}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
       <div><h2 className="section-title">Teradoc</h2></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
@@ -225,7 +257,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
             <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>Généré · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>
           </label> : <button type="button" key={document.id} className="teradoc-document-row" onPointerDown={() => beginDocumentLongPress(document)} onPointerUp={cancelDocumentLongPress} onPointerCancel={cancelDocumentLongPress} onPointerLeave={cancelDocumentLongPress} onContextMenu={event => { event.preventDefault(); cancelDocumentLongPress(); suppressDocumentClick.current = true; setDeleteConfirmationIds([document.id]) }} onClick={() => {
             if (suppressDocumentClick.current) { suppressDocumentClick.current = false; return }
-            documentCache.current.delete(initData); setSelectedDocumentId(document.id); setView(document.document_type === 'letter' ? 'letters' : 'cv')
+            documentCache.current.delete(initData); setSelectedDocumentId(document.id); goTo(document.document_type === 'letter' ? 'letters' : 'cv')
           }}>
             <span className="teradoc-document-icon"><FileText size={19} /></span><span className="teradoc-document-copy"><strong>{document.title || (document.document_type === 'letter' ? 'Lettre sans titre' : 'CV sans nom')}</strong><small>Généré · {new Date(document.updated_at).toLocaleDateString('fr-FR')}</small></span>{!selectionMode && <ChevronRight size={19} />}
           </button>)}

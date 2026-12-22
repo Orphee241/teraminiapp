@@ -312,3 +312,49 @@ describe('Teradoc workspace catalogue', () => {
     await waitFor(() => expect(screen.getByText('Aucun document enregistré.')).toBeInTheDocument())
   })
 })
+
+describe('Retour Teradoc — une seule étape par retour (parcours réel)', () => {
+  it('modèles de lettres → éditeur → Retour : revient aux modèles, pas au catalogue Teradoc', () => {
+    let back: (() => boolean) | null = null
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} onBackHandlerChange={handler => { back = handler }} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Lettres/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
+    expect(screen.getByRole('heading', { name: 'Nouvelle lettre' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour aux modèles' }))
+    expect(screen.getByRole('heading', { name: 'Lettres' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Teradoc' })).not.toBeInTheDocument()
+  })
+
+  it('le bouton Retour Telegram suit le même parcours : éditeur → modèles → Teradoc → parent', () => {
+    let back: (() => boolean) | null = null
+    const onClose = vi.fn()
+    render(<TeradocWorkspace initData="init-data" onClose={onClose} onBackHandlerChange={handler => { back = handler }} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Lettres/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    expect(screen.getByRole('heading', { name: 'Nouvelle lettre' })).toBeInTheDocument()
+    act(() => { expect(back?.()).toBe(true) })
+    expect(screen.getByRole('heading', { name: 'Lettres' })).toBeInTheDocument()
+    act(() => { expect(back?.()).toBe(true) })
+    expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
+    act(() => { expect(back?.()).toBe(false) })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('lettre enregistrée ouverte depuis Mes documents → Retour : revient à Mes documents, puis au catalogue', async () => {
+    let back: (() => boolean) | null = null
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith('/api/teradoc/cv')) return new Response(JSON.stringify({ documents: [{ id: 'letter-1', title: 'Demande d’emploi', status: 'GENERATED', document_type: 'letter', updated_at: '2026-12-22T00:00:00.000Z' }] }), { status: 200 })
+      if (url === '/api/teradoc/letters/letter-1') return new Response(JSON.stringify({ document: { id: 'letter-1', template_id: 'job-application', title: 'Demande d’emploi', payload: { templateId: 'job-application', title: 'Demande d’emploi', sender: 'Nom', recipient: 'A Monsieur', city: '', placeDate: 'Ntoum le 22/12/2026', subject: 'Demande d’emploi', body: '      Monsieur,\n' + 'Contenu de la lettre. '.repeat(20), signatureName: 'Nom' } } }), { status: 200 })
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/pdf' } })
+    }))
+    render(<TeradocWorkspace initData="init-data" onClose={() => undefined} onBackHandlerChange={handler => { back = handler }} />)
+    fireEvent.click(screen.getByRole('button', { name: /Mes documents/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Demande d’emploi/i }))
+    expect(await screen.findByRole('heading', { name: 'Modifier votre lettre' }, { timeout: 3000 })).toBeInTheDocument()
+    act(() => { expect(back?.()).toBe(true) })
+    expect(await screen.findByRole('group', { name: /Documents 1 à 1/ })).toBeInTheDocument()
+    act(() => { expect(back?.()).toBe(true) })
+    expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
+  })
+})
