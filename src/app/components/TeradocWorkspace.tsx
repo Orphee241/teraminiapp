@@ -203,7 +203,7 @@ export default function TeradocWorkspace({ initData, onClose, onBackHandlerChang
   return <section className="teradoc-workspace" aria-label="Teradoc">
     <button type="button" className="back-link" onClick={view === 'documents' ? returnToCatalog : onClose}><ArrowLeft size={17} /> {view === 'documents' ? 'Retour à Teradoc' : 'Retour aux services'}</button>
     <div className="teradoc-heading">
-      <div><h2 className="section-title">Mes Documents</h2></div>
+      <div><h2 className="section-title">Teradoc</h2></div>
       <span className="teradoc-mark"><FileText size={22} /></span>
     </div>
     {view === 'catalog' && <div className="teradoc-workspace-actions" aria-label="Actions Teradoc">

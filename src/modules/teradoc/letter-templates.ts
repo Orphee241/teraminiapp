@@ -47,7 +47,7 @@ export const LETTER_TEMPLATES: readonly LetterTemplate[] = [
     id: 'motivation',
     name: 'Lettre de motivation',
     description: 'Candidature spontanée ou en réponse à une offre.',
-    subject: 'Candidature au poste proposé',
+    subject: "Candidature au poste proposé",
     hint: 'Personnalisez l’entreprise et le poste visé pour sortir du modèle.',
     body: `      Madame, Monsieur,
       Actuellement en formation dans mon domaine de compétence, je me permets de vous soumettre ma candidature au poste proposé au sein de votre équipe, à compter de la date que vous souhaiteriez retenir.
@@ -63,7 +63,7 @@ export const LETTER_TEMPLATES: readonly LetterTemplate[] = [
     subject: "Demande d'emploi",
     hint: 'Précisez le type de contrat et la disponibilité.',
     body: `      Monsieur,
-      Je me permets de vous soumettre ma candidature au poste proposé au sein de l’entreprise, à compter de la date de disponibilité que vous souhaiteriez retenir.
+Je me permets de vous soumettre ma candidature au poste proposé au sein du ministère du Budget en tant que Développeur de solutions numériques, à compter de la date de disponibilité que vous souhaiteriez retenir.
       Cette structure a particulièrement retenu mon attention pour son activité et son positionnement. Intégrer son équipe représenterait pour moi une opportunité concrète d'apporter mon appui sur les missions clés du poste tout en mettant à profit mes compétences sur le terrain.
       Au cours de mon parcours, j'ai développé une bonne maîtrise des outils et compétences requis ainsi qu'un sens des responsabilités et du travail en équipe qui me permettent de m'adapter rapidement aux exigences de la fonction.
       Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae.
@@ -73,10 +73,10 @@ export const LETTER_TEMPLATES: readonly LetterTemplate[] = [
     id: 'internship-application',
     name: 'Demande de stage',
     description: 'Demande de stage avec les informations essentielles.',
-    subject: 'Demande de stage',
+    subject: "Demande de stage",
     hint: 'Indiquez la durée du stage et le cadre scolaire.',
     body: `      Madame, Monsieur,
-      Actuellement en formation dans mon domaine de compétence, je me permets de vous soumettre ma candidature pour un stage au sein de votre équipe, à compter de la date que vous souhaiteriez retenir, pour la durée que vous jugerez utile.
+Actuellement en formation dans mon domaine de compétence, je me permets de vous soumettre ma candidature pour un stage au sein de votre équipe, à compter de la date que vous souhaiteriez retenir, pour la durée que vous jugerez utile.
       Votre entreprise a particulièrement retenu mon attention pour son activité et son positionnement. Intégrer votre structure représenterait pour moi une opportunité concrète d'apporter mon appui sur les missions clés du stage tout en mettant à profit mes compétences sur le terrain.
       Au cours de mon parcours, j'ai développé une bonne maîtrise des outils et compétences requis ainsi qu'un sens de l'organisation et de l'autonomie qui me permettent de m'adapter rapidement aux contraintes de la fonction.
       Je reste à votre entière disposition pour un entretien afin de vous présenter mon parcours et mes motivations. Je joins à ce courrier mon curriculum vitae ainsi que la convention de stage de mon établissement.
@@ -86,7 +86,7 @@ export const LETTER_TEMPLATES: readonly LetterTemplate[] = [
     id: 'complaint',
     name: 'Lettre de plainte',
     description: 'Modèle de plainte à adapter à votre situation.',
-    subject: 'Plainte concernant la situation décrite',
+    subject: "Plainte concernant la situation décrite",
     hint: 'Relisez attentivement les faits, dates et références cités.',
     body: `      Madame, Monsieur,
       Par la présente, je souhaite porter à votre connaissance un désagrément survenu à la date précisée dans les faits exposés ci-après.

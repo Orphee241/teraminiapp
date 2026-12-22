@@ -7,7 +7,7 @@ vi.mock('./TeradocCenter', () => ({ default: ({ onClose, documentId }: { onClose
 describe('Teradoc workspace catalogue', () => {
   it('shows the document catalogue without displaying invoice services', () => {
     render(<TeradocWorkspace initData="init-data" onClose={() => undefined} />)
-    expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /CV professionnel/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Lettres/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Demande de stage/i })).not.toBeInTheDocument()
@@ -30,7 +30,7 @@ describe('Teradoc workspace catalogue', () => {
     fireEvent.click(screen.getByRole('button', { name: /CV professionnel/i }))
     expect(screen.getByText('CV form')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retour à Teradoc' }))
-    expect(screen.getByRole('heading', { name: 'Mes Documents' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Teradoc' })).toBeInTheDocument()
   })
 
   it('returns from the saved-documents archive to the Teradoc catalogue before closing to Services', async () => {
