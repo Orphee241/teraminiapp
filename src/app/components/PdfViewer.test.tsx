@@ -4,10 +4,12 @@ import PdfViewer from './PdfViewer'
 
 const fetchMock = vi.fn(() => Promise.resolve(new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 })))
 const renderPage = vi.fn(() => Promise.resolve())
+const getDocumentDocs: string[] = []
 
 vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
-  getDocument: () => ({
+  getDocument: (options: { data?: Uint8Array }) => ({
+    __doc: (getDocumentDocs.push(new TextDecoder().decode(options?.data || new Uint8Array())), undefined),
     promise: Promise.resolve({
     numPages: 3,
       getPage: () => Promise.resolve({
@@ -246,5 +248,20 @@ describe('PdfViewer responsive preview', () => {
     render(<PdfViewer src="/api/documents/155/pdf" title="DEV-155" initData="telegram-init-data" />)
     await waitFor(() => expect(screen.getByLabelText('DEV-155')).toHaveAttribute('aria-busy', 'false'))
     expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterOpen)
+  })
+})
+
+describe('PdfViewer — les aperçus fournis (pdfData) ne collent jamais d’un montage à l’autre', () => {
+  it('un second montage avec la même clé src affiche son propre PDF, pas celui du montage précédent', async () => {
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as unknown as CanvasRenderingContext2D)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 640 })
+    getDocumentDocs.length = 0
+    const first = render(<PdfViewer src="teradoc-live:1" title="Lettre A" initData="telegram-init-data" pdfData={new Uint8Array(Buffer.from('%PDF ANCIEN MODELE'))} hideDownload />)
+    await waitFor(() => expect(screen.getByLabelText('Lettre A')).toHaveAttribute('aria-busy', 'false'))
+    first.unmount()
+    render(<PdfViewer src="teradoc-live:1" title="Lettre B" initData="telegram-init-data" pdfData={new Uint8Array(Buffer.from('%PDF CONTENU REEEL'))} hideDownload />)
+    await waitFor(() => expect(screen.getByLabelText('Lettre B')).toHaveAttribute('aria-busy', 'false'))
+    expect(getDocumentDocs).toEqual(['%PDF ANCIEN MODELE', '%PDF CONTENU REEEL'])
   })
 })

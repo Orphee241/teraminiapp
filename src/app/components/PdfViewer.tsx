@@ -71,7 +71,10 @@ export default function PdfViewer({ src, title, initData, downloadSrc = src, dow
       const cacheKey = `${src}\u0000${initData}`
       // Les documents réels peuvent changer d'état (annulation, modification) :
       // ils restent en cache seulement pour la durée de vie de ce montage.
-      const cacheable = !src.startsWith('/api/documents/')
+      // Les aperçus fournis directement (pdfData : lettres et CV TeraDoc) ne sont jamais mis
+      // en cache par clé : leur clé est un compteur local qui recommence à 0 à chaque montage,
+      // et un cache global servirait alors le PDF d'un autre document (ancien modèle).
+      const cacheable = !src.startsWith('/api/documents/') && !pdfData
       try {
         let pdfPromise = cacheable ? (pdfPromiseCache.get(cacheKey) || null) : (mountCacheRef.current.get(cacheKey) || null)
         if (!pdfPromise) {
