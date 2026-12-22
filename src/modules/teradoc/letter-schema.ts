@@ -10,6 +10,8 @@ export type TeradocLetter = {
   recipient: string
   /** Ville de rédaction */
   city: string
+  /** Ligne « lieu et date » modifiable telle qu'affichée en haut à droite (ex. « Libreville, le 16/12/2026 ») */
+  placeDate: string
   /** Objet de la lettre */
   subject: string
   /** Corps de la lettre */
@@ -18,7 +20,7 @@ export type TeradocLetter = {
   signatureName: string
 }
 
-const MAX = { title: 120, sender: 400, recipient: 400, city: 80, subject: 200, body: 12_000, signatureName: 80 }
+const MAX = { title: 120, sender: 400, recipient: 400, city: 80, placeDate: 160, subject: 200, body: 12_000, signatureName: 80 }
 
 export class LetterValidationError extends Error {
   field: keyof TeradocLetter
@@ -46,6 +48,7 @@ export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
     sender: clean(source.sender, MAX.sender),
     recipient: clean(source.recipient, MAX.recipient),
     city: clean(source.city, MAX.city),
+    placeDate: clean(source.placeDate, MAX.placeDate),
     subject,
     body,
     signatureName,

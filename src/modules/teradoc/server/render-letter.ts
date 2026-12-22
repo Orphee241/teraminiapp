@@ -253,15 +253,20 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
     })
   }
 
-  // 1. Expéditeur (gauche) et « Ville le date » (droite) sur la même ligne de base.
-  const city = letter.city.trim() || '[Ville]'
-  const date = new Date()
+  // 1. Expéditeur (gauche) et ligne « lieu et date » (droite) sur la même ligne de base.
+  //    La ligne est saisie librement par l'utilisateur ; à défaut on compose « Ville le date du jour ».
+  const city = letter.city.trim()
+  const customPlaceDate = (letter.placeDate || '').trim()
+  const placeDate = customPlaceDate || (city ? `${city} le ${dateFormatter.format(new Date())}` : '')
   const headerTop = y
   emitFieldLines(letter.sender, 'left', true)
   const afterSenderY = y
   y = headerTop
-  emitRuns([{ text: `${city} le ${dateFormatter.format(date)}`, bold: false, italic: false }], headerTop, 'right')
+  if (placeDate) emitRuns([{ text: placeDate, bold: false, italic: false }], headerTop, 'right')
   y = afterSenderY - 8.0
+  // Début de la ligne « lieu et date » (texte aligné à droite) : le « A » du destinataire
+  // s'aligne horizontalement sur ce début, comme demandé.
+  const placeDateStartX = placeDate ? PAGE_WIDTH - MARGIN_X - measureRuns([{ text: placeDate, bold: false, italic: false }], FONT_SIZE) : null
 
   // (écart expéditeur → destinataire : 1,5 interligne comme sur le modèle : 24,1 pt sous la dernière ligne)
   // 2. Destinataire : reproduit exactement la disposition du modèle de référence.
@@ -270,7 +275,11 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   if (letter.recipient.trim()) {
     const recipientLines = lines(letter.recipient)
     const MODEL_RECIPIENT_X = 327.6
-    const MODEL_FIRST_LINE_X = 456.82
+    // Le « A » s'aligne horizontalement sur le début de la ligne « lieu et date » (défaut : 456,82 pt,
+    // l'emplacement du modèle de référence quand aucune ligne n'est saisie). Pour une ligne très
+    // longue, on ne descend pas à gauche du début du bloc destinataire (327,6 pt) afin d'éviter
+    // que le « A » ne se retrouve hors du bloc.
+    const MODEL_FIRST_LINE_X = placeDateStartX !== null ? Math.max(placeDateStartX, MODEL_RECIPIENT_X) : 456.82
     // La largeur disponible du bloc destinataire s'arrête à la marge droite (524,52 pt) :
     // toute ligne plus longue revient à la ligne suivante.
     const RECIPIENT_RIGHT_X = PAGE_WIDTH - MARGIN_X
@@ -327,7 +336,8 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   // 5. Nom de signature en bas à droite (lignes, espaces et lignes vides saisis respectés).
   const rawSignature = (letter.signatureName || letter.title || '').replace(/\r\n?/g, '\n')
   if (rawSignature.trim()) {
-    const signatureLines = rawSignature.split('\n').map(line => line.toUpperCase())
+    // La casse est libre : le nom de signature est reproduit exactement tel que saisi.
+    const signatureLines = rawSignature.split('\n')
     y -= 40.3
     const needed = signatureLines.length * LEADING
     if (y - needed < BOTTOM_Y) { y = BOTTOM_Y + needed }

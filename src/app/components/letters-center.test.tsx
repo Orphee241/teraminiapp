@@ -88,10 +88,11 @@ describe('Lettres Teradoc — retours à la ligne et position du « A »', () =>
     expect(stream).toContain('Monsieur le Directeur')
   })
 
-  it('place le premier « A » du destinataire à x = 456,82 pt et les lignes suivantes à x = 327,6 pt comme le modèle', () => {
+  it('aligne le « A » du destinataire sur le début de la ligne « lieu et date » et les lignes suivantes à x = 327,6 pt', () => {
     const pdf = renderLetterPdf(sanitizeTeradocLetter({ ...base, sender: 'Nom\nAdresse', recipient: 'A\nMonsieur le Directeur générale de la\nSociété que j’aime' }))
     const stream = streamText(pdf)
-    expect(stream).toMatch(/1 0 0 1 456\.82 [\d.]+ Tm \(A\) Tj/)
+    // La ligne « Ntoum le … » est à droite : le « A » partage exactement son x de départ.
+    expect(stream).toMatch(/1 0 0 1 413\.3[0-9]* [\d.]+ Tm \(A\) Tj/)
     expect(stream).toContain('(Monsieur le Directeur générale de la) Tj')
     expect(stream).toContain('(Société que j’aime) Tj')
     expect(stream).toMatch(/1 0 0 1 327\.60 [\d.]+ Tm \(Société que j’aime\) Tj/)
@@ -160,9 +161,9 @@ describe('Lettres Teradoc — espaces et retours à la ligne comptés comme des 
     expect(letter.subject).toBe('  Stage   de\n\nfin d’année ')
     expect(letter.signatureName).toBe('NOM Prénom\n\nSignature')
     const rows = lines(renderLetterPdf(letter))
-    // Signature multi-lignes : « NOM PRÉNOM » puis « SIGNATURE » une ligne plus bas.
-    const first = rows.find(row => row.text === 'NOM PRÉNOM' && row.x > 300)
-    const second = rows.find(row => row.text === 'SIGNATURE')
+    // Signature multi-lignes, à la casse saisie (aucune majuscule forcée) : « NOM Prénom » puis « Signature ».
+    const first = rows.find(row => row.text === 'NOM Prénom' && row.x > 300)
+    const second = rows.find(row => row.text === 'Signature')
     // Une ligne vide saisie entre les deux lignes de signature crée un interligne supplémentaire.
     expect(first && second && Math.abs((first.y - second.y) - 2 * 16.15)).toBeLessThan(0.1)
   })
@@ -179,7 +180,9 @@ describe('Lettres Teradoc — destinataire : retour à la ligne à la marge droi
   // Largeur mesurée avec les métriques réelles embarquées (Tinos 13 pt) : on vérifie par les coordonnées du PDF.
   it('replie une ligne trop longue sous « Monsieur » sans jamais dépasser la marge droite', () => {
     const rows = render('A\nMonsieur le Directeur Général du Budget et de la fonction publique du Gabon et des Finances\nSociété')
-    expect(rows.find(row => row.text === 'A')?.x).toBe(456.82)
+    const placeDate = rows.find(row => row.text.startsWith('Ntoum le'))
+    expect(placeDate).toBeDefined()
+    expect(rows.find(row => row.text === 'A')?.x).toBe(placeDate!.x)
     // Les lignes du destinataire commencent toutes à 327,6 pt ; la longue est repliée en plusieurs lignes.
     const block = rows.filter(row => row.x === 327.6)
     const wrapped = block.slice(0, block.length - 1) // la dernière ligne « à 327,6 » est « Société » ici
@@ -193,7 +196,9 @@ describe('Lettres Teradoc — destinataire : retour à la ligne à la marge droi
   it('« A Monsieur… » sur une seule ligne : le A reste à sa place et le texte reprend en dessous', () => {
     const rows = render('A Monsieur le Directeur Général du Budget et de la fonction publique\nSociété')
     const a = rows.find(row => row.text === 'A')
-    expect(a?.x).toBe(456.82)
+    const placeDate = rows.find(row => row.text.startsWith('Ntoum le'))
+    expect(placeDate).toBeDefined()
+    expect(a?.x).toBe(placeDate!.x)
     const monsieur = rows.find(row => row.text.startsWith('Monsieur'))
     expect(monsieur?.x).toBe(327.6)
     const nextLine = rows.filter(row => row.x === 327.6).sort((l, r) => r.y - l.y)
@@ -202,10 +207,36 @@ describe('Lettres Teradoc — destinataire : retour à la ligne à la marge droi
     expect(rows.filter(row => row.text.includes('A Monsieur') || row.text === 'A').length).toBe(1)
   })
 
-  it('le modèle de référence n’est pas modifié (A à 456,82 et lignes à 327,6)', () => {
+  it('le « A » est aligné sur le début de la ligne lieu et date, les lignes du destinataire à 327,6', () => {
     const rows = render('A\nMonsieur le Directeur générale de la\nSociété que j’aime')
-    expect(rows.find(row => row.text === 'A')?.x).toBe(456.82)
+    const placeDate = rows.find(row => row.text.startsWith('Ntoum le'))
+    expect(placeDate).toBeDefined()
+    expect(rows.find(row => row.text === 'A')?.x).toBe(placeDate!.x)
     expect(rows.find(row => row.text === 'Monsieur le Directeur générale de la')?.x).toBe(327.6)
     expect(rows.find(row => row.text.startsWith('Société que'))?.x).toBe(327.6)
+  })
+})
+
+
+describe('Lettres Teradoc — ligne « lieu et date » modifiable et casse libre de la signature', () => {
+  const base = { templateId: 'job-application' as const, title: 'Demande d’emploi', subject: 'Demande d’emploi', body: 'Madame, Monsieur,\n\nJe vous écris pour un poste passionnant.' }
+  const rows = (letter: Record<string, unknown>) => {
+    const pdf = renderLetterPdf(sanitizeTeradocLetter(letter))
+    const start = pdf.indexOf(Buffer.from('stream\n')); const end = pdf.indexOf(Buffer.from('\nendstream'), start)
+    const stream = pdf.subarray(start, end).toString('latin1').replace(/\\([0-7]{3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+    return Array.from(stream.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm \(((?:[^()\\]|\\.)*)\) Tj/g)).map(match => ({ x: Number(match[1]), y: Number(match[2]), text: match[3].replace(/\\([()])/g, '$1') }))
+  }
+
+  it('affiche exactement la ligne saisie en haut à droite et y aligne le « A »', () => {
+    const all = rows({ ...base, sender: 'Nom\nAdresse', recipient: 'A\nMonsieur le Directeur', placeDate: 'Ntoum, le 03/01/2027', signatureName: 'Glen Orphée' })
+    const line = all.find(row => row.text === 'Ntoum, le 03/01/2027')
+    expect(line).toBeDefined()
+    expect(all.find(row => row.text === 'A')?.x).toBe(line!.x)
+  })
+
+  it('conserve la casse saisie pour le nom de signature (aucune majuscule forcée)', () => {
+    const all = rows({ ...base, sender: 'Nom', recipient: 'Monsieur', signatureName: 'Glen Orphée Nziengui', placeDate: 'Ntoum, le 03/01/2027' })
+    expect(all.some(row => row.text === 'Glen Orphée Nziengui')).toBe(true)
+    expect(all.some(row => row.text === 'GLEN ORPHÉE NZIENGUI')).toBe(false)
   })
 })

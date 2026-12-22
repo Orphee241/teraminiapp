@@ -11,9 +11,10 @@ import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-sessio
 
 type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void }
 
-type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; subject: string; body: string; signatureName: string }
+type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; placeDate: string; subject: string; body: string; signatureName: string }
 
-const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: '', recipient: '', city: '', subject: template.subject, body: template.body, signatureName: '' })
+const todayLabel = () => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date())
+const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: '', recipient: '', city: '', placeDate: `le ${todayLabel()}`, subject: template.subject, body: template.body, signatureName: '' })
 
 const telegramSender = (initData: string) => {
   try {
@@ -213,12 +214,12 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <div className="teradoc-section-title"><h3>Contenu de la lettre</h3><small>Personnalisez chaque section avant l’enregistrement.</small></div>
         <div className="teradoc-form-grid">
           <label>Titre du document<input value={form.title} onChange={event => update('title', event.target.value)} maxLength={120} placeholder={template.name} /></label>
-          <label>Ville<input value={form.city} onChange={event => update('city', event.target.value)} maxLength={80} placeholder="Libreville" /></label>
+          <label>Lieu et date<input value={form.placeDate} onChange={event => update('placeDate', event.target.value)} maxLength={160} placeholder="Libreville, le 16/12/2026" aria-label="Lieu et date" /><small className="teradoc-field-hint">Ligne affichée en haut à droite du document : ville, date, ou tout autre texte.</small></label>
         </div>
         <label>Expéditeur (vous)<textarea aria-label="Expéditeur" rows={5} value={form.sender} onChange={event => update('sender', event.target.value)} placeholder={senderPlaceholder} /><small className="teradoc-field-hint">Chaque retour à la ligne s’applique dans le document ; laissez des lignes vides pour aérer.</small></label>
         <label>Destinataire<textarea aria-label="Destinataire" rows={5} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /><small className="teradoc-field-hint">La première ligne « A » se place à l’emplacement du modèle de référence ; les suivantes s’alignent dessous.</small></label>
         <label>Objet<textarea rows={2} aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
-        <label>Nom de signature (en bas à droite)<textarea rows={2} aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="NOM Prénom" /></label>
+        <label>Nom de signature (en bas à droite)<textarea rows={2} aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="Prénom Nom" /></label>
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
         <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>

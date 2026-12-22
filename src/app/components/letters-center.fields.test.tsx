@@ -119,3 +119,20 @@ describe('Lettres Teradoc — bouton pleine largeur et notifications en bas à d
     expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed[^}]*right:\s*16px[^}]*bottom:\s*\d+px[^}]*left:\s*auto/)
   })
 })
+
+describe('Formulaire de lettre — ligne lieu et date', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+  it('propose un champ « Lieu et date » modifiable (au lieu d’une simple ville) et transmet sa valeur', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { previews } = setup()
+    fireEvent.click(screen.getByRole('button', { name: /Demande de stage/i }))
+    const placeDate = screen.getByLabelText('Lieu et date') as HTMLInputElement
+    // Prérempli avec la date du jour, modifiable en entier (lieu + date).
+    expect(placeDate.value).toMatch(/^le \d{2}\/\d{2}\/\d{4}$/)
+    fireEvent.change(placeDate, { target: { value: 'Libreville, le 03 janvier 2027' } })
+    await vi.advanceTimersByTimeAsync(600)
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0))
+    expect(previews[previews.length - 1].placeDate).toBe('Libreville, le 03 janvier 2027')
+  })
+})
