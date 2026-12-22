@@ -338,33 +338,63 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
     for (const lineRuns of wrapRuns(parseRuns(line), CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y)
   }
 
-  // 5. Nom de signature en bas à droite (lignes, espaces et lignes vides saisis respectés).
+  // 5. Nom de signature + signature manuscrite : bloc aligné à DROITE en bas de page.
+  //    Le nom est inscrit à droite ; la signature manuscrite est placée SOUS le nom, CENTRÉE
+  //    horizontalement sur ce nom (milieu du nom = milieu de la signature), large et libre
+  //    (elle occupe toute sa largeur naturelle, sans compression).
   const rawSignature = (letter.signatureName || letter.title || '').replace(/\r\n?/g, '\n')
-  if (rawSignature.trim()) {
-    // La casse est libre : le nom de signature est reproduit exactement tel que saisi.
-    const signatureLines = rawSignature.split('\n')
+  const hasName = Boolean(rawSignature.trim())
+  const hasSignature = !isSignatureEmpty(letter.signature)
+  const SIGNATURE_FONT_SIZE = FONT_SIZE
+  /** Cadre de la signature : large et libre (220 pt de large × 86 pt de haut). */
+  const SIGNATURE_BOX_WIDTH = 220
+  const SIGNATURE_BOX_HEIGHT = 86
+  const SIGNATURE_BOX_PADDING = 6
+  const nameWidth = hasName
+    ? Math.max(...rawSignature.split('\n').map(line => measureRuns([{ text: line, bold: false, italic: false }], SIGNATURE_FONT_SIZE)).concat([0]))
+    : 0
+  if (hasName || hasSignature) {
+    const needed = (hasName ? rawSignature.split('\n').length * LEADING : 0) + (hasSignature ? SIGNATURE_BOX_HEIGHT + SIGNATURE_BOX_PADDING : 0)
     y -= 40.3
-    const needed = signatureLines.length * LEADING
-    if (y - needed < BOTTOM_Y) { y = BOTTOM_Y + needed }
-    for (const line of signatureLines) {
-      if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
-      for (const lineRuns of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y, 'right')
+    if (y - needed < BOTTOM_Y) y = BOTTOM_Y + needed
+    const rightLimit = PAGE_WIDTH - MARGIN_X
+    if (hasSignature) {
+      // Signature manuscrite LARGE et CENTRÉE horizontalement sous le nom (milieu de la signature =
+      // milieu du nom). Sans nom, elle s'aligne à droite comme le nom du modèle.
+      const boxWidth = Math.min(SIGNATURE_BOX_WIDTH, CONTENT_WIDTH)
+      const naturalNameCenter = rightLimit - nameWidth / 2
+      // Le milieu du bloc est ramené dans les marges pour que la signature (220 pt) reste dans la
+      // page ; le nom suit le même axe : nom et signature partagent exactement le même centre.
+      const blockCenterX = hasName
+        ? Math.min(Math.max(naturalNameCenter, MARGIN_X + boxWidth / 2), rightLimit - boxWidth / 2)
+        : rightLimit - boxWidth / 2
+      if (hasName) {
+        // Nom centré sur le même axe que la signature (bord droit du nom = centre + moitié du nom).
+        const nameRightX = blockCenterX + nameWidth / 2
+        for (const line of rawSignature.split('\n')) {
+          if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
+          for (const lineRuns of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, SIGNATURE_FONT_SIZE)) {
+            ensure(LEADING)
+            const width = measureRuns(lineRuns, SIGNATURE_FONT_SIZE)
+            const x = Math.max(MARGIN_X, nameRightX - width)
+            push(`BT 0 0 0 rg /F1 ${FONT_SIZE.toFixed(2)} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${toPdfText(lineRuns.map(run => run.text).join(''))}) Tj ET`)
+            y -= LEADING
+          }
+        }
+      }
+      const boxX = blockCenterX - boxWidth / 2
+      const boxHeight = SIGNATURE_BOX_HEIGHT
+      let boxY = y - boxHeight - SIGNATURE_BOX_PADDING
+      if (boxY < BOTTOM_Y) boxY = BOTTOM_Y
+      const path = signatureToPdfPath(letter.signature!, { x: boxX, y: boxY, width: boxWidth, height: boxHeight })
+      if (path.length) push(`q 0 0 0 RG 1.5 w 1 J 1 j\n${path.join('\n')}\nS Q`)
+      y = boxY
+    } else if (hasName) {
+      for (const line of rawSignature.split('\n')) {
+        if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
+        for (const lineRuns of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, SIGNATURE_FONT_SIZE)) emitLine(lineRuns, y, 'right')
+      }
     }
-  }
-
-  // 6. Signature manuscrite sous le nom, alignée à droite (tracé vectoriel, largeur max ~178 pt).
-  //    Le trait est tracé en noir, épaisseur constante, sans IA ni image bitmap.
-  if (!isSignatureEmpty(letter.signature)) {
-    const signature = letter.signature!
-    const boxHeight = 62
-    const boxWidth = 178
-    const boxX = PAGE_WIDTH - MARGIN_X - boxWidth
-    // Sous le nom (y est le haut de la ligne suivante après le nom) ; si on est au bas de page,
-    // la signature s'inscrit en bas de la page (jamais hors marge).
-    let boxY = y - boxHeight - 4
-    if (boxY < BOTTOM_Y) boxY = BOTTOM_Y
-    const path = signatureToPdfPath(signature, { x: boxX, y: boxY, width: boxWidth, height: boxHeight })
-    if (path.length) push(`q 0 0 0 RG 1.5 w 1 J 1 j\n${path.join('\n')}\nS Q`)
   }
 
   // Documentation PDF : polices TrueType embarquées (Tinos = métriques Times New Roman).

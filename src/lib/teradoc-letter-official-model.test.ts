@@ -97,3 +97,67 @@ describe('Signature manuscrite dans la lettre PDF', () => {
     expect(renderLetterPdf(letter).toString('latin1')).not.toContain('1.5 w 1 J 1 j')
   })
 })
+
+describe('Signature manuscrite — largeur libre et centrage sous le nom', () => {
+  const template = () => findLetterTemplate('motivation')!
+  const base = (name = 'Jean Luc DIPANDA') => {
+    const t = template()
+    return { templateId: t.id, title: t.name, sender: t.sender, recipient: t.recipient, city: '', placeDate: t.placeDate, subject: t.subject, body: t.body, signatureName: name }
+  }
+  const signature = { aspect: 3, strokes: [[{ x: 0.05, y: 0.5 }, { x: 0.3, y: 0.2 }, { x: 0.6, y: 0.8 }, { x: 0.95, y: 0.4 }]] }
+  const parsePath = (stream: string) => {
+    const start = stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j')
+    const block = stream.slice(start, stream.indexOf('S Q', start)).split('\n').slice(1)
+    const xs: number[] = []; const ys: number[] = []
+    for (const line of block) {
+      const nums = line.match(/-?\d+(?:\.\d+)?/g)?.map(Number) || []
+      for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]) }
+    }
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  }
+  /** Ligne de texte du nom (dernière ligne texte avant le tracé) : x de départ. */
+  const nameLineX = (stream: string, marker: number) => {
+    const before = stream.slice(0, marker)
+    const lines = before.split('\n').filter(line => line.includes(' Tm ') && line.includes(' Tj '))
+    const line = lines[lines.length - 1]
+    return Number(line.match(/1 0 0 1 ([\d.]+) [\d.]+ Tm/)?.[1])
+  }
+
+  it('occupe toute la largeur du cadre (220 pt), sans compression horizontale ni déformation', () => {
+    const stream = renderLetterPdf(sanitizeTeradocLetter({ ...base(), signature })).toString('latin1')
+    const drawn = parsePath(stream)
+    // Le tracé va de 0,05 à 0,95 dans son cadre → 90 % de la largeur du cadre ; largeur dessinée = 220 pt.
+    expect(drawn.maxX - drawn.minX).toBeCloseTo(220, 0)
+    // Même échelle X et Y : ratio conservé (le tracé de test est bien plus large que haut).
+    expect(drawn.maxX - drawn.minX).toBeGreaterThan((drawn.maxY - drawn.minY) * 2)
+  })
+
+  it('la signature est centrée horizontalement sur le nom (milieu de la signature = milieu du nom)', () => {
+    const name = 'Jean Luc DIPANDA'
+    const stream = renderLetterPdf(sanitizeTeradocLetter({ ...base(name), signature })).toString('latin1')
+    const marker = stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j')
+    const nameLeft = nameLineX(stream, marker)
+    // Le nom reste dans les marges ; sa largeur réelle est celle du texte rendu juste avant.
+    const nameLine = stream.slice(0, marker).split('\n').filter(line => line.includes(' Tm ') && line.includes(' Tj ')).pop()!
+    const drawn = parsePath(stream)
+    // Le bord gauche du nom est mesuré depuis son x de départ et la largeur du texte (Tinos 13 pt).
+    const nameMeasured = measureNameWidth(name)
+    const nameCenter = nameLeft + nameMeasured / 2
+    void nameLine
+    const signatureCenter = (drawn.minX + drawn.maxX) / 2
+    expect(signatureCenter).toBeCloseTo(nameCenter, 0)
+  })
+})
+
+/** Largeur réelle du nom au rendu : mesurée sur la page (même police, même taille). */
+function measureNameWidth(name: string) {
+  const t = findLetterTemplate('motivation')!
+  const pdf = renderLetterPdf(sanitizeTeradocLetter({
+    templateId: t.id, title: t.name, sender: t.sender, recipient: t.recipient, city: '', placeDate: t.placeDate,
+    subject: t.subject, body: t.body, signatureName: name,
+  })).toString('latin1')
+  const stream = pdf.slice(pdf.indexOf('stream\n'), pdf.indexOf('\nendstream'))
+  const line = stream.split('\n').filter(item => item.includes(' Tm ') && item.includes(' Tj ')).pop()!
+  const x = Number(line.match(/1 0 0 1 ([\d.]+) [\d.]+ Tm/)?.[1])
+  return 595.32 - 70.8 - x
+}
