@@ -8,7 +8,6 @@ import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { pickPdfFile, savePdf } from '../../lib/document-download'
 import type { TelegramWindow } from '../../lib/telegram-window'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
-import SignaturePad from './SignaturePad'
 import type { SignatureData } from '../../lib/signature-strokes'
 
 type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
@@ -238,7 +237,6 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <label>Destinataire<textarea aria-label="Destinataire" rows={5} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /><small className="teradoc-field-hint">La première ligne « A » se place à l’emplacement du modèle de référence ; les suivantes s’alignent dessous.</small></label>
         <label>Objet<textarea rows={2} aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
         <label>Nom de signature (en bas à droite)<textarea rows={2} aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="Prénom Nom" /></label>
-        <SignaturePad value={form.signature ?? null} onChange={value => setForm(previous => ({ ...previous, signature: value }))} onError={message => { setMessageKind('error'); setMessage(message) }} />
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
         <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>

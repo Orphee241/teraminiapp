@@ -344,7 +344,10 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   //    (elle occupe toute sa largeur naturelle, sans compression).
   const rawSignature = (letter.signatureName || letter.title || '').replace(/\r\n?/g, '\n')
   const hasName = Boolean(rawSignature.trim())
-  const hasSignature = !isSignatureEmpty(letter.signature)
+  // Signature manuscrite désactivée pour le moment : même si une lettre ancienne en contient
+  // une, elle n'est pas tracée dans le PDF tant que SIGNATURE_ENABLED n'est pas activé.
+  const SIGNATURE_ENABLED = false
+  const hasSignature = SIGNATURE_ENABLED && !isSignatureEmpty(letter.signature)
   const SIGNATURE_FONT_SIZE = FONT_SIZE
   /** Cadre de la signature : large et libre (220 pt de large × 86 pt de haut). */
   const SIGNATURE_BOX_WIDTH = 220

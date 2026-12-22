@@ -14,13 +14,13 @@ describe('Lettres — page modèles et signature manuscrite', () => {
     expect(screen.queryByText(/Les modèles sont à relire/i)).not.toBeInTheDocument()
   })
 
-  it('l’éditeur propose un cadre de signature avec « Nettoyer la signature », « Effacer » et « Importer une image »', () => {
+  it('la signature manuscrite est désactivée : aucun cadre de signature dans l’éditeur', () => {
     render(<LettersCenter initData="init-data" onClose={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Lettre de motivation/i }))
-    expect(screen.getByRole('img', { name: 'Zone de signature manuscrite' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Nettoyer la signature/i })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Effacer/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Importer une image/i })).toBeInTheDocument()
-    expect(screen.getByLabelText('Importer une image de signature')).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
+    expect(screen.queryByRole('img', { name: 'Zone de signature manuscrite' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nettoyer la signature/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Importer une image/i })).not.toBeInTheDocument()
+    // Le nom de signature reste modifiable.
+    expect(screen.getByLabelText('Nom de signature')).toBeInTheDocument()
   })
 })
