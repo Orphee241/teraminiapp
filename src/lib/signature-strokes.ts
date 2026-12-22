@@ -168,9 +168,12 @@ export function signatureToPdfPath(signature: SignatureData, box: { x: number; y
   // Signature LIBRE : le tracé occupe toute la largeur du cadre (même échelle horizontale et verticale
   // pour ne pas déformer l'écriture) ; la hauteur suit le ratio réel du tracé, sans compression.
   // Le centre vertical du tracé coïncide avec le centre du cadre.
-  const scale = box.width / spanX
+  // La signature reste STRICTEMENT dans le cadre : une seule échelle (ratio réel, pas de
+  // déformation) limitée par la largeur ET par la hauteur, centrée dans le cadre.
+  const scale = Math.min(box.width / spanX, box.height / spanY)
+  const drawWidth = spanX * scale
   const drawHeight = spanY * scale
-  const offsetX = box.x
+  const offsetX = box.x + (box.width - drawWidth) / 2
   const offsetY = box.y + (box.height - drawHeight) / 2
   const toPdf = (point: SignaturePoint) => ({
     x: offsetX + (point.x - bounds.minX) * scale,

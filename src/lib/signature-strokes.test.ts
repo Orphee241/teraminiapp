@@ -62,4 +62,16 @@ describe('Signature manuscrite — tracé vectoriel sans IA', () => {
     expect(bounds.minX).toBeCloseTo(0.1, 3)
     expect(bounds.maxY).toBeCloseTo(0.8, 3)
   })
+
+  it('ne sort jamais du cadre : échelle unique bornée par largeur et hauteur, tracé centré', () => {
+    // Tracé très haut : il doit être réduit pour tenir dans la hauteur du cadre, sans déformer.
+    const tall = sanitizeSignature({ aspect: 3, strokes: [[{ x: 0.5, y: 0.05 }, { x: 0.52, y: 0.95 }, { x: 0.6, y: 0.9 }, { x: 0.62, y: 0.1 }, { x: 0.7, y: 0.5 }]] })!
+    const box = { x: 304, y: 187, width: 220, height: 86 }
+    const commands = signatureToPdfPath(tall, box)
+    const points = commands.flatMap(command => { const nums = command.match(/-?\d+(?:\.\d+)?/g)?.map(Number) || []; const out: number[][] = []; for (let i = 0; i + 1 < nums.length; i += 2) out.push([nums[i], nums[i + 1]]); return out })
+    for (const [x, y] of points) {
+      expect(x).toBeGreaterThanOrEqual(box.x - 0.01); expect(x).toBeLessThanOrEqual(box.x + box.width + 0.01)
+      expect(y).toBeGreaterThanOrEqual(box.y - 0.01); expect(y).toBeLessThanOrEqual(box.y + box.height + 0.01)
+    }
+  })
 })

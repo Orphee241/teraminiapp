@@ -387,7 +387,9 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
       let boxY = y - boxHeight - SIGNATURE_BOX_PADDING
       if (boxY < BOTTOM_Y) boxY = BOTTOM_Y
       const path = signatureToPdfPath(letter.signature!, { x: boxX, y: boxY, width: boxWidth, height: boxHeight })
-      if (path.length) push(`q 0 0 0 RG 1.5 w 1 J 1 j\n${path.join('\n')}\nS Q`)
+      // Le tracé est en plus DÉLIMITÉ par le cadre (clip) : aucun trait ne peut sortir de la zone
+      // sous le nom, même avec un tracé inhabituel.
+      if (path.length) push(`q ${boxX.toFixed(2)} ${boxY.toFixed(2)} ${boxWidth.toFixed(2)} ${boxHeight.toFixed(2)} re W n 0 0 0 RG 1.5 w 1 J 1 j\n${path.join('\n')}\nS Q`)
       y = boxY
     } else if (hasName) {
       for (const line of rawSignature.split('\n')) {

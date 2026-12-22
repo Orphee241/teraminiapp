@@ -106,7 +106,7 @@ describe('Signature manuscrite — largeur libre et centrage sous le nom', () =>
   }
   const signature = { aspect: 3, strokes: [[{ x: 0.05, y: 0.5 }, { x: 0.3, y: 0.2 }, { x: 0.6, y: 0.8 }, { x: 0.95, y: 0.4 }]] }
   const parsePath = (stream: string) => {
-    const start = stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j')
+    const start = stream.indexOf(' re W n 0 0 0 RG 1.5 w 1 J 1 j')
     const block = stream.slice(start, stream.indexOf('S Q', start)).split('\n').slice(1)
     const xs: number[] = []; const ys: number[] = []
     for (const line of block) {
@@ -127,7 +127,9 @@ describe('Signature manuscrite — largeur libre et centrage sous le nom', () =>
     const stream = renderLetterPdf(sanitizeTeradocLetter({ ...base(), signature })).toString('latin1')
     const drawn = parsePath(stream)
     // Le tracé va de 0,05 à 0,95 dans son cadre → 90 % de la largeur du cadre ; largeur dessinée = 220 pt.
-    expect(drawn.maxX - drawn.minX).toBeCloseTo(220, 0)
+    // Le tracé garde son ratio réel et reste dans le cadre 220×86 (jamais hors zone).
+    expect(drawn.maxX - drawn.minX).toBeLessThanOrEqual(220.5)
+    expect(drawn.maxY - drawn.minY).toBeLessThanOrEqual(86.5)
     // Même échelle X et Y : ratio conservé (le tracé de test est bien plus large que haut).
     expect(drawn.maxX - drawn.minX).toBeGreaterThan((drawn.maxY - drawn.minY) * 2)
   })
@@ -135,7 +137,7 @@ describe('Signature manuscrite — largeur libre et centrage sous le nom', () =>
   it('la signature est centrée horizontalement sur le nom (milieu de la signature = milieu du nom)', () => {
     const name = 'Jean Luc DIPANDA'
     const stream = renderLetterPdf(sanitizeTeradocLetter({ ...base(name), signature })).toString('latin1')
-    const marker = stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j')
+    const marker = stream.indexOf(' re W n 0 0 0 RG 1.5 w 1 J 1 j')
     const nameLeft = nameLineX(stream, marker)
     // Le nom reste dans les marges ; sa largeur réelle est celle du texte rendu juste avant.
     const nameLine = stream.slice(0, marker).split('\n').filter(line => line.includes(' Tm ') && line.includes(' Tj ')).pop()!
