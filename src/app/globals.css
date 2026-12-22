@@ -1123,3 +1123,14 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .has-tooltip::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(4px); opacity: 0; pointer-events: none; white-space: normal; width: max-content; max-width: 230px; text-align: center; background: #12161e; color: #f2f4f8; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 500; line-height: 1.3; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 90; transition: opacity .14s ease, transform .14s ease; }
 .has-tooltip:hover::after, .has-tooltip:focus-visible::after { opacity: 1; transform: translateX(-50%) translateY(0); }
 @media (hover: none) { .has-tooltip::after { display: none; } }
+
+/* Signature manuscrite Teradoc (tracé vectoriel, doigt / souris / stylet / image) */
+.teradoc-signature-field { display:flex; flex-direction:column; gap:6px; margin-top:12px; color:#dfe3eb; font-size:12px; }
+.teradoc-signature-pad { position:relative; width:100%; aspect-ratio:3 / 1; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.035); overflow:hidden; touch-action:none; }
+.teradoc-signature-pad.is-disabled { opacity:.55; }
+.teradoc-signature-canvas { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+.teradoc-signature-placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8490a3; font-size:12px; pointer-events:none; }
+.teradoc-signature-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.teradoc-signature-button { display:inline-flex; align-items:center; gap:6px; padding:8px 11px; border:1px solid var(--line); border-radius:5px; background:rgba(255,255,255,.045); color:#e7eaf0; font-size:12px; cursor:pointer; }
+.teradoc-signature-button:hover:not(:disabled) { border-color:rgba(240,106,139,.55); }
+.teradoc-signature-button:disabled { opacity:.45; cursor:not-allowed; }

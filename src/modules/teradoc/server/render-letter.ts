@@ -2,6 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as zlib from 'node:zlib'
 import type { TeradocLetter } from '../letter-schema'
+import { isSignatureEmpty, signatureToPdfPath } from '../../../lib/signature-strokes'
 
 /**
  * Rendu fidèle du modèle « Modele lettre » (A4, Times/Tinos 13 pt) :
@@ -349,6 +350,21 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
       if (!line.trim()) { ensure(LEADING); y -= LEADING; continue }
       for (const lineRuns of wrapRuns([{ text: line, bold: false, italic: false }], CONTENT_WIDTH, FONT_SIZE)) emitLine(lineRuns, y, 'right')
     }
+  }
+
+  // 6. Signature manuscrite sous le nom, alignée à droite (tracé vectoriel, largeur max ~178 pt).
+  //    Le trait est tracé en noir, épaisseur constante, sans IA ni image bitmap.
+  if (!isSignatureEmpty(letter.signature)) {
+    const signature = letter.signature!
+    const boxHeight = 62
+    const boxWidth = 178
+    const boxX = PAGE_WIDTH - MARGIN_X - boxWidth
+    // Sous le nom (y est le haut de la ligne suivante après le nom) ; si on est au bas de page,
+    // la signature s'inscrit en bas de la page (jamais hors marge).
+    let boxY = y - boxHeight - 4
+    if (boxY < BOTTOM_Y) boxY = BOTTOM_Y
+    const path = signatureToPdfPath(signature, { x: boxX, y: boxY, width: boxWidth, height: boxHeight })
+    if (path.length) push(`q 0 0 0 RG 1.5 w 1 J 1 j\n${path.join('\n')}\nS Q`)
   }
 
   // Documentation PDF : polices TrueType embarquées (Tinos = métriques Times New Roman).

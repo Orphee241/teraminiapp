@@ -65,3 +65,35 @@ describe('Modèle officiel de lettre Teradoc', () => {
     expect(signature!.text).toContain('DIPANDA')
   })
 })
+
+describe('Signature manuscrite dans la lettre PDF', () => {
+  const baseLetter = () => {
+    const template = findLetterTemplate('motivation')!
+    return {
+      templateId: template.id, title: template.name, sender: template.sender, recipient: template.recipient,
+      city: '', placeDate: template.placeDate, subject: template.subject, body: template.body, signatureName: template.signatureName,
+    }
+  }
+
+  it('la signature est conservée par le schéma et tracée sous le nom dans le PDF (lignes vectorielles)', () => {
+    const signature = { aspect: 3, strokes: [[{ x: 0.1, y: 0.8 }, { x: 0.3, y: 0.2 }, { x: 0.6, y: 0.7 }, { x: 0.9, y: 0.3 }]] }
+    const letter = sanitizeTeradocLetter({ ...baseLetter(), signature })
+    expect(letter.signature).toBeDefined()
+    const stream = renderLetterPdf(letter).toString('latin1')
+    expect(stream).toContain('0 0 0 RG 1.5 w 1 J 1 j')
+    const pathBlock = stream.slice(stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j'), stream.indexOf('S Q', stream.indexOf('0 0 0 RG 1.5 w 1 J 1 j')))
+    expect(pathBlock).toMatch(/\d+\.\d+ \d+\.\d+ m/)
+    expect(pathBlock).toMatch(/(c|l)\n/)
+  })
+
+  it('sans signature, aucun tracé de signature n’est ajouté', () => {
+    const stream = renderLetterPdf(sanitizeTeradocLetter(baseLetter())).toString('latin1')
+    expect(stream).not.toContain('1.5 w 1 J 1 j')
+  })
+
+  it('une signature invalide est simplement ignorée (lettre valide sans signature)', () => {
+    const letter = sanitizeTeradocLetter({ ...baseLetter(), signature: { strokes: 'x' } })
+    expect(letter.signature).toBeUndefined()
+    expect(renderLetterPdf(letter).toString('latin1')).not.toContain('1.5 w 1 J 1 j')
+  })
+})

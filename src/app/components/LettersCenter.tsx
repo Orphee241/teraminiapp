@@ -8,10 +8,12 @@ import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { pickPdfFile, savePdf } from '../../lib/document-download'
 import type { TelegramWindow } from '../../lib/telegram-window'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
+import SignaturePad from './SignaturePad'
+import type { SignatureData } from '../../lib/signature-strokes'
 
 type Props = { initData: string; letterId?: string; onClose: () => void; onLetterSaved?: (id: string) => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
-type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; placeDate: string; subject: string; body: string; signatureName: string }
+type LetterForm = { templateId: LetterTemplateId; title: string; sender: string; recipient: string; city: string; placeDate: string; subject: string; body: string; signatureName: string; signature?: SignatureData | null }
 
 const emptyFor = (template: LetterTemplate): LetterForm => ({ templateId: template.id, title: template.name, sender: template.sender, recipient: template.recipient, city: '', placeDate: template.placeDate, subject: template.subject, body: template.body, signatureName: template.signatureName })
 
@@ -209,7 +211,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
   if (screen === 'templates') {
     return <section className="teradoc-center teradoc-letters" aria-label="Lettres">
       <button type="button" className="back-link" onClick={onClose}><ArrowLeft size={17} /> Retour à Teradoc</button>
-      <div className="teradoc-heading"><div><h2 className="section-title">Lettres</h2><p className="lead compact">Choisissez un modèle de lettre pour créer votre document.</p></div><span className="teradoc-mark"><FileText size={22} /></span></div>
+      <div className="teradoc-heading"><div><h2 className="section-title">Lettres</h2><p className="lead compact">Sélectionnez le modèle ci-dessous</p></div><span className="teradoc-mark"><FileText size={22} /></span></div>
       <div className="teradoc-document-grid" role="group" aria-label="Modèles de lettres">
         {LETTER_TEMPLATES.map(template => <button type="button" key={template.id} className="teradoc-document-card" onClick={() => chooseTemplate(template)}>
           <span className="teradoc-document-icon"><FileText size={19} /></span>
@@ -217,7 +219,6 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
           <span className="teradoc-document-status"><Check size={19} style={{ opacity: 0 }} /><span aria-hidden="true">Créer</span></span>
         </button>)}
       </div>
-      <p className="teradoc-note">Les modèles sont à relire et à adapter à votre situation avant envoi.</p>
     </section>
   }
 
@@ -237,6 +238,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <label>Destinataire<textarea aria-label="Destinataire" rows={5} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /><small className="teradoc-field-hint">La première ligne « A » se place à l’emplacement du modèle de référence ; les suivantes s’alignent dessous.</small></label>
         <label>Objet<textarea rows={2} aria-label="Objet de la lettre" value={form.subject} onChange={event => update('subject', event.target.value)} maxLength={200} /></label>
         <label>Nom de signature (en bas à droite)<textarea rows={2} aria-label="Nom de signature" value={form.signatureName} onChange={event => update('signatureName', event.target.value)} maxLength={80} placeholder="Prénom Nom" /></label>
+        <SignaturePad value={form.signature ?? null} onChange={value => setForm(previous => ({ ...previous, signature: value }))} onError={message => { setMessageKind('error'); setMessage(message) }} />
         <label>Corps de la lettre<textarea rows={14} value={form.body} onChange={event => update('body', event.target.value)} aria-label="Corps de la lettre" /></label>
         <p className="teradoc-note">Mise en forme : **gras**, *italique*, ***gras italique***. Une ligne vide crée un nouvel espace ; les lignes simples s’enchaînent automatiquement.</p>
       </div>

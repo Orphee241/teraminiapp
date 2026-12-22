@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!limit.available) return NextResponse.json({ error: 'Teradoc est momentanément indisponible.' }, { status: 503 })
   if (!limit.allowed) return NextResponse.json({ error: 'Trop de sauvegardes rapprochées.' }, { status: 429 })
   let body: unknown
-  try { body = await readBoundedJson(request, 32 * 1024) }
+  try { body = await readBoundedJson(request, 96 * 1024) }
   catch (error) { const tooLarge = error instanceof RequestBodyLimitError; return NextResponse.json({ error: tooLarge ? 'Lettre trop volumineuse.' : 'Données de la lettre invalides.' }, { status: tooLarge ? 413 : 400 }) }
   try {
     const document = await createLetterDraft(owner, body)

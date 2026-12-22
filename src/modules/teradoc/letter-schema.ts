@@ -1,4 +1,5 @@
 import { findLetterTemplate, type LetterTemplateId } from './letter-templates'
+import { sanitizeSignature, type SignatureData } from '../../lib/signature-strokes'
 
 export type TeradocLetter = {
   templateId: LetterTemplateId
@@ -18,6 +19,8 @@ export type TeradocLetter = {
   body: string
   /** Nom inscrit au-dessus de la signature (en bas à droite) */
   signatureName: string
+  /** Signature manuscrite (tracé vectoriel) affichée sous le nom, en bas à droite — facultative */
+  signature?: SignatureData | null
 }
 
 const MAX = { title: 120, sender: 400, recipient: 400, city: 80, placeDate: 160, subject: 200, body: 12_000, signatureName: 80 }
@@ -53,6 +56,8 @@ export function sanitizeTeradocLetter(input: unknown): TeradocLetter {
     body,
     signatureName,
   }
+  const signature = sanitizeSignature(source.signature)
+  if (signature) letter.signature = signature
   return letter
 }
 
