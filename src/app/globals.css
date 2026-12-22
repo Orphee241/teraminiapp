@@ -857,6 +857,10 @@ select, textarea) {
 .terawhats-form-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
 .terawhats-form-row input, .terawhats-form-row select { flex:1 1 180px; min-width:0; min-height:42px; padding:9px 11px; color:#f7f8fa; border:1px solid var(--line); border-radius:5px; background:#0c0f15; font:inherit; font-size:13px; }
 .terawhats-contacts { margin-bottom:8px; }
+.terawhats-managed { margin-bottom:10px; }
+.terawhats-managed-link { margin-top:6px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:#0c0f15; }
+.terawhats-managed-link .terawhats-form-row { align-items:center; margin-bottom:0; }
+.terawhats-managed-link a.secondary-button { display:inline-flex; align-items:center; text-decoration:none; }
 .terawhats-contact-list { display:flex; flex-direction:column; gap:4px; max-height:260px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-right:4px; scrollbar-width:thin; }
 .terawhats-contact-list::-webkit-scrollbar { width:6px; }
 .terawhats-contact-list::-webkit-scrollbar-thumb { border-radius:3px; background:rgba(255,255,255,.18); }

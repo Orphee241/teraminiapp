@@ -82,8 +82,8 @@ export async function GET(request: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.sessionContacts(guarded.ctx, id))
     }
-    const [sessions, bots, stats] = await Promise.all([terawhats.sessions(guarded.ctx), terawhats.bots(guarded.ctx), terawhats.stats(guarded.ctx)])
-    return NextResponse.json({ sessions: sessions.sessions || [], bots: bots.bots || [], stats: stats.stats || {} })
+    const [sessions, bots, stats, managed] = await Promise.all([terawhats.sessions(guarded.ctx), terawhats.bots(guarded.ctx), terawhats.stats(guarded.ctx), terawhats.managedBotStatus(guarded.ctx).catch(() => ({ configured: false, ready: false }))])
+    return NextResponse.json({ sessions: sessions.sessions || [], bots: bots.bots || [], stats: stats.stats || {}, managed })
   } catch (error) { return failure(error) }
 }
 
@@ -137,6 +137,13 @@ export async function POST(request: NextRequest) {
       if (!token) return NextResponse.json({ error: 'Jeton du bot manquant.' }, { status: 400 })
       const result = await terawhats.addBot(guarded.ctx, { token, name }) as any
       await recordAuditEvent({ actorId: guarded.userId, actorRole: guarded.role, action: 'terawhats.bot.add', targetType: 'terawhats', targetId: String(result?.bot?.id || '') })
+      return NextResponse.json(result)
+    }
+    if (action === 'bot.managed.link') {
+      const name = String(body.name || '').trim(); const username = String(body.username || '').trim()
+      if (!name && !username) return NextResponse.json({ error: 'Nom du bot obligatoire.' }, { status: 400 })
+      const result = await terawhats.createManagedBotLink(guarded.ctx, { name, username }) as any
+      await recordAuditEvent({ actorId: guarded.userId, actorRole: guarded.role, action: 'terawhats.bot.managed.link', targetType: 'terawhats', targetId: String(result?.username || '') })
       return NextResponse.json(result)
     }
     if (action === 'bot.update' || action === 'bot.delete') {

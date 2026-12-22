@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/AppDialogs'
 
 type Session = { id: string; name: string; phone_number: string; push_name?: string; status: string; is_logged_in: boolean }
 type BotRow = { id: string; name: string; username: string; bot_id: string; enabled: boolean }
+type ManagedState = { configured: boolean; ready: boolean; manager?: string; name?: string }
 type ChatRow = { id: string; bot_id: string; chat_id: string; title: string; type: string; username?: string }
 type MessageRow = { id: string; channel: string; direction: string; remote_jid: string; body: string; sender_name?: string; created_at: string; kind?: string; status?: string }
 
@@ -28,6 +29,9 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
   const [newSessionName, setNewSessionName] = useState('')
   const [newToken, setNewToken] = useState('')
   const [newBotName, setNewBotName] = useState('')
+  const [managed, setManaged] = useState<ManagedState>({ configured: false, ready: false })
+  const [managedName, setManagedName] = useState('')
+  const [managedLink, setManagedLink] = useState<{ url: string; username: string } | null>(null)
   const [waSend, setWaSend] = useState<{ session: string; to: string; text: string; url: string; filename: string; caption: string }>({ session: '', to: '', text: '', url: '', filename: '', caption: '' })
   const [contacts, setContacts] = useState<{ jid: string; phone: string; name: string }[]>([])
   const [contactsTotal, setContactsTotal] = useState(0)
@@ -63,6 +67,7 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
         request(`${apiBase}?view=messages&limit=50`),
       ])
       setSessions(overview.sessions || []); setBots(overview.bots || []); setMessages(list.messages || [])
+      setManaged(overview.managed || { configured: false, ready: false })
       const chatMap: Record<string, ChatRow[]> = {}
       for (const bot of overview.bots || []) {
         const data = await request(`${apiBase}?view=chats&bot=${encodeURIComponent(bot.id)}`).catch(() => ({ chats: [] }))
@@ -94,6 +99,19 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
       const outcome = resultMessage ? resultMessage(result) : { message: success, kind: 'success' as const }
       showToast(outcome.message, outcome.kind); await load()
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Opération impossible.', 'error') }
+    finally { setBusy('') }
+  }
+
+  async function createManagedBot() {
+    if (!managedName.trim()) { showToast('Indiquez le nom du bot.', 'error'); return }
+    setBusy('botmanaged'); setToast(null)
+    try {
+      const result = await request(apiBase, { method: 'POST', body: JSON.stringify({ action: 'bot.managed.link', name: managedName.trim() }) }) as { url?: string; username?: string }
+      if (result?.url) {
+        setManagedLink({ url: result.url, username: String(result.username || '') })
+        setManagedName('')
+      }
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Création indisponible.', 'error') }
     finally { setBusy('') }
   }
 
@@ -222,6 +240,24 @@ export default function TerawhatsPanel({ initData, apiBase = '/api/admin/terawha
             <button type="button" className="secondary-button danger" disabled={busy !== ''} onClick={() => setDeleteTarget({ kind: 'bot', id: bot.id, label: bot.name })}><Trash2 size={15} /></button>
           </div>
         </article>)}</div>
+        {managed.configured && managed.ready && (
+          <div className="terawhats-managed">
+            <div className="terawhats-form-row">
+              <input value={managedName} onChange={event => setManagedName(event.target.value)} placeholder="Nom du nouveau bot" aria-label="Nom du nouveau bot" />
+              <button type="button" className="primary-button has-tooltip" disabled={busy !== '' || !managedName.trim()} onClick={() => void createManagedBot()} aria-label="Créer le bot" data-tooltip="Créer le bot dans Telegram — le jeton est récupéré automatiquement"><Plus size={15} /> Créer le bot</button>
+            </div>
+            {managedLink && (
+              <div className="terawhats-managed-link">
+                <p className="terawhats-empty">Confirmez la création dans Telegram, puis revenez ici : le bot sera ajouté automatiquement.</p>
+                <div className="terawhats-form-row">
+                  <a className="secondary-button" href={managedLink.url} target="_blank" rel="noreferrer">Ouvrir Telegram</a>
+                  <span className="terawhats-muted">{managedLink.username ? `@${managedLink.username}` : ''}</span>
+                  <button type="button" className="secondary-button" onClick={() => setManagedLink(null)}>Fermer</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <div className="terawhats-form-row">
           <input value={newToken} onChange={event => setNewToken(event.target.value)} placeholder="Jeton BotFather (123456:AA…)" aria-label="Jeton du bot" />
           <input value={newBotName} onChange={event => setNewBotName(event.target.value)} placeholder="Nom du bot" aria-label="Nom du bot" />

@@ -124,6 +124,11 @@ export async function POST(request: NextRequest) {
       const result = await terawhats.addBot(ctx, { token, name }) as any
       return NextResponse.json(result)
     }
+    if (action === 'bot.managed.link') {
+      const name = String(body.name || '').trim(); const username = String(body.username || '').trim()
+      if (!name && !username) return NextResponse.json({ error: 'Nom du bot obligatoire.' }, { status: 400 })
+      return NextResponse.json(await terawhats.createManagedBotLink(ctx, { name, username }))
+    }
     if (action === 'bot.update') {
       const id = String(body.id || '').trim()
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Bot invalide.' }, { status: 400 })
