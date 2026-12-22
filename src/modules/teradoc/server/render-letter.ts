@@ -9,6 +9,8 @@ import type { TeradocLetter } from '../letter-schema'
  * objet et corps alignés à gauche avec marges 70,8 pt, interligne 16,1 pt, nom de signature en bas à droite.
  */
 
+// Géométrie officielle du modèle de lettre Teradoc (docs/reference/teradoc-lettre-modele-officiel.json) :
+// A4, marges 70,8 pt, Tinos 13 pt, interligne 16,15 pt. Ne pas modifier sans la référence.
 const PAGE_WIDTH = 595.32
 const PAGE_HEIGHT = 841.92
 const MARGIN_X = 70.8
@@ -17,6 +19,8 @@ const TOP_Y = 759
 const BOTTOM_Y = 70
 const FONT_SIZE = 13
 const LEADING = 16.15
+/** Alignement horizontale du « A » du destinataire sur le début de la ligne « lieu et date ». */
+const RECIPIENT_X = 327.6
 
 export type Run = { text: string; bold: boolean; italic: boolean }
 type FontKey = 'regular' | 'bold' | 'italic' | 'bolditalic'
@@ -274,7 +278,7 @@ export function renderLetterPdf(letter: TeradocLetter): Buffer {
   //    et les lignes suivantes démarrent au même x que sur le modèle (327,6 pt), alignées à gauche.
   if (letter.recipient.trim()) {
     const recipientLines = lines(letter.recipient)
-    const MODEL_RECIPIENT_X = 327.6
+    const MODEL_RECIPIENT_X = RECIPIENT_X
     // Le « A » s'aligne horizontalement sur le début de la ligne « lieu et date » (défaut : 456,82 pt,
     // l'emplacement du modèle de référence quand aucune ligne n'est saisie). Pour une ligne très
     // longue, on ne descend pas à gauche du début du bloc destinataire (327,6 pt) afin d'éviter

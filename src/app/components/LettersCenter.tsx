@@ -24,7 +24,7 @@ const telegramSender = (initData: string) => {
   } catch { return { fullName: '', city: '' } }
 }
 const senderPlaceholder = 'NOM Prénom\nAdresse\nTéléphone\nemail@exemple.com'
-const recipientPlaceholder = 'Madame, Monsieur\nNom de l’entreprise / organisme\nAdresse'
+const recipientPlaceholder = 'A Monsieur le Directeur Général\nNom de l’organisme\nAdresse'
 
 type LocalLetterDraft = { letterId?: string; form: LetterForm }
 export default function LettersCenter({ initData, letterId: initialLetterId, onClose, onLetterSaved }: Props) {
@@ -214,7 +214,7 @@ export default function LettersCenter({ initData, letterId: initialLetterId, onC
         <div className="teradoc-section-title"><h3>Contenu de la lettre</h3><small>Personnalisez chaque section avant l’enregistrement.</small></div>
         <div className="teradoc-form-grid">
           <label>Titre du document<input value={form.title} onChange={event => update('title', event.target.value)} maxLength={120} placeholder={template.name} /></label>
-          <label>Lieu et date<input value={form.placeDate} onChange={event => update('placeDate', event.target.value)} maxLength={160} placeholder="Libreville, le 16/12/2026" aria-label="Lieu et date" /><small className="teradoc-field-hint">Ligne affichée en haut à droite du document : ville, date, ou tout autre texte.</small></label>
+          <label>Lieu et date<input value={form.placeDate} onChange={event => update('placeDate', event.target.value)} maxLength={160} placeholder="Libreville, le 16/12/2026" aria-label="Lieu et date" /><small className="teradoc-field-hint">Ligne affichée en haut à droite du document (même ligne que l’expéditeur) : ville, date ou autre texte.</small></label>
         </div>
         <label>Expéditeur (vous)<textarea aria-label="Expéditeur" rows={5} value={form.sender} onChange={event => update('sender', event.target.value)} placeholder={senderPlaceholder} /><small className="teradoc-field-hint">Chaque retour à la ligne s’applique dans le document ; laissez des lignes vides pour aérer.</small></label>
         <label>Destinataire<textarea aria-label="Destinataire" rows={5} value={form.recipient} onChange={event => update('recipient', event.target.value)} placeholder={recipientPlaceholder} /><small className="teradoc-field-hint">La première ligne « A » se place à l’emplacement du modèle de référence ; les suivantes s’alignent dessous.</small></label>
