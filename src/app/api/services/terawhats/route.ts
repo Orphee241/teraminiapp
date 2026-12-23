@@ -67,6 +67,11 @@ export async function GET(request: NextRequest) {
       const limit = Number(request.nextUrl.searchParams.get('limit') || 5)
       return NextResponse.json(await terawhats.listBroadcasts(guarded.ctx, Number.isFinite(limit) ? limit : 5))
     }
+    if (view === 'broadcastRecipients') {
+      const bid = String(request.nextUrl.searchParams.get('broadcast') || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(bid)) return NextResponse.json({ error: 'Campagne invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.broadcastRecipients(guarded.ctx, bid, request.nextUrl.searchParams.get('status') || ''))
+    }
     if (view === 'pacing') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })

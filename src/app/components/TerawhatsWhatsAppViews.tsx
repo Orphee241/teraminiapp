@@ -10,6 +10,7 @@ import {
   ArrowLeft, Plus, Search, Users, X, Trash2, Image as ImageIcon, Video, MessageCircle, Radio, Send,
 } from 'lucide-react'
 import { searchMatch } from '../../lib/search-match'
+import { ContactAvatar } from './terawhats-avatar'
 
 export type TwApi = {
   get: (view: string, params?: Record<string, string>) => Promise<any>
@@ -28,6 +29,7 @@ export type TwSubProps = {
 }
 
 type Contact = { jid: string; phone: string; name: string }
+type RecipientRow = { jid: string; phone: string; status: string; error: string; message_id: string; updated_at: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string; participants?: number; desc?: string }
 type StatusItem = { id: string; kind: string; body: string; created_at: string; direction: string }
 type StatusAuthor = {
@@ -476,6 +478,24 @@ export function WhatsAppChannels({ sessionId, api, post, busy, showToast }: TwSu
   )
 }
 
+/** Ligne de destinataire d'une campagne : photo, nom, date, message envoye, et erreur si echec. */
+function RecipientRowItem({ recipient, initData, sessionId, name, message }: { recipient: RecipientRow; initData: string; sessionId: string; name: string; message: string }) {
+  const label = name || (recipient.phone ? `+${recipient.phone}` : recipient.jid)
+  const isSent = recipient.status === 'sent'
+  return (
+    <div className={`tw-campaign-recipient${isSent ? ' sent' : ' failed'}`}>
+      <ContactAvatar initData={initData} sessionId={sessionId} jid={recipient.jid} label={label} small />
+      <div className="tw-campaign-recipient-copy">
+        <strong>{label}</strong>
+        <small>{recipient.phone ? `+${recipient.phone}` : recipient.jid} · {formatTime(recipient.updated_at)}</small>
+        {message ? <p className="tw-campaign-recipient-msg">{message.length > 90 ? `${message.slice(0, 90)}…` : message}</p> : null}
+        {!isSent && recipient.error ? <em className="tw-campaign-recipient-error">{recipient.error}</em> : null}
+      </div>
+      <span className={`tw-campaign-chip ${isSent ? 'ok' : 'warn'}`}>{isSent ? '✓' : '✗'}</span>
+    </div>
+  )
+}
+
 /** Campagnes WhatsApp : lancer un message promotionnel à tous contacts ou à une sélection,
  *  suivre les réussites/échecs, relancer les échecs, supprimer une campagne. */
 type Campaign = {
@@ -500,7 +520,7 @@ function campaignTone(status: string) {
   return 'bad'
 }
 
-export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
+export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([])
   const [loaded, setLoaded] = React.useState(false)
   const [composing, setComposing] = React.useState(false)
@@ -512,6 +532,11 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
   const [contactQuery, setContactQuery] = React.useState('')
   const [loadingContacts, setLoadingContacts] = React.useState(false)
   const [confirmDelete, setConfirmDelete] = React.useState<Campaign | null>(null)
+  const [recipients, setRecipients] = React.useState<RecipientRow[]>([])
+  const [recipientFilter, setRecipientFilter] = React.useState<'' | 'sent' | 'failed'>('')
+  const [loadingRecipients, setLoadingRecipients] = React.useState(false)
+  const [recipientCounts, setRecipientCounts] = React.useState<{ sent: number; failed: number; pending: number } | null>(null)
+  const [contactNames, setContactNames] = React.useState<Map<string, string>>(new Map())
 
   const load = React.useCallback(async () => {
     if (!sessionId) return
@@ -535,11 +560,34 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
     onBackHandlerChange?.(() => {
       if (confirmDelete) { setConfirmDelete(null); return true }
       if (composing) { setComposing(false); return true }
+      if (recipientFilter) { setRecipientFilter(''); return true }
       if (selected) { setSelected(null); return true }
       return false
     })
     return () => onBackHandlerChange?.(null)
-  }, [composing, confirmDelete, onBackHandlerChange, selected])
+  }, [composing, confirmDelete, onBackHandlerChange, recipientFilter, selected])
+
+  const loadRecipients = React.useCallback(async (item: Campaign, status: '' | 'sent' | 'failed') => {
+    setLoadingRecipients(true)
+    try {
+      const data = await api.get('broadcastRecipients', { broadcast: item.id, status })
+      setRecipients(Array.isArray(data?.recipients) ? data.recipients : [])
+      setRecipientCounts(data?.counts ? { sent: Number(data.counts.sent || 0), failed: Number(data.counts.failed || 0), pending: Number(data.counts.pending || 0) } : null)
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Destinataires indisponibles.', 'error') }
+    finally { setLoadingRecipients(false) }
+  }, [api, showToast])
+
+  React.useEffect(() => {
+    if (!contacts.length) return
+    setContactNames(new Map(contacts.map((c) => [c.jid, c.name || `+${c.phone}`])))
+  }, [contacts])
+
+  const openRecipients = React.useCallback(async (item: Campaign, status: '' | 'sent' | 'failed') => {
+    setRecipientFilter(status)
+    setRecipients([])
+    setRecipientCounts(null)
+    await loadRecipients(item, status)
+  }, [loadRecipients])
 
   const openCompose = React.useCallback(async () => {
     setComposing(true); setText(''); setMode('all'); setPicked([]); setContactQuery('')
@@ -667,9 +715,9 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
               <div className="tw-panel">
                 <p className="tw-campaign-message">{selected.message || '(message non conserve)'}</p>
                 <div className="tw-campaign-stats">
-                  <span>✓ {selected.sent} réussi{selected.sent > 1 ? 's' : ''}</span>
-                  <span>✗ {selected.failed} échec{selected.failed > 1 ? 's' : ''}</span>
-                  <span>Total {selected.total}</span>
+                  <button type="button" className={`tw-campaign-stat${recipientFilter === 'sent' ? ' active' : ''}`} onClick={() => void openRecipients(selected, recipientFilter === 'sent' ? '' : 'sent')}>✓ {selected.sent} réussi{selected.sent > 1 ? 's' : ''}</button>
+                  <button type="button" className={`tw-campaign-stat${recipientFilter === 'failed' ? ' active' : ''}`} onClick={() => void openRecipients(selected, recipientFilter === 'failed' ? '' : 'failed')}>✗ {selected.failed} échec{selected.failed > 1 ? 's' : ''}</button>
+                  <span className="tw-campaign-stat-static">Total {selected.total}</span>
                 </div>
                 <div className="tw-panel-actions tw-campaign-actions">
                   {selected.failed > 0 && (
@@ -677,6 +725,23 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
                   )}
                   <button type="button" className="danger-button" onClick={() => setConfirmDelete(selected)} disabled={busy}><Trash2 size={14} /> Supprimer</button>
                 </div>
+                {recipientFilter && (
+                  <div className="tw-campaign-recipients" role="region" aria-label={recipientFilter === 'sent' ? 'Destinataires servis' : 'Destinataires en échec'}>
+                    <div className="tw-campaign-recipients-head">
+                      <strong>{recipientFilter === 'sent' ? 'Messages reçus' : 'Échecs'} · {recipients.length}{recipientCounts ? ` (${recipientFilter === 'sent' ? recipientCounts.sent : recipientCounts.failed})` : ''}</strong>
+                      <button type="button" className="close-button" aria-label="Fermer la liste" onClick={() => setRecipientFilter('')}><X size={15} /></button>
+                    </div>
+                    {loadingRecipients && <p className="terawhats-empty">Chargement…</p>}
+                    {!loadingRecipients && recipients.length === 0 && (
+                      <p className="terawhats-empty">Aucun détail disponible pour cette campagne.</p>
+                    )}
+                    <div className="tw-campaign-recipients-list">
+                      {recipients.map((r) => (
+                        <RecipientRowItem key={r.jid} recipient={r} initData={initData} sessionId={sessionId} name={contactNames.get(r.jid) || ''} message={selected.message || ''} />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </>
