@@ -475,3 +475,231 @@ export function WhatsAppChannels({ sessionId, api, post, busy, showToast }: TwSu
     </div>
   )
 }
+
+/** Campagnes WhatsApp : lancer un message promotionnel à tous contacts ou à une sélection,
+ *  suivre les réussites/échecs, relancer les échecs, supprimer une campagne. */
+type Campaign = {
+  id: string; session_id: string; job_id: string; total: number; sent: number; failed: number;
+  status: string; message?: string; created_at: string; updated_at: string
+}
+
+function campaignLabel(status: string) {
+  if (status === 'completed') return 'Terminée'
+  if (status === 'completed_with_failures') return 'Échecs'
+  if (status === 'paused') return 'En pause'
+  if (status === 'running' || status === 'pending') return 'En cours'
+  if (status === 'cancelled') return 'Annulée'
+  if (status === 'failed') return 'Échouée'
+  return status || 'Inconnue'
+}
+
+function campaignTone(status: string) {
+  if (status === 'completed') return 'ok'
+  if (status === 'completed_with_failures') return 'warn'
+  if (status === 'running' || status === 'pending') return 'run'
+  return 'bad'
+}
+
+export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
+  const [campaigns, setCampaigns] = React.useState<Campaign[]>([])
+  const [loaded, setLoaded] = React.useState(false)
+  const [composing, setComposing] = React.useState(false)
+  const [selected, setSelected] = React.useState<Campaign | null>(null)
+  const [text, setText] = React.useState('')
+  const [mode, setMode] = React.useState<'all' | 'pick'>('all')
+  const [contacts, setContacts] = React.useState<Contact[]>([])
+  const [picked, setPicked] = React.useState<string[]>([])
+  const [contactQuery, setContactQuery] = React.useState('')
+  const [loadingContacts, setLoadingContacts] = React.useState(false)
+  const [confirmDelete, setConfirmDelete] = React.useState<Campaign | null>(null)
+
+  const load = React.useCallback(async () => {
+    if (!sessionId) return
+    try {
+      const data = await api.get('broadcasts', { limit: '20' })
+      setCampaigns(Array.isArray(data?.broadcasts) ? data.broadcasts : [])
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Campagnes indisponibles.', 'error') }
+    finally { setLoaded(true) }
+  }, [api, sessionId, showToast])
+
+  React.useEffect(() => { void load() }, [load])
+
+  // Rafraîchit pendant qu'une campagne tourne (sans clignotement).
+  React.useEffect(() => {
+    if (!campaigns.some((item) => ['pending', 'running'].includes(item.status))) return
+    const timer = window.setInterval(() => { void load() }, 5000)
+    return () => window.clearInterval(timer)
+  }, [campaigns, load])
+
+  React.useEffect(() => {
+    onBackHandlerChange?.(() => {
+      if (confirmDelete) { setConfirmDelete(null); return true }
+      if (composing) { setComposing(false); return true }
+      if (selected) { setSelected(null); return true }
+      return false
+    })
+    return () => onBackHandlerChange?.(null)
+  }, [composing, confirmDelete, onBackHandlerChange, selected])
+
+  const openCompose = React.useCallback(async () => {
+    setComposing(true); setText(''); setMode('all'); setPicked([]); setContactQuery('')
+    if (contacts.length) return
+    setLoadingContacts(true)
+    try {
+      const data = await api.get('contacts', { session: sessionId })
+      setContacts(Array.isArray(data?.contacts) ? data.contacts : [])
+    } catch { /* contacts optionnels */ }
+    finally { setLoadingContacts(false) }
+  }, [api, contacts.length, sessionId])
+
+  const launch = React.useCallback(async () => {
+    if (busy) return
+    if (!text.trim()) { showToast('Écrivez le message de la campagne.', 'error'); return }
+    if (mode === 'pick' && picked.length === 0) { showToast('Sélectionnez au moins un contact.', 'error'); return }
+    try {
+      const to = mode === 'pick' ? picked : contacts.map((item) => item.phone).filter(Boolean)
+      if (to.length === 0) { showToast('Aucun contact WhatsApp disponible.', 'error'); return }
+      const result = await post({ action: 'broadcast', id: sessionId, to, text: text.trim() })
+      const failed = Number(result?.failed || 0)
+      const sent = Number(result?.sent || 0)
+      showToast(failed > 0 ? `Campagne lancée (${sent} envoyé(s), ${failed} échec(s) signalé(s)).` : 'Campagne lancée.', 'success')
+      setComposing(false)
+      await load()
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Lancement impossible.', 'error') }
+  }, [busy, contacts, load, mode, picked, post, sessionId, showToast, text])
+
+  const retry = React.useCallback(async (item: Campaign) => {
+    if (busy) return
+    try {
+      await post({ action: 'broadcast.retry', broadcastId: item.id })
+      showToast('Relance des destinataires en échec lancée.', 'success')
+      await load()
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Relance impossible.', 'error') }
+  }, [busy, load, post, showToast])
+
+  const remove = React.useCallback(async (item: Campaign) => {
+    if (busy) return
+    try {
+      await post({ action: 'broadcast.delete', broadcastId: item.id })
+      showToast('Campagne supprimée.')
+      setConfirmDelete(null)
+      setSelected((current) => current?.id === item.id ? null : current)
+      setCampaigns((current) => current.filter((entry) => entry.id !== item.id))
+    } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
+  }, [busy, post, showToast])
+
+  const visibleContacts = contacts.filter((item) => !contactQuery.trim() || searchMatch(contactQuery, item.name, item.phone, item.jid))
+  const togglePicked = (phone: string) => setPicked((current) => current.includes(phone) ? current.filter((entry) => entry !== phone) : [...current, phone])
+  const targetCount = mode === 'pick' ? picked.length : contacts.length
+
+  return (
+    <div className="tw-layout">
+      <aside className={`tw-sidebar${selected || composing ? ' hidden-mobile' : ''}`}>
+        <div className="tw-toolbar">
+          <div className="tw-search"><Search size={15} /><input placeholder="Campagnes" aria-label="Campagnes" disabled /></div>
+          <button type="button" className="primary-button tw-new" onClick={() => void openCompose()} aria-label="Nouvelle campagne"><Plus size={16} /></button>
+        </div>
+        <div className="tw-conversations">
+          {loaded && campaigns.length === 0 && <p className="terawhats-empty">Aucune campagne.</p>}
+          {campaigns.map((item) => (
+            <div key={item.id} className={`tw-conversation${selected?.id === item.id ? ' active' : ''}`}>
+              <button type="button" className="tw-conversation-main" onClick={() => setSelected(item)}>
+                <span className="tw-avatar"><Radio size={15} /></span>
+                <span className="tw-conversation-copy">
+                  <strong>{item.message ? item.message.slice(0, 40) : 'Campagne'}</strong>
+                  <small>{item.sent}/{item.total} envoyés · {item.failed} échec(s)</small>
+                </span>
+                <span className={`tw-campaign-chip ${campaignTone(item.status)}`}>{campaignLabel(item.status)}</span>
+                <time>{formatTime(item.created_at)}</time>
+              </button>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      <section className={`tw-chat${selected || composing ? '' : ' hide-mobile'}`}>
+        {composing ? (
+          <>
+            <header className="tw-chat-header">
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setComposing(false)}><ArrowLeft size={16} /></button>
+              <div className="tw-chat-id"><strong>Nouvelle campagne</strong><small>{targetCount} destinataire{targetCount > 1 ? 's' : ''}</small></div>
+            </header>
+            <div className="tw-messages">
+              <div className="tw-panel">
+                <textarea className="tw-input" value={text} onChange={(event) => setText(event.target.value)} placeholder="Message promotionnel…" aria-label="Message de la campagne" style={{ minHeight: 100 }} />
+                <div className="tw-panel-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                  <button type="button" className={`secondary-button${mode === 'all' ? ' active' : ''}`} onClick={() => setMode('all')}>Tous les contacts ({contacts.length})</button>
+                  <button type="button" className={`secondary-button${mode === 'pick' ? ' active' : ''}`} onClick={() => setMode('pick')}>Choisir des contacts</button>
+                </div>
+                {mode === 'pick' && (
+                  <>
+                    <div className="tw-search"><Search size={15} /><input value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
+                    <p className="tw-picker-count" role="status">{picked.length} sélectionné{picked.length > 1 ? 's' : ''}</p>
+                    <div className="tw-picker-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                      {loadingContacts && <p className="terawhats-empty">Chargement…</p>}
+                      {visibleContacts.map((item) => (
+                        <button type="button" key={item.phone} className={`tw-picker-item${picked.includes(item.phone) ? ' active' : ''}`} onClick={() => togglePicked(item.phone)}>
+                          <span className="tw-avatar small">{(item.name || item.phone).slice(0, 1).toUpperCase()}</span>
+                          <span><strong>{item.name || `+${item.phone}`}</strong><small>+{item.phone}</small></span>
+                          {picked.includes(item.phone) && <span className="tw-check">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <div className="tw-panel-actions">
+                  <button type="button" className="secondary-button" onClick={() => setComposing(false)}>Annuler</button>
+                  <button type="button" className="primary-button" onClick={() => void launch()} disabled={busy}><Send size={15} /> Lancer la campagne</button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : selected ? (
+          <>
+            <header className="tw-chat-header">
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setSelected(null)}><ArrowLeft size={16} /></button>
+              <div className="tw-chat-id">
+                <strong>Campagne</strong>
+                <small>{campaignLabel(selected.status)}</small>
+              </div>
+            </header>
+            <div className="tw-messages">
+              <div className="tw-panel">
+                <p className="tw-campaign-message">{selected.message || '(message non conserve)'}</p>
+                <div className="tw-campaign-stats">
+                  <span>✓ {selected.sent} réussi{selected.sent > 1 ? 's' : ''}</span>
+                  <span>✗ {selected.failed} échec{selected.failed > 1 ? 's' : ''}</span>
+                  <span>Total {selected.total}</span>
+                </div>
+                <div className="tw-panel-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                  {selected.failed > 0 && (
+                    <button type="button" className="primary-button" onClick={() => void retry(selected)} disabled={busy || ['pending', 'running'].includes(selected.status)}>Relancer les échecs</button>
+                  )}
+                  <button type="button" className="danger-button" onClick={() => setConfirmDelete(selected)} disabled={busy}><Trash2 size={14} /> Supprimer</button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="tw-empty">
+            <Radio size={28} />
+            <p>Sélectionnez une campagne ou lancez-en une nouvelle.</p>
+          </div>
+        )}
+      </section>
+
+      {confirmDelete && (
+        <div className="tw-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Supprimer la campagne">
+          <div className="tw-dialog">
+            <h3>Supprimer la campagne</h3>
+            <p>Cette campagne et son suivi seront retirés de la liste.</p>
+            <div className="tw-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setConfirmDelete(null)}>Annuler</button>
+              <button type="button" className="danger-button" onClick={() => void remove(confirmDelete)} disabled={busy}>Supprimer</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

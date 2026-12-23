@@ -192,6 +192,16 @@ export async function POST(request: NextRequest) {
       const to = Array.isArray(body.to) ? body.to.map(String) : []
       return NextResponse.json(await terawhats.broadcastWhatsApp(guarded.ctx, id, { to, text: String(body.text || '') }))
     }
+    if (action === 'broadcast.delete') {
+      const bid = String(body.broadcastId || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(bid)) return NextResponse.json({ error: 'Campagne invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.deleteBroadcast(guarded.ctx, bid))
+    }
+    if (action === 'broadcast.retry') {
+      const bid = String(body.broadcastId || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(bid)) return NextResponse.json({ error: 'Campagne invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.retryBroadcast(guarded.ctx, bid))
+    }
     if (action === 'conversation.read') {
       const channel = String(body.channel || '')
       const remoteJid = String(body.remote_jid || body.remoteJid || '')

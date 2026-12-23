@@ -122,6 +122,7 @@ export default function HomePage() {
   const [formDraftKey, setFormDraftKey] = useState('plain')
   const [teradocOpen, setTeradocOpen] = useState(false)
   const [terawhatsOpen, setTerawhatsOpen] = useState(false)
+  const [campaignEntry, setCampaignEntry] = useState(false)
   const [terawhatsUnread, setTerawhatsUnread] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -297,7 +298,7 @@ export default function HomePage() {
 
   // Suivi global des envois groupes Terawhats (bannière persistante + toast de fin),
   // visible partout dans l'application même hors de Terawhats.
-  const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; sent: number; total: number; failed: number; status: string; startedAt: number } | null>(null)
+  const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; sent: number; total: number; failed: number; status: string; startedAt: number; finished?: boolean } | null>(null)
   const announcedBroadcasts = useRef<Set<string>>(new Set())
   // Chronomètre affiché dans le bandeau : simple minuterie locale d'une seconde,
   // aucun appel réseau supplémentaire et aucun effet sur l'envoi en cours.
@@ -320,23 +321,14 @@ export default function HomePage() {
         const payload = await response.json()
         const list = Array.isArray(payload?.broadcasts) ? payload.broadcasts : []
         if (cancelled) return
-        const running = list.find((item: { status: string }) => ['pending', 'running'].includes(String(item.status)))
+        const running = list.find((item: { status: string }) => ['pending', 'running', 'paused'].includes(String(item.status)))
         setActiveBroadcast(running ? { id: String(running.id), sent: Number(running.sent || 0), total: Number(running.total || 0), failed: Number(running.failed || 0), status: String(running.status), startedAt: Date.parse(String(running.created_at || '').replace(' ', 'T') + (String(running.created_at || '').includes('Z') ? '' : 'Z')) || Date.now() } : null)
-        // Toast de fin (une seule fois par envoi) même si on est sur un autre service.
+        // Fin d'envoi : on ne notifie plus par un message d'échec persistant — le suivi,
+        // la relance des échecs et la suppression vivent dans l'onglet Campagne de Terawhats.
         for (const item of list) {
           const id = String(item.id || '')
           const terminal = ['completed', 'completed_with_failures', 'cancelled', 'failed'].includes(String(item.status))
-          if (!id || !terminal || announcedBroadcasts.current.has(id)) continue
-          announcedBroadcasts.current.add(id)
-          const failed = Number(item.failed || 0)
-          const sent = Number(item.sent || 0)
-          const total = Number(item.total || 0)
-          setMessageKind(failed > 0 ? 'error' : 'success')
-          const startedAt = Date.parse(String(item.created_at || '').replace(' ', 'T') + (String(item.created_at || '').includes('Z') ? '' : 'Z'))
-          const endedAt = Date.parse(String(item.updated_at || '').replace(' ', 'T') + (String(item.updated_at || '').includes('Z') ? '' : 'Z'))
-          const seconds = Number.isFinite(startedAt) && Number.isFinite(endedAt) ? Math.max(0, Math.round((endedAt - startedAt) / 1000)) : 0
-          const duration = seconds >= 60 ? `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s` : `${seconds} s`
-          setMessage(failed > 0 ? `Envoi groupé : ${sent}/${total} envoyé(s), ${failed} échec(s) en ${duration}.` : `Tous les messages ont été envoyés (${sent || total}/${total || sent}) en ${duration}.`)
+          if (id && terminal) announcedBroadcasts.current.add(id)
         }
       } catch { /* silencieux */ }
     }
@@ -347,6 +339,7 @@ export default function HomePage() {
   }, [initData, activeBroadcast])
 
   const openTerawhatsFromBadge = () => { setTab('services'); setTerawhatsOpen(true); window.localStorage.setItem('terainterface-tab', 'services') }
+  const openCampaigns = () => { setCampaignEntry(true); openTerawhatsFromBadge() }
 
   useEffect(() => {
     if (!initData) return
@@ -552,10 +545,10 @@ export default function HomePage() {
 
   return <main className="app-shell">
     <header className="app-header"><div className="brand-mark brand-logo"><img src="/terainterface-logo.png" alt="Terainterface" /></div><div><h1>Terainterface</h1></div><div className="header-actions">{terawhatsUnread > 0 && <button className="window-action header-unread" type="button" title={`${terawhatsUnread} message${terawhatsUnread > 1 ? 's' : ''} non lu${terawhatsUnread > 1 ? 's' : ''} dans Terawhats`} aria-label="Messages non lus dans Terawhats" onClick={openTerawhatsFromBadge}><MessageCircle size={18} /><span className="unread-dot">{terawhatsUnread > 99 ? '99+' : terawhatsUnread}</span></button>}{desktopTelegram && <button className="window-action" type="button" title={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} aria-label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}</div></header>
-    {activeBroadcast && <button type="button" className={`broadcast-banner${activeBroadcast?.status === 'paused' ? ' paused' : ''}`} onClick={openTerawhatsFromBadge} aria-live="polite"><span className="broadcast-banner-dot" />{activeBroadcast.status === 'paused' ? 'Envoi en pause — session déconnectée, reprise automatique' : 'Envoi groupe en cours'} — {activeBroadcast.sent}/{activeBroadcast.total} envoyés{activeBroadcast.failed > 0 ? ` · ${activeBroadcast.failed} échec(s)` : ''} · {Math.floor(broadcastElapsed / 60)}min {String(broadcastElapsed % 60).padStart(2, '0')}s</button>}
+    {activeBroadcast && <button type="button" className={`broadcast-banner${activeBroadcast?.status === 'paused' ? ' paused' : ''}`} onClick={() => openCampaigns()} aria-live="polite"><span className="broadcast-banner-dot" />{activeBroadcast.status === 'paused' ? 'Envoi en pause — session déconnectée, reprise automatique' : 'Envoi groupe en cours'} — {activeBroadcast.sent}/{activeBroadcast.total} envoyés{activeBroadcast.failed > 0 ? ` · ${activeBroadcast.failed} échec(s)` : ''} · {Math.floor(broadcastElapsed / 60)}min {String(broadcastElapsed % 60).padStart(2, '0')}s</button>}
     <div className="content">
       {tab === 'accueil' && <section className="screen"><h2 className="hero-title">Bienvenue</h2><p className="lead">Gérez vos services depuis un seul espace.</p><div className="home-grid"><HomeCard icon={ShoppingBag} title="Services" text="Découvrir nos solutions et accompagnements." onClick={() => navigate('services')} /><HomeCard icon={MessageCircle} title="Michelle" text="Discuter directement avec notre assistante." onClick={() => { setChatMessages(previous => previous.length ? previous : []); setMichelleOpen(true) }} /></div><div className="info-strip"><span className="strip-icon"><FileText size={18} /></span><span><strong>Des documents professionnels</strong><small>Créez vos devis et factures en quelques secondes.</small></span></div></section>}
-      {tab === 'services' && (terawhatsOpen ? <section className="screen"><TerawhatsWorkspace initData={initData} onClose={() => setTerawhatsOpen(false)} onBackHandlerChange={registerTerawhatsBackHandler} /></section> : teradocOpen ? <section className="screen"><TeradocWorkspace initData={initData} onClose={closeTeradoc} onBackHandlerChange={registerTeradocBackHandler} /></section> : <section className="screen"><h2 className="section-title">Services</h2><p className="lead compact">Découvrez tous les services de Terainterface.</p><div className="service-list">{services.filter(service => !service.documentKind).map(service => { const Icon = service.icon; return <button className="service-card" key={service.label} onClick={() => onServiceClick(service)}><span className="service-icon"><Icon size={20} />{service.label === 'Terawhats' && terawhatsUnread > 0 && <span className="unread-dot">{terawhatsUnread > 99 ? '99+' : terawhatsUnread}</span>}</span><span className="service-copy"><strong>{service.label}</strong><small>{service.description}</small></span><span className="chevron">›</span></button> })}<button className="service-card" onClick={() => navigate('facture')}><span className="service-icon"><FileText size={20} /></span><span className="service-copy"><strong>Teradef</strong><small>Créer et retrouver vos devis et factures générés.</small></span><span className="chevron">›</span></button></div></section>)}
+      {tab === 'services' && (terawhatsOpen ? <section className="screen"><TerawhatsWorkspace initData={initData} onClose={() => { setTerawhatsOpen(false); setCampaignEntry(false) }} openSection={campaignEntry ? 'campaigns' : undefined} onBackHandlerChange={registerTerawhatsBackHandler} /></section> : teradocOpen ? <section className="screen"><TeradocWorkspace initData={initData} onClose={closeTeradoc} onBackHandlerChange={registerTeradocBackHandler} /></section> : <section className="screen"><h2 className="section-title">Services</h2><p className="lead compact">Découvrez tous les services de Terainterface.</p><div className="service-list">{services.filter(service => !service.documentKind).map(service => { const Icon = service.icon; return <button className="service-card" key={service.label} onClick={() => onServiceClick(service)}><span className="service-icon"><Icon size={20} />{service.label === 'Terawhats' && terawhatsUnread > 0 && <span className="unread-dot">{terawhatsUnread > 99 ? '99+' : terawhatsUnread}</span>}</span><span className="service-copy"><strong>{service.label}</strong><small>{service.description}</small></span><span className="chevron">›</span></button> })}<button className="service-card" onClick={() => navigate('facture')}><span className="service-icon"><FileText size={20} /></span><span className="service-copy"><strong>Teradef</strong><small>Créer et retrouver vos devis et factures générés.</small></span><span className="chevron">›</span></button></div></section>)}
       {tab === 'facture' && <section className="screen invoice-screen"><InvoiceCenter initData={initData} staffRole={adminRole} onClose={() => navigate('services')} onBackReady={handler => { invoiceBackRef.current = handler }} archiveRefresh={archiveRefresh} onCreate={(kind = 'facture') => { openCreate(kind) }} onEdit={(kind = 'facture', document) => { openCreate(kind, document || null) }} onCreateFromQuote={openInvoiceFromQuote} /></section>}
       {(tab === 'profil' || tab === 'tarifs') && <AccountScreen accountPage={tab === 'tarifs' ? 'subscriptions' : accountPage} navigateAccount={navigateAccount} profile={profile} setProfile={setProfile} profileMessage={profileMessage} setProfileMessage={setProfileMessage} language={language} updateLanguage={updateLanguage} adminAvailable={adminAvailable} openMichelle={() => { setChatMessages(previous => previous.length ? previous : []); setMichelleOpen(true) }} onSelectPack={pack => { setPaymentPack(pack); setPaymentPhone(profile.phone || ''); setPaymentStatus('') }} onAdmin={() => { const webApp = window.Telegram?.WebApp; if (webApp) openTelegramWindow(webApp); window.location.href = '/adm' }} />}
     </div>

@@ -20,6 +20,7 @@ describe('Terawhats — sous-vues WhatsApp', () => {
     expect(workspace).toContain("label: 'Groupes'")
     expect(workspace).toContain("label: 'Statuts'")
     expect(workspace).toContain("label: 'Canaux'")
+    expect(workspace).toContain("label: 'Campagne'")
     expect(workspace).toContain('className="tw-subtabs"')
   })
 
@@ -28,7 +29,7 @@ describe('Terawhats — sous-vues WhatsApp', () => {
   })
 
   it('les trois sous-vues réutilisent la coque liste + détail existante', () => {
-    for (const name of ['WhatsAppGroups', 'WhatsAppStatuses', 'WhatsAppChannels']) {
+    for (const name of ['WhatsAppGroups', 'WhatsAppStatuses', 'WhatsAppChannels', 'WhatsAppCampaigns']) {
       expect(views).toContain(`export function ${name}`)
     }
     expect((views.match(/className="tw-layout"/g) || []).length).toBeGreaterThanOrEqual(3)
@@ -41,7 +42,7 @@ describe('Terawhats — sous-vues WhatsApp', () => {
   })
 
   it('les actions passent par les actions serveur dédiées', () => {
-    for (const action of ['group.create', 'group.subject', 'group.leave', 'status.post', 'channel.publish']) {
+    for (const action of ['group.create', 'group.subject', 'group.leave', 'status.post', 'channel.publish', 'broadcast', 'broadcast.retry', 'broadcast.delete']) {
       expect(views).toContain(`action: '${action}'`)
     }
   })

@@ -9,14 +9,14 @@ import { NOTIFICATION_DISMISS_MS } from '../../lib/notification-constants'
 import { LONG_PRESS_MS } from '../../lib/gestures'
 import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
-import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels } from './TerawhatsWhatsAppViews'
+import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
   getMiscCache, setMiscCache,
 } from './terawhats-cache'
 
-type Props = { initData: string; onClose: () => void; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
+type Props = { initData: string; onClose: () => void; openSection?: string; onBackHandlerChange?: (handler: (() => boolean) | null) => void }
 
 type Session = { id: string; name?: string; phone_number?: string; status?: string; is_logged_in?: boolean }
 type Bot = { id: string; name?: string; username?: string; bot_id?: string; enabled?: boolean }
@@ -37,6 +37,7 @@ const WHATSAPP_SECTIONS = [
   { id: 'groups', label: 'Groupes' },
   { id: 'statuses', label: 'Statuts' },
   { id: 'channels', label: 'Canaux' },
+  { id: 'campaigns', label: 'Campagne' },
 ] as const
 type WhatsAppSection = typeof WHATSAPP_SECTIONS[number]['id']
 
@@ -155,13 +156,14 @@ function ContactAvatar({ initData, sessionId, jid, label, small }: { initData: s
   )
 }
 
-export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerChange }: Props) {
+export default function TerawhatsWorkspace({ initData, onClose, openSection, onBackHandlerChange }: Props) {
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
   const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string; section?: string }>(initData, 'terawhats')), [initData])
   const scope = React.useMemo(() => cacheScope(initData), [initData])
   const [channel, setChannel] = React.useState<'whatsapp' | 'telegram'>(savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp')
-  const [whatsOption, setWhatsOption] = React.useState<WhatsAppSection>(() => (WHATSAPP_SECTIONS.some((item) => item.id === savedTw?.section) ? savedTw?.section as WhatsAppSection : 'conversations'))
+  const [whatsOption, setWhatsOption] = React.useState<WhatsAppSection>(() => (openSection && WHATSAPP_SECTIONS.some((item) => item.id === openSection) ? openSection as WhatsAppSection : WHATSAPP_SECTIONS.some((item) => item.id === savedTw?.section) ? savedTw?.section as WhatsAppSection : 'conversations'))
+  React.useEffect(() => { if (openSection && WHATSAPP_SECTIONS.some((item) => item.id === openSection)) { setChannel('whatsapp'); setWhatsOption(openSection as WhatsAppSection) } }, [openSection])
   const [conversations, setConversations] = React.useState<Conversation[]>(() => getCachedConversations<Conversation>(scope, savedTw?.channel === 'telegram' ? 'telegram' : 'whatsapp') || [])
   // Miroir du cache par canal : on garde en memoire la liste WhatsApp et la liste Telegram
   // pour rebasculer instantanement entre les onglets sans relire la base.
@@ -826,6 +828,9 @@ export default function TerawhatsWorkspace({ initData, onClose, onBackHandlerCha
       )}
       {channel === 'whatsapp' && whatsOption === 'channels' && (
         <WhatsAppChannels initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} />
+      )}
+      {channel === 'whatsapp' && whatsOption === 'campaigns' && (
+        <WhatsAppCampaigns initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
 
       {!(channel === 'whatsapp' && whatsOption !== 'conversations') && (
