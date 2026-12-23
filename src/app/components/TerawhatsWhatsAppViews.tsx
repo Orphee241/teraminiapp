@@ -627,13 +627,13 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
             <div className="tw-messages">
               <div className="tw-panel">
                 <textarea className="tw-input" value={text} onChange={(event) => setText(event.target.value)} placeholder="Message promotionnel…" aria-label="Message de la campagne" style={{ minHeight: 100 }} />
-                <div className="tw-panel-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-                  <button type="button" className={`secondary-button${mode === 'all' ? ' active' : ''}`} onClick={() => setMode('all')}>Tous les contacts ({contacts.length})</button>
-                  <button type="button" className={`secondary-button${mode === 'pick' ? ' active' : ''}`} onClick={() => setMode('pick')}>Choisir des contacts</button>
+                <div className="tw-campaign-target" role="group" aria-label="Destinataires">
+                  <button type="button" className={mode === 'all' ? 'active' : ''} aria-pressed={mode === 'all'} onClick={() => setMode('all')}>Tous les contacts ({contacts.length})</button>
+                  <button type="button" className={mode === 'pick' ? 'active' : ''} aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Choisir des contacts</button>
                 </div>
                 {mode === 'pick' && (
                   <>
-                    <div className="tw-search"><Search size={15} /><input value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
+                    <div className="tw-search tw-campaign-search"><Search size={14} /><input value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
                     <p className="tw-picker-count" role="status">{picked.length} sélectionné{picked.length > 1 ? 's' : ''}</p>
                     <div className="tw-picker-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
                       {loadingContacts && <p className="terawhats-empty">Chargement…</p>}
@@ -647,7 +647,7 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
                     </div>
                   </>
                 )}
-                <div className="tw-panel-actions">
+                <div className="tw-panel-actions tw-campaign-actions">
                   <button type="button" className="secondary-button" onClick={() => setComposing(false)}>Annuler</button>
                   <button type="button" className="primary-button" onClick={() => void launch()} disabled={busy}><Send size={15} /> Lancer la campagne</button>
                 </div>
@@ -671,9 +671,9 @@ export function WhatsAppCampaigns({ sessionId, api, post, busy, showToast, onBac
                   <span>✗ {selected.failed} échec{selected.failed > 1 ? 's' : ''}</span>
                   <span>Total {selected.total}</span>
                 </div>
-                <div className="tw-panel-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                <div className="tw-panel-actions tw-campaign-actions">
                   {selected.failed > 0 && (
-                    <button type="button" className="primary-button" onClick={() => void retry(selected)} disabled={busy || ['pending', 'running'].includes(selected.status)}>Relancer les échecs</button>
+                    <button type="button" className="secondary-button" onClick={() => void retry(selected)} disabled={busy || ['pending', 'running'].includes(selected.status)}>Relancer les échecs</button>
                   )}
                   <button type="button" className="danger-button" onClick={() => setConfirmDelete(selected)} disabled={busy}><Trash2 size={14} /> Supprimer</button>
                 </div>

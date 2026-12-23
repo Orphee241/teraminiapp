@@ -1158,3 +1158,19 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-campaign-message { margin:0 0 10px; font-size:13px; line-height:1.45; color:#e8ecf3; white-space:pre-wrap; word-break:break-word; }
 .tw-campaign-stats { display:flex; gap:8px; flex-wrap:wrap; font-size:12px; color:#aeb6c4; margin-bottom:10px; }
 .tw-campaign-stats span { padding:5px 9px; border:1px solid var(--line); border-radius:999px; background:#10131b; }
+
+/* Campagnes WhatsApp : boutons alignés sur l'identité de l'app (rayon 5px, mêmes tailles,
+   segment de cible compact, champ de recherche réduit). */
+.tw-campaign-target { display:flex; gap:6px; flex-wrap:wrap; }
+.tw-campaign-target button { flex:1 1 auto; min-height:36px; padding:8px 12px; font-size:12px; font-weight:600; color:#aeb6c4; background:#10131b; border:1px solid var(--line); border-radius:5px; cursor:pointer; white-space:nowrap; }
+.tw-campaign-target button:hover { color:#fff; }
+.tw-campaign-target button.active { color:#fff; background:rgba(212,46,91,.16); border-color:rgba(212,46,91,.65); }
+.tw-campaign-target button:focus-visible { outline:none; border-color:#D42E5B; }
+.tw-campaign-search { height:34px; padding:0 9px; }
+.tw-campaign-search input { height:32px; font-size:12px; }
+.tw-campaign-actions { align-items:center; }
+.tw-campaign-actions .primary-button,
+.tw-campaign-actions .secondary-button,
+.tw-campaign-actions .danger-button { width:auto; margin:0; min-height:38px; padding:9px 14px; font-size:12px; display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.tw-campaign-actions .primary-button { flex:1 1 auto; }
+@media (max-width:520px) { .tw-campaign-actions { display:grid; grid-template-columns:1fr 1fr; } .tw-campaign-actions .primary-button { grid-column:1 / -1; } }
