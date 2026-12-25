@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3'
+import { PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { bucket, s3 } from '../../shared/server/object-storage'
 import { matchesDeclaredMediaType } from '../../../lib/media-validation'
@@ -16,4 +16,13 @@ export async function uploadObject(userId: string, file: File) {
   const key = `teraminiapp/${userId}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`
   await client.send(new PutObjectCommand({ Bucket: targetBucket, Key: key, Body: bytes, ContentType: file.type, Metadata: { owner: userId, application: 'terainterface-miniapp' } }))
   return { key, name: file.name.slice(0, 180).replace(/[^a-zA-Z0-9._-]/g, '-'), type: file.type, size: file.size, url: await getSignedUrl(client, new GetObjectCommand({ Bucket: targetBucket, Key: key }), { expiresIn: 900 }) }
+}
+const ownedKey = (userId: string, key: string) => { const clean = String(key || ''); return clean.startsWith(`teraminiapp/${userId}/`) && !clean.includes('..') && clean.length <= 400 ? clean : '' }
+
+/** URL signée fraîche (5 min) pour un média appartenant à l'utilisateur — la clé objet est seule persistée. */
+export async function openOwnedMedia(userId: string, key: string) {
+  const target = ownedKey(userId, key)
+  const client = s3()
+  if (!target || !client) throw new Error('media_not_found')
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket(), Key: target }), { expiresIn: 300 })
 }
