@@ -35,7 +35,7 @@ async function readImageWithMichelle(request: NextRequest, userId: string, file:
         tenant_id: `telegram:${userId}`,
         user_id: userId,
         message: `Le client vient d’envoyer une image (${file.name}). Regarde-la et réponds brièvement sur ce que tu vois et comment l’aider sur les services Terainterface.`,
-        images: [dataUrl],
+        images: [{ url: dataUrl }],
         conversation_id: conversation.conversation?.id,
         previous_messages: previousMessages,
         context: { screen: 'miniapp_michelle', channel: 'telegram', company_profile: await getProfile(userId).catch(() => null) },

@@ -13,7 +13,7 @@ describe('Michelle chat media (image → vision → texte)', () => {
     expect(mediaRoute).toContain('uploadObject(userId, file)')
     expect(mediaRoute).toContain("request.headers.get('x-conversation-id')")
     expect(mediaRoute).toContain("saveMessage(userId, 'assistant'")
-    expect(mediaRoute).toContain('images: [dataUrl]')
+    expect(mediaRoute).toContain('images: [{ url: dataUrl }]')
     expect(mediaRoute).toContain('data:${file.type};base64,')
     expect(mediaRoute).toContain('MAX_IMAGE_VISION_BYTES')
     expect(mediaRoute).toMatch(/IMAGE_TYPES = new Set\(\['image\/jpeg', 'image\/png', 'image\/webp'\]\)/)
