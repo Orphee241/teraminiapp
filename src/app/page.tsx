@@ -24,6 +24,7 @@ import { COUNTRY_OPTIONS } from '../modules/profiles/country-catalog'
 import { DOCUMENT_PACKS, type DocumentPack } from '../modules/documents/billing-policy'
 import { type StaffRole } from '../modules/administration/permissions'
 import { NOTIFICATION_DISMISS_MS } from '../lib/notification-constants'
+import { LONG_PRESS_MS } from '../lib/gestures'
 import { readNavigationSession, readTeradocSession, saveNavigationSession, saveTeradocSession } from '../lib/teradoc-session'
 
 type Tab = 'accueil' | 'services' | 'facture' | 'profil' | 'tarifs'
@@ -31,7 +32,7 @@ type AccountPage = 'menu' | 'dashboard' | 'settings' | 'profile' | 'subscription
 type NoticeKind = 'error' | 'success'
 type ProfileStatus = 'idle' | 'loading' | 'ready' | 'error'
 type ConversationSummary = { id: string; title: string; status: string; created_at: string; updated_at: string }
-type ConversationMessage = { id?: string; role: 'user' | 'assistant'; text: string; sentAt?: string; attachmentUrl?: string }
+type ConversationMessage = { id?: string; localId?: string; role: 'user' | 'assistant'; text: string; sentAt?: string; attachmentUrl?: string; sending?: boolean; failed?: boolean }
 type StoredMessage = { id: string; role: 'user' | 'assistant'; text: string; sent_at: string; attachment_json?: string | null }
 /** Aperçu durable : la clé objet persistée est relue via /api/media/preview (URL signée régénérée à chaque usage). */
 function attachmentPreview(attachmentJson?: string | null) {
@@ -45,6 +46,25 @@ type DocumentFormValues = { client_name: string; client_phone: string; client_ad
 const PAYMENT_DEADLINE_MS = 30_000
 const LIBREVILLE_TIME_ZONE = 'Africa/Libreville'
 const paymentStatusLabel = (status: string) => { const value = status.toUpperCase(); if (value === 'COMPLETED' || value === 'SUCCESS') return 'Succès'; if (['FAILED', 'FAILURE', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(value)) return 'Échec'; if (['PENDING', 'PROCESSING', 'ACCEPTED'].includes(value)) return 'En cours'; return status }
+/** Aperçu d'image du chat : la route /api/media/preview exige l'en-tête Telegram, qu'une balise img ne peut pas envoyer.
+ *  On récupère donc l'URL signée (redirection suivie) avec l'en-tête d'auth, puis on l'affiche. */
+function ChatAttachment({ src, alt, initData }: { src: string; alt: string; initData: string }) {
+  const [resolved, setResolved] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    if (!src.startsWith('/api/media/preview')) { setResolved(src); setFailed(false); return }
+    setResolved(''); setFailed(false)
+    fetch(src, { headers: initData ? { 'x-telegram-init-data': initData } : {}, cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error('preview'); return response.url })
+      .then(url => { if (!cancelled) setResolved(url) })
+      .catch(() => { if (!cancelled) setFailed(true) })
+    return () => { cancelled = true }
+  }, [src, initData])
+  if (failed) return <span className="chat-attachment-failed" role="status">Aperçu indisponible</span>
+  if (!resolved) return <span className="chat-attachment-loading" aria-label="Chargement de l’aperçu" role="status" />
+  return <img className="chat-attachment-preview" src={resolved} alt={alt} />
+}
 function cleanMichelleText(text: string) { return text.replace(/\*\*/g, '').replace(/\*/g, '') }
 const formatLibreville = (value: Date | string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: LIBREVILLE_TIME_ZONE }).format(typeof value === 'string' ? new Date(value) : value)
 const calendarDay = (value: string | Date) => { const date = typeof value === 'string' ? new Date(value) : value; const parts = new Intl.DateTimeFormat('en-CA', { timeZone: LIBREVILLE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date); return Date.UTC(Number(parts.find(part => part.type === 'year')?.value), Number(parts.find(part => part.type === 'month')?.value) - 1, Number(parts.find(part => part.type === 'day')?.value)) }
@@ -171,7 +191,13 @@ export default function HomePage() {
   const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null)
   const [conversationBusy, setConversationBusy] = useState(false)
-  const [selectedMessage, setSelectedMessage] = useState<string>('')
+  const [messageActions, setMessageActions] = useState<ConversationMessage | null>(null)
+  const [editMessageTarget, setEditMessageTarget] = useState<ConversationMessage | null>(null)
+  const [deleteMessageTarget, setDeleteMessageTarget] = useState<ConversationMessage | null>(null)
+  const [messageActionBusy, setMessageActionBusy] = useState(false)
+  const longPressTimer = useRef<number | null>(null)
+  const longPressStart = useRef<{ x: number; y: number } | null>(null)
+  const longPressFired = useRef(false)
   const [floatingDate, setFloatingDate] = useState('')
   const floatingDateTimer = useRef<number | null>(null)
   const visibleFloatingDate = useRef('')
@@ -511,34 +537,137 @@ export default function HomePage() {
       notify(message, 'error')
     } finally { setPaymentBusy(false) }
   }
-  async function sendToMichelle(event: FormEvent) {
-    event.preventDefault(); const text = chatInput.trim(); if (!text || chatBusy || messageGate.current.busy) return
-    return messageGate.current.run(async () => {
-    setChatInput(''); setChatBusy(true)
+  /** Indicateur « Michelle écrit… » : n'apparaît que pendant l'attente réelle de la réponse de Michelle. */
+  function startTyping() {
     if (typingTimer.current) window.clearTimeout(typingTimer.current)
-    setTypingVisible(false); typingTimer.current = window.setTimeout(() => setTypingVisible(true), 5000)
-    try {
-      const saved = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ text, conversation_id: activeConversationId || undefined }) }); const savedData = await saved.json()
-      if (!saved.ok) throw new Error(savedData.error || 'Le message n’a pas été enregistré.')
-      const conversationId = savedData.conversation_id || activeConversationId || ''
-      setChatMessages(previous => [...previous, { id: savedData.id, role: 'user', text, sentAt: savedData.sent_at }])
-      if (conversationId) { setActiveConversationId(conversationId); setConversations(previous => { const title = savedData.conversation_title || 'Nouvelle conversation'; const existing = previous.some(value => value.id === conversationId); const next = existing ? previous.map(value => value.id === conversationId ? { ...value, title, updated_at: savedData.sent_at } : value) : [{ id: conversationId, title, status: 'active', created_at: savedData.sent_at, updated_at: savedData.sent_at }, ...previous]; return next }) }
-      const response = await fetch('/api/michelle', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData, ...(conversationId ? { 'x-conversation-id': conversationId } : {}) }, body: JSON.stringify({ message: text }) }); const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Michelle est momentanément indisponible.')
-      setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply || 'Je vous écoute.', sentAt: new Date().toISOString() }])
-    } catch (error) { setChatMessages(previous => [...previous, { role: 'assistant', text: error instanceof Error ? error.message : 'Une erreur est survenue.', sentAt: new Date().toISOString() }]) } finally { if (typingTimer.current) { window.clearTimeout(typingTimer.current); typingTimer.current = null } setTypingVisible(false); setChatBusy(false) }
+    setTypingVisible(false)
+    typingTimer.current = window.setTimeout(() => setTypingVisible(true), 5000)
+  }
+  function stopTyping() {
+    if (typingTimer.current) { window.clearTimeout(typingTimer.current); typingTimer.current = null }
+    setTypingVisible(false)
+  }
+  function updateMessage(localId: string, patchValue: Partial<ConversationMessage>) { setChatMessages(previous => previous.map(item => item.localId === localId || item.id === localId ? { ...item, ...patchValue } : item)) }
+  function removeMessage(localId: string) { setChatMessages(previous => previous.filter(item => item.localId !== localId && item.id !== localId)) }
+  function touchConversation(conversationId: string, title: string, sentAt: string) {
+    if (!conversationId) return
+    setActiveConversationId(conversationId)
+    setConversations(previous => {
+      const existing = previous.some(value => value.id === conversationId)
+      return existing
+        ? previous.map(value => value.id === conversationId ? { ...value, title, updated_at: sentAt } : value)
+        : [{ id: conversationId, title, status: 'active', created_at: sentAt, updated_at: sentAt }, ...previous]
     })
   }
 
-  async function copyMessage(text: string) { await navigator.clipboard?.writeText(text); notify('Message copié.') }
+  async function sendToMichelle(event: FormEvent) {
+    event.preventDefault(); const text = chatInput.trim(); if (!text || chatBusy || messageGate.current.busy) return
+    return messageGate.current.run(async () => {
+      const localId = crypto.randomUUID()
+      const now = new Date().toISOString()
+      setChatInput(''); setChatBusy(true)
+      // Le message du client s'affiche IMMÉDIATEMENT dans la conversation (comme WhatsApp), avec une petite attente.
+      setChatMessages(previous => [...previous, { localId, role: 'user', text, sentAt: now, sending: true }])
+      startTyping()
+      try {
+        const saved = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ text, conversation_id: activeConversationId || undefined }) })
+        const savedData = await saved.json()
+        if (!saved.ok) throw new Error(savedData.error || 'Le message n’a pas été enregistré.')
+        const conversationId = savedData.conversation_id || activeConversationId || ''
+        updateMessage(localId, { id: savedData.id, sentAt: savedData.sent_at, sending: false })
+        touchConversation(conversationId, savedData.conversation_title || 'Nouvelle conversation', savedData.sent_at)
+        const response = await fetch('/api/michelle', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData, ...(conversationId ? { 'x-conversation-id': conversationId } : {}) }, body: JSON.stringify({ message: text }) })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Michelle est momentanément indisponible.')
+        stopTyping()
+        setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply || 'Je vous écoute.', sentAt: new Date().toISOString() }])
+      } catch (error) {
+        stopTyping()
+        updateMessage(localId, { sending: false, failed: true })
+        notify(error instanceof Error ? error.message : 'Une erreur est survenue.', 'error')
+      } finally { stopTyping(); setChatBusy(false) }
+    })
+  }
+
+  async function sendMedia(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; if (!file || mediaGate.current.busy) return
+    const isImage = file.type.startsWith('image/')
+    const localPreview = isImage ? URL.createObjectURL(file) : ''
+    event.target.value = ''
+    return mediaGate.current.run(async () => {
+      const localId = crypto.randomUUID()
+      const now = new Date().toISOString()
+      setChatBusy(true)
+      // Le média s'affiche IMMÉDIATEMENT dans la conversation, avec son aperçu local.
+      setChatMessages(previous => [...previous, { localId, role: 'user', text: file.name, sentAt: now, attachmentUrl: localPreview || undefined, sending: true }])
+      if (isImage) startTyping()
+      try {
+        const form = new FormData(); form.append('file', file); form.append('text', file.name)
+        const headers: Record<string, string> = { 'x-telegram-init-data': initData }
+        if (activeConversationId) headers['x-conversation-id'] = activeConversationId
+        const response = await fetch('/api/media', { method: 'POST', headers, body: form })
+        const data = await response.json()
+        if (!response.ok) { removeMessage(localId); stopTyping(); notify(data.error || 'Envoi du média impossible.'); return }
+        const conversationId = data.message?.conversation_id || activeConversationId || ''
+        touchConversation(conversationId, data.message?.conversation_title || 'Nouvelle conversation', data.message.sent_at)
+        updateMessage(localId, { id: data.message.id, sentAt: data.message.sent_at, text: data.message.text || file.name, attachmentUrl: data.media?.key && isImage ? `/api/media/preview?key=${encodeURIComponent(data.media.key)}` : (localPreview || undefined), sending: false })
+        if (data.reply) {
+          stopTyping()
+          setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply, sentAt: new Date().toISOString() }])
+        } else { stopTyping() }
+      } catch { stopTyping(); removeMessage(localId); notify('Envoi du média impossible.') } finally { stopTyping(); setChatBusy(false) }
+    })
+  }
+
+  // Appui long (500 ms) ou clic droit : ouvre la modale native d'actions du message.
+  const cancelLongPress = () => { if (longPressTimer.current) { window.clearTimeout(longPressTimer.current); longPressTimer.current = null }; longPressStart.current = null }
+  const longPressHandlers = (item: ConversationMessage) => ({
+    onTouchStart: (event: React.TouchEvent) => {
+      const touch = event.touches[0]; if (!touch || !item.id || item.sending || item.text === '[Message supprimé]') return
+      longPressFired.current = false
+      cancelLongPress()
+      longPressStart.current = { x: touch.clientX, y: touch.clientY }
+      longPressTimer.current = window.setTimeout(() => { longPressTimer.current = null; longPressFired.current = true; setMessageActions(item) }, LONG_PRESS_MS)
+    },
+    onTouchMove: (event: React.TouchEvent) => {
+      const touch = event.touches[0]; const start = longPressStart.current
+      if (!touch || !start) return
+      if (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10) cancelLongPress()
+    },
+    onTouchEnd: cancelLongPress,
+    onTouchCancel: cancelLongPress,
+    onClickCapture: (event: React.MouseEvent) => { if (longPressFired.current) { event.preventDefault(); event.stopPropagation(); longPressFired.current = false } },
+    onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); if (item.id && !item.sending && item.text !== '[Message supprimé]') setMessageActions(item) },
+  })
+
+  const closeMessageActions = () => setMessageActions(null)
+  function startEditMessage() { const target = messageActions; setMessageActions(null); if (target && target.id && target.role === 'user') setEditMessageTarget(target) }
+  function startDeleteMessage() { const target = messageActions; setMessageActions(null); if (target && target.id) setDeleteMessageTarget(target) }
+  async function submitEditMessage(value: string) {
+    const target = editMessageTarget; if (!target?.id || messageActionBusy) return
+    setMessageActionBusy(true)
+    try {
+      const response = await fetch('/api/conversations', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ id: target.id, text: value }) })
+      if (!response.ok) { const data = await response.json().catch(() => null); notify(data?.error || 'Modification impossible.'); return }
+      updateMessage(target.id || '', { text: value.trim() }); setEditMessageTarget(null)
+    } catch { notify('Modification impossible.') } finally { setMessageActionBusy(false) }
+  }
+  async function confirmDeleteMessage() {
+    const target = deleteMessageTarget; if (!target?.id || messageActionBusy) return
+    setMessageActionBusy(true)
+    try {
+      const response = await fetch(`/api/conversations?id=${encodeURIComponent(target.id)}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } })
+      if (!response.ok) { const data = await response.json().catch(() => null); notify(data?.error || 'Suppression impossible.'); return }
+      updateMessage(target.id || '', { text: '[Message supprimé]', attachmentUrl: undefined }); setDeleteMessageTarget(null)
+    } catch { notify('Suppression impossible.') } finally { setMessageActionBusy(false) }
+  }
+  async function copyMessage(text: string) { await navigator.clipboard?.writeText(text); notify('Message copié.', 'success') }
   function closeConversationOverlays() { setConversationDrawerOpen(false); setConversationMenuId('') }
   async function openConversation(id: string) { const response = await fetch(`/api/conversations?conversation_id=${encodeURIComponent(id)}`, { headers: { 'x-telegram-init-data': initData }, cache: 'no-store' }); const data = await response.json(); if (response.ok) { setActiveConversationId(id); setChatMessages((data.messages || []).map(toConversationMessage)); setConversationDrawerOpen(false) } }
   async function newConversation() { const response = await fetch('/api/conversations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ action: 'create', title: 'Nouvelle conversation' }) }); const data = await response.json(); if (!response.ok || !data?.id) { notify(data?.error || 'Impossible de créer la conversation.'); return } setConversations(previous => [data, ...previous]); setActiveConversationId(data.id); setChatMessages([]); setConversationDrawerOpen(false); setConversationMenuId('') }
   async function conversationAction(action: 'rename' | 'delete', item: ConversationSummary) { setConversationMenuId(''); if (action === 'rename') { setRenameTarget(item) } else { setDeleteTarget(item) } }
   async function submitRename(title: string) { const item = renameTarget; if (!item || conversationBusy) return; setConversationBusy(true); try { const response = await fetch('/api/conversations', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ action: 'rename', id: item.id, title }) }); const data = await response.json(); if (!response.ok) { notify(data?.error || 'Renommage impossible.'); return } setConversations(previous => previous.map(value => value.id === item.id ? { ...value, title: data.title || title.trim() } : value)); setRenameTarget(null) } finally { setConversationBusy(false) } }
   async function confirmDeleteConversation() { const item = deleteTarget; if (!item || conversationBusy) return; setConversationBusy(true); try { const response = await fetch(`/api/conversations?conversation_id=${encodeURIComponent(item.id)}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } }); if (!response.ok) { const data = await response.json().catch(() => null); notify(data?.error || 'Suppression impossible.'); return } setConversations(previous => previous.filter(value => value.id !== item.id)); if (activeConversationId === item.id) { setChatMessages([]); setActiveConversationId('') } setDeleteTarget(null) } finally { setConversationBusy(false) } }
-  async function deleteMessage() { if (!selectedMessage || deleteMessageGate.current.busy) return; return deleteMessageGate.current.run(async () => { const response = await fetch(`/api/conversations?id=${encodeURIComponent(selectedMessage)}`, { method: 'DELETE', headers: { 'x-telegram-init-data': initData } }); if (response.ok) setChatMessages(previous => previous.map(item => item.id === selectedMessage ? { ...item, text: '[Message supprimé]' } : item)); setSelectedMessage('') }) }
-  async function sendMedia(event: React.ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; if (!file || mediaGate.current.busy) return; const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : ''; event.target.value = ''; return mediaGate.current.run(async () => { const isImage = file.type.startsWith('image/'); setChatBusy(true); if (isImage) { if (typingTimer.current) window.clearTimeout(typingTimer.current); setTypingVisible(false); typingTimer.current = window.setTimeout(() => setTypingVisible(true), 5000) } try { const form = new FormData(); form.append('file', file); form.append('text', file.name); const headers: Record<string, string> = { 'x-telegram-init-data': initData }; if (activeConversationId) headers['x-conversation-id'] = activeConversationId; const response = await fetch('/api/media', { method: 'POST', headers, body: form }); const data = await response.json(); if (!response.ok) { notify(data.error || 'Envoi du média impossible.'); return } const conversationId = data.message?.conversation_id || activeConversationId || ''; if (conversationId) { setActiveConversationId(conversationId); const title = data.message?.conversation_title || 'Nouvelle conversation'; setConversations(previous => { const existing = previous.some(value => value.id === conversationId); return existing ? previous.map(value => value.id === conversationId ? { ...value, title, updated_at: data.message.sent_at } : value) : [{ id: conversationId, title, status: 'active', created_at: data.message.sent_at, updated_at: data.message.sent_at }, ...previous] }) } setChatMessages(previous => [...previous, { id: data.message.id, role: 'user', text: file.name, sentAt: data.message.sent_at, attachmentUrl: data.media?.key && isImage ? `/api/media/preview?key=${encodeURIComponent(data.media.key)}` : preview }]); if (data.reply) setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply, sentAt: new Date().toISOString() }]) } catch { notify('Envoi du média impossible.') } finally { if (typingTimer.current) { window.clearTimeout(typingTimer.current); typingTimer.current = null } setTypingVisible(false); setChatBusy(false) } }) }
 
   useEffect(() => { if (!message) return; const timer = window.setTimeout(() => setMessage(''), NOTIFICATION_DISMISS_MS); return () => window.clearTimeout(timer) }, [message])
   useEffect(() => { if (!paymentStatus) return; const timer = window.setTimeout(() => setPaymentStatus(''), NOTIFICATION_DISMISS_MS); return () => window.clearTimeout(timer) }, [paymentStatus])
@@ -561,7 +690,10 @@ export default function HomePage() {
     {message && <div className={`toast notification-surface ${messageKind}`} role="status" aria-live="polite">{message}</div>}
     {packOffer && <div className="pack-offer-backdrop" onMouseDown={() => setPackOffer(null)}><section className="pack-offer-sheet" onMouseDown={event => event.stopPropagation()}><div className="sheet-heading"><div><h2>Choisissez un pack</h2><p className="pack-offer-note">Votre génération gratuite de {packOffer.exhaustedType === 'devis' ? 'devis' : 'facture'} est déjà utilisée aujourd’hui. Choisissez un pack pour continuer à générer vos devis et factures.</p></div><button className="close-button" type="button" onClick={() => setPackOffer(null)} aria-label="Fermer"><X size={20} /></button></div><div className="pack-offer-grid">{packOffer.packs.map(pack => <article className="pack-offer-card" key={pack.code}><strong>{pack.documents}</strong><span>devis ou factures</span><b>{pack.amount.toLocaleString('fr-FR')} {pack.currency}</b><button type="button" onClick={() => { setPaymentPack(pack); setPaymentPhone(profile.phone || ''); setPaymentStatus('') }}>{pack.documents === 1 ? 'Choisir' : 'Acheter'}</button></article>)}</div></section></div>}
     {paymentPack && <div className="pack-offer-backdrop"><section className="pack-offer-sheet payment-sheet"><div className="sheet-heading"><div><h2>Pack de {paymentPack.documents} documents</h2><p className="pack-offer-note">Montant : {paymentPack.amount.toLocaleString('fr-FR')} {paymentPack.currency}. Le paiement sera confirmé avant tout crédit.</p></div><button className="close-button" type="button" disabled={paymentBusy} onClick={() => setPaymentPack(null)} aria-label="Fermer"><X size={20} /></button></div><form onSubmit={beginPackPayment} className="payment-form"><label htmlFor="payment-phone">Numéro Airtel Gabon</label><input id="payment-phone" type="tel" value={paymentPhone} onChange={event => setPaymentPhone(event.target.value)} placeholder="07 xx xx xx" required disabled={paymentBusy} /><button className="primary-button" type="submit" disabled={paymentBusy || !paymentPhone.trim()}>{paymentBusy ? 'Paiement en cours…' : `Payer ${paymentPack.amount.toLocaleString('fr-FR')} ${paymentPack.currency}`}</button>{paymentStatus && <p role="alert" className={`form-message notification-surface ${paymentBusy ? '' : 'error'}`.trim()}>{paymentStatus}</p>}</form></section></div>}
-    {michelleOpen && <div className="chat-backdrop"><ConfirmDialog open={Boolean(deleteTarget)} title="Supprimer la conversation ?" message={deleteTarget ? `La conversation « ${deleteTarget.title} » et tous ses messages seront supprimés définitivement.` : undefined} confirmLabel="Supprimer" cancelLabel="Annuler" danger busy={conversationBusy} onConfirm={confirmDeleteConversation} onCancel={() => { if (!conversationBusy) setDeleteTarget(null) }} /><TextPromptDialog open={Boolean(renameTarget)} title="Renommer la conversation" initialValue={renameTarget?.title || ''} placeholder="Nouveau titre" confirmLabel="Enregistrer" busy={conversationBusy} onConfirm={submitRename} onCancel={() => { if (!conversationBusy) setRenameTarget(null) }} />{conversationDrawerOpen && <><button type="button" className="conversation-scrim" aria-label="Fermer le menu des conversations" onClick={closeConversationOverlays} /><aside className="conversation-drawer" onClick={event => event.stopPropagation()}><div className="conversation-drawer-header"><span>Conversations</span><button type="button" className="conversation-drawer-close" aria-label="Fermer les conversations" onClick={closeConversationOverlays}><X size={18} /></button></div><button type="button" className="drawer-new" onClick={newConversation}><Plus size={16} />Nouvelle conversation</button><div className="drawer-list">{conversations.map(item => <div className={`drawer-conversation ${item.id === activeConversationId ? 'active' : ''}`} key={item.id}><button type="button" className="drawer-conversation-main" onClick={() => openConversation(item.id)}><MessageCircle size={15} /><span>{item.title}</span></button><button type="button" className="drawer-menu-button" aria-label={`Options pour ${item.title}`} onClick={() => setConversationMenuId(conversationMenuId === item.id ? '' : item.id)}><MoreVertical size={16} /></button>{conversationMenuId === item.id && <div className="drawer-context-menu"><button type="button" onClick={() => conversationAction('rename', item)}><Edit3 size={14} />Renommer</button><button type="button" onClick={() => conversationAction('delete', item)}><Trash2 size={14} />Supprimer</button></div>}</div>)}</div></aside></>}<section className="chat-sheet"><div className="chat-header"><button type="button" className="conversation-toggle" aria-label="Afficher les conversations" onClick={() => setConversationDrawerOpen(value => !value)}><Menu size={20} /></button><div><h2>Michelle</h2></div></div><div ref={chatMessagesRef} className="chat-messages" aria-live="polite" onScroll={handleChatScroll}>{floatingDate && <div className="chat-floating-date" role="status"><span>{floatingDate}</span></div>}{chatMessages.map((item, index) => { const dateLabel = messageDateLabel(item.sentAt); return <div className={`chat-message-row ${item.role}`} key={item.id || `${item.role}-${index}`} data-message-date={dateLabel}><div className={`chat-bubble ${item.role}`} onClick={() => item.id && setSelectedMessage(item.id)}>{item.attachmentUrl && <img className="chat-attachment-preview" src={item.attachmentUrl} alt={item.text} />}<span>{cleanMichelleText(item.text).split(/(\[[^\]]+\]\([^)]+\))/g).map((part, partIndex) => { const link = part.match(/^\[([^\]]+)\]\((?:https:\/\/app\.terainterface\.com)?\/api\/documents\/(\d+)\/pdf[^)]*\)$/); if (link) { const rawLabel = link[1].replace(/^\s*📄\s*/, '').trim().toLocaleLowerCase('fr'); const isFacture = /facture/.test(rawLabel); const cleanLabel = isFacture ? 'Voir la facture' : /avoir/.test(rawLabel) ? 'Voir l\'avoir' : /devis/.test(rawLabel) ? 'Voir le devis' : /reçu|recu/.test(rawLabel) ? 'Voir le reçu' : /livraison/.test(rawLabel) ? 'Voir le bon de livraison' : 'Voir le document'; return <button type="button" className="chat-document-link" key={partIndex} onClick={event => { event.stopPropagation(); setMichelleDocumentPreview({ id: link[2], title: cleanLabel }) }}>{cleanLabel}</button> } return <span key={partIndex}>{part}</span> })}</span><time>{item.sentAt ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(new Date(item.sentAt)) : ''}</time>{selectedMessage === item.id && item.role === 'user' && <span className="message-actions"><button type="button" onClick={() => copyMessage(item.text)} aria-label="Copier"><Clipboard size={14} /></button><button type="button" onClick={deleteMessage} aria-label="Supprimer"><Trash2 size={14} /></button></span>}</div></div>})}{typingVisible && <div className="chat-bubble assistant"><span className="typing">Michelle écrit…</span></div>}</div><form noValidate className="chat-composer" onSubmit={sendToMichelle}><button type="button" className="composer-tool" title="Note vocale bientôt disponible" aria-label="Note vocale"><Mic size={18} /></button><button type="button" className="composer-tool" title="Envoyer un média" aria-label="Envoyer un média" onClick={() => fileInputRef.current?.click()}><Paperclip size={18} /></button><input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,audio/ogg,audio/mpeg,audio/mp4,application/pdf" onChange={sendMedia} /><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="Écrire à Michelle…" aria-label="Message à Michelle" /><button type="submit" disabled={chatBusy || !chatInput.trim()} aria-label="Envoyer"><ArrowLeft size={18} /></button></form><p className="chat-note">Les médias et notes vocales seront ajoutés après validation du stockage sécurisé.</p></section></div>}
+    {michelleOpen && <div className="chat-backdrop"><ConfirmDialog open={Boolean(deleteTarget)} title="Supprimer la conversation ?" message={deleteTarget ? `La conversation « ${deleteTarget.title} » et tous ses messages seront supprimés définitivement.` : undefined} confirmLabel="Supprimer" cancelLabel="Annuler" danger busy={conversationBusy} onConfirm={confirmDeleteConversation} onCancel={() => { if (!conversationBusy) setDeleteTarget(null) }} />
+<ConfirmDialog open={Boolean(deleteMessageTarget)} title="Supprimer le message ?" message="Ce message sera remplacé par « Message supprimé » dans la conversation." confirmLabel="Supprimer" cancelLabel="Annuler" danger busy={messageActionBusy} onConfirm={confirmDeleteMessage} onCancel={() => { if (!messageActionBusy) setDeleteMessageTarget(null) }} />
+<TextPromptDialog open={Boolean(editMessageTarget)} title="Modifier le message" initialValue={editMessageTarget?.text || ''} placeholder="Nouveau texte" confirmLabel="Enregistrer" cancelLabel="Annuler" busy={messageActionBusy} onConfirm={submitEditMessage} onCancel={() => { if (!messageActionBusy) setEditMessageTarget(null) }} />
+{messageActions && <div className="app-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeMessageActions() }}><section className="app-dialog message-action-sheet" role="menu" aria-modal="true" aria-label="Actions du message"><div className="app-dialog-actions message-action-list"><button type="button" role="menuitem" className="app-dialog-cancel" onClick={() => { const target = messageActions; setMessageActions(null); void copyMessage(target.text) }}><Clipboard size={16} />Copier</button>{messageActions.role === 'user' && <button type="button" role="menuitem" className="app-dialog-cancel" onClick={startEditMessage}><Edit3 size={16} />Modifier</button>}<button type="button" role="menuitem" className="app-dialog-confirm is-danger" onClick={startDeleteMessage}><Trash2 size={16} />Supprimer</button></div><button type="button" className="app-dialog-cancel message-action-cancel" onClick={closeMessageActions}>Annuler</button></section></div>}<TextPromptDialog open={Boolean(renameTarget)} title="Renommer la conversation" initialValue={renameTarget?.title || ''} placeholder="Nouveau titre" confirmLabel="Enregistrer" busy={conversationBusy} onConfirm={submitRename} onCancel={() => { if (!conversationBusy) setRenameTarget(null) }} />{conversationDrawerOpen && <><button type="button" className="conversation-scrim" aria-label="Fermer le menu des conversations" onClick={closeConversationOverlays} /><aside className="conversation-drawer" onClick={event => event.stopPropagation()}><div className="conversation-drawer-header"><span>Conversations</span><button type="button" className="conversation-drawer-close" aria-label="Fermer les conversations" onClick={closeConversationOverlays}><X size={18} /></button></div><button type="button" className="drawer-new" onClick={newConversation}><Plus size={16} />Nouvelle conversation</button><div className="drawer-list">{conversations.map(item => <div className={`drawer-conversation ${item.id === activeConversationId ? 'active' : ''}`} key={item.id}><button type="button" className="drawer-conversation-main" onClick={() => openConversation(item.id)}><MessageCircle size={15} /><span>{item.title}</span></button><button type="button" className="drawer-menu-button" aria-label={`Options pour ${item.title}`} onClick={() => setConversationMenuId(conversationMenuId === item.id ? '' : item.id)}><MoreVertical size={16} /></button>{conversationMenuId === item.id && <div className="drawer-context-menu"><button type="button" onClick={() => conversationAction('rename', item)}><Edit3 size={14} />Renommer</button><button type="button" onClick={() => conversationAction('delete', item)}><Trash2 size={14} />Supprimer</button></div>}</div>)}</div></aside></>}<section className="chat-sheet"><div className="chat-header"><button type="button" className="conversation-toggle" aria-label="Afficher les conversations" onClick={() => setConversationDrawerOpen(value => !value)}><Menu size={20} /></button><div><h2>Michelle</h2></div></div><div ref={chatMessagesRef} className="chat-messages" aria-live="polite" onScroll={handleChatScroll}>{floatingDate && <div className="chat-floating-date" role="status"><span>{floatingDate}</span></div>}{chatMessages.map((item, index) => { const dateLabel = messageDateLabel(item.sentAt); return <div className={`chat-message-row ${item.role}`} key={item.localId || item.id || `${item.role}-${index}`} data-message-date={dateLabel}><div className={`chat-bubble ${item.role}${item.sending ? ' sending' : ''}${item.failed ? ' failed' : ''}`} {...longPressHandlers(item)}>{item.attachmentUrl && <ChatAttachment src={item.attachmentUrl} alt={item.text} initData={initData} />}<span>{cleanMichelleText(item.text).split(/(\[[^\]]+\]\([^)]+\))/g).map((part, partIndex) => { const link = part.match(/^\[([^\]]+)\]\((?:https:\/\/app\.terainterface\.com)?\/api\/documents\/(\d+)\/pdf[^)]*\)$/); if (link) { const rawLabel = link[1].replace(/^\s*📄\s*/, '').trim().toLocaleLowerCase('fr'); const isFacture = /facture/.test(rawLabel); const cleanLabel = isFacture ? 'Voir la facture' : /avoir/.test(rawLabel) ? 'Voir l\'avoir' : /devis/.test(rawLabel) ? 'Voir le devis' : /reçu|recu/.test(rawLabel) ? 'Voir le reçu' : /livraison/.test(rawLabel) ? 'Voir le bon de livraison' : 'Voir le document'; return <button type="button" className="chat-document-link" key={partIndex} onClick={event => { event.stopPropagation(); setMichelleDocumentPreview({ id: link[2], title: cleanLabel }) }}>{cleanLabel}</button> } return <span key={partIndex}>{part}</span> })}</span><time>{item.sending ? <span className="chat-sending-indicator" aria-label="Envoi en cours" role="status"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="19 13" /></svg></span> : item.sentAt ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(new Date(item.sentAt)) : ''}</time>{item.failed && <span className="chat-failed-indicator" role="status">Non envoyé</span>}</div></div>})}{typingVisible && <div className="chat-bubble assistant"><span className="typing">Michelle écrit…</span></div>}</div><form noValidate className="chat-composer" onSubmit={sendToMichelle}><button type="button" className="composer-tool" title="Note vocale bientôt disponible" aria-label="Note vocale"><Mic size={18} /></button><button type="button" className="composer-tool" title="Envoyer un média" aria-label="Envoyer un média" onClick={() => fileInputRef.current?.click()}><Paperclip size={18} /></button><input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,audio/ogg,audio/mpeg,audio/mp4,application/pdf" onChange={sendMedia} /><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="Écrire à Michelle…" aria-label="Message à Michelle" /><button type="submit" disabled={chatBusy || !chatInput.trim()} aria-label="Envoyer"><ArrowLeft size={18} /></button></form><p className="chat-note">Les médias et notes vocales seront ajoutés après validation du stockage sécurisé.</p></section></div>}
     {formOpen && (() => { const baseValues = documentFormValues(editingDocument || seededDocument); const values = formDraft ? { ...baseValues, ...formDraft } : baseValues; return <div className="sheet-backdrop" onMouseDown={closeForm}><section className="form-sheet" onMouseDown={event => event.stopPropagation()} onInput={(event) => { const form = event.currentTarget.querySelector('form'); if (!form) return; const data = new FormData(form); saveTeradocSession(initData, 'document-form', { documentKind, documentCategory, editingDocument, seededDocument, lineItems, client_name: String(data.get('client_name') || ''), client_phone: String(data.get('client_phone') || ''), client_address: String(data.get('client_address') || ''), client_nif: String(data.get('client_nif') || ''), client_rccm: String(data.get('client_rccm') || ''), designations: data.getAll('designation'), quantities: data.getAll('quantity'), unit_prices: data.getAll('unit_price') }) }}><div className="sheet-heading"><div><h2>{editingDocument ? `Modifier ${documentKind === 'devis' ? 'le devis' : 'la facture'}` : documentKind === 'devis' ? 'Créer un devis' : 'Créer une facture'}</h2></div><button className="close-button" onClick={closeForm} aria-label="Fermer"><X size={20} /></button></div><form noValidate key={formDraftKey} onSubmit={createDocument}><div className="form-grid"><fieldset className="document-category-field"><legend>Type</legend><label><input type="radio" name="service_type" value="prestation" checked={documentCategory === 'prestation'} onChange={() => setDocumentCategory('prestation')} /> Prestation</label><label><input type="radio" name="service_type" value="vente" checked={documentCategory === 'vente'} onChange={() => setDocumentCategory('vente')} /> Vente</label><label><input type="radio" name="service_type" value="prestation_vente" checked={documentCategory === 'prestation_vente'} onChange={() => setDocumentCategory('prestation_vente')} /> Prestation + vente</label></fieldset><Field name="client_name" label="Nom du client" defaultValue={values.client_name} required /><Field name="client_phone" label="Téléphone" type="tel" defaultValue={values.client_phone} required /><Field name="client_address" label="Adresse" defaultValue={values.client_address} required /><Field className="client-tax-field" name="client_nif" label="NIF (facultatif)" defaultValue={values.client_nif} /><Field className="client-tax-field" name="client_rccm" label="RCCM (facultatif)" defaultValue={values.client_rccm} /><div className="document-lines"><div className="document-lines-heading"><strong>Articles et prestations</strong><small>{lineItems.length} ligne{lineItems.length > 1 ? 's' : ''}</small></div>{lineItems.map((item, index) => <div className="document-line" key={index}><div className="document-line-number">{index + 1}</div><Field className="line-designation" name="designation" label="Désignation" defaultValue={item.designation} required /><Field className="line-quantity" name="quantity" label="Quantité" type="number" min="1" defaultValue={item.quantity} required /><Field className="line-unit-price" name="unit_price" label="Prix unitaire (FCFA)" type="number" min="1" defaultValue={item.unit_price} required /><div className="line-actions">{index === lineItems.length - 1 && <button type="button" className="add-line-icon" aria-label="Ajouter une ligne" title="Ajouter une ligne" onClick={() => setLineItems(previous => [...previous, { designation: '', quantity: '1', unit_price: '' }])}><Plus size={18} /></button>}{lineItems.length > 1 && <button type="button" className="remove-line" aria-label={`Supprimer la ligne ${index + 1}`} title="Supprimer cette ligne" onClick={() => setLineItems(previous => previous.filter((_, lineIndex) => lineIndex !== index))}><Trash2 size={16} /></button>}</div></div>)}</div></div><button disabled={busy} className="primary-button" type="submit">{busy ? 'Enregistrement en cours…' : editingDocument ? 'Enregistrer les modifications' : `Créer ${documentKind === 'devis' ? 'le devis' : 'la facture'}`}</button>{message && <p className="form-message notification-surface" role="status">{message}</p>}</form></section></div> })()}
     <nav className="bottom-nav"><NavButton active={tab === 'accueil'} icon={Home} label="Accueil" onClick={() => navigate('accueil')} /><NavButton active={tab === 'services'} icon={ShoppingBag} label="Services" badge={terawhatsUnread} onClick={() => navigate('services')} /><NavButton active={tab === 'tarifs'} icon={WalletCards} label="Tarifs" onClick={() => { setTab('tarifs'); window.localStorage.setItem('terainterface-tab', 'tarifs') }} /><NavButton active={tab === 'profil'} icon={User} label="Mon compte" onClick={() => openAccount()} /></nav>
   {michelleDocumentPreview && <div className="detail-backdrop" onMouseDown={() => setMichelleDocumentPreview(null)}><section className="detail-sheet" onMouseDown={event => event.stopPropagation()}><div className="sheet-heading"><div><h2>{michelleDocumentPreview.title}</h2></div><button className="close-button" onClick={() => setMichelleDocumentPreview(null)} aria-label="Fermer"><X size={20} /></button></div><PdfViewer src={`/api/documents/${michelleDocumentPreview.id}/pdf`} title={michelleDocumentPreview.title} initData={initData} /></section></div>}
