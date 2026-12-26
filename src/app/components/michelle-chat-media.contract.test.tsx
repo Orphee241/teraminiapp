@@ -172,3 +172,31 @@ describe('Notes vocales', () => {
     expect(page).not.toContain('Les médias et notes vocales seront ajoutés')
   })
 })
+
+describe('Note vocale : bulle audio, pas de transcription dans le chat', () => {
+  const page = read('src/app/page.tsx')
+  const route = read('src/app/api/media/voice/route.ts')
+
+  it('le message reste « Note vocale » et la transcription va dans la pièce jointe', () => {
+    expect(route).toContain("saveMessage(userId, 'user', 'Note vocale', voiceAttachment, userConversationId)")
+    expect(route).toContain("kind: 'voice'")
+    expect(route).toContain('duration_seconds: Math.round(duration)')
+    expect(page).not.toContain("text: data.transcript || data.message.text || 'Note vocale'")
+  })
+
+  it('lecteur audio avec lecture, ondes et barre de progression', () => {
+    expect(page).toContain('function VoicePlayer(')
+    expect(page).toContain('className="voice-play"')
+    expect(page).toContain('className="voice-wave"')
+    expect(page).toContain('className="voice-progress"')
+    expect(page).toContain("item.attachmentKind === 'voice'")
+    expect(page).toContain('onTimeUpdate=')
+  })
+
+  it('la correction de transcription passe par DeepSeek-Flash côté Michelle API', () => {
+    const server = read('../michelle-api/src/server.js')
+    expect(server).toContain('refineTranscript')
+    expect(server).toContain('completeWithOpenAI({')
+    expect(server).toContain('transcript: corrected || result.transcript')
+  })
+})

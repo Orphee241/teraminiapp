@@ -1237,3 +1237,12 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .voice-hint { flex:1; font-size:13px; color:#9aa3b1; }
 .voice-preview .voice-audio { flex:1; min-width:0; height:40px; }
 .voice-preview .voice-send { transform:none; }
+
+/* Bulle de note vocale type WhatsApp/Telegram : bouton lecture + ondes + progression */
+.voice-player { display:flex; align-items:center; gap:10px; min-width:200px; max-width:100%; padding:2px 0 4px; }
+.voice-play { display:grid; place-items:center; flex:none; width:36px; height:36px; border:0; border-radius:50%; background:#2b3340; color:#fff; cursor:pointer; }
+.voice-track { position:relative; flex:1; min-width:0; height:28px; cursor:pointer; }
+.voice-wave { position:absolute; inset:0; background-image:repeating-linear-gradient(90deg, rgba(154,163,177,.75) 0 2px, transparent 2px 6px); background-size:6px 100%; background-clip:content-box; padding:4px 0; -webkit-mask-image:linear-gradient(90deg, #000 0 var(--voice-progress,0%), rgba(0,0,0,.32) var(--voice-progress,0%) 100%); mask-image:linear-gradient(90deg, #000 0 var(--voice-progress,0%), rgba(0,0,0,.32) var(--voice-progress,0%) 100%); border-radius:6px; }
+.voice-progress { position:absolute; left:0; bottom:0; height:2px; background:#25d366; border-radius:2px; pointer-events:none; }
+.voice-duration { flex:none; font-family:var(--font-oswald); font-size:12px; color:#9aa3b1; font-variant-numeric:tabular-nums; }
+.voice-player-failed, .voice-player-loading { display:inline-block; padding:10px 0; font-size:13px; color:#9aa3b1; }

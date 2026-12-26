@@ -74,10 +74,12 @@ export async function POST(request: NextRequest) {
     transcript = typeof payload?.transcript === 'string' ? payload.transcript.trim().slice(0, 4000) : ''
   } catch { transcript = '' }
 
-  const label = transcript || (duration ? `Note vocale (${Math.round(duration)} s)` : 'Note vocale')
+  // La bulle reste une note vocale (lecteur audio) : la transcription n'est jamais affichée comme texte,
+  // elle est conservée dans la pièce jointe pour le contexte et la réponse de Michelle.
+  const voiceAttachment = { ...media, kind: 'voice', duration_seconds: Math.round(duration), transcript: transcript || undefined }
   let message: Awaited<ReturnType<typeof saveMessage>>
   try {
-    message = await saveMessage(userId, 'user', label.slice(0, 180), media, userConversationId)
+    message = await saveMessage(userId, 'user', 'Note vocale', voiceAttachment, userConversationId)
   } catch {
     return NextResponse.json({ error: 'Envoi de la note vocale impossible.' }, { status: 503 })
   }
