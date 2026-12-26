@@ -27,8 +27,9 @@ export function formatVoiceTime(totalSeconds: number) {
 }
 
 /**
- * Enregistrement type Telegram : démarre au clic, compte le temps, à l'arrêt propose
- * d'envoyer ou d'annuler. utilise MediaRecorder (opus) et coupe automatiquement à 90 s.
+ * Enregistrement type Telegram : démarre au clic, compte le temps.
+ * Si `onDone` est fourni à `stopAndSend`, l'enregistrement est envoyé directement
+ * (un seul appui sur « Envoyer », comme WhatsApp/Telegram) ; sinon on reçoit un aperçu.
  */
 export function useVoiceRecorder(onRecorded: (draft: VoiceDraft) => void, onError: (message: string) => void) {
   const [recording, setRecording] = useState(false)
@@ -38,6 +39,7 @@ export function useVoiceRecorder(onRecorded: (draft: VoiceDraft) => void, onErro
   const chunksRef = useRef<Blob[]>([])
   const startedAtRef = useRef(0)
   const cancelledRef = useRef(false)
+  const onDoneRef = useRef<((draft: VoiceDraft) => void) | null>(null)
   const timerRef = useRef<number | null>(null)
 
   const cleanup = () => {
@@ -78,10 +80,12 @@ export function useVoiceRecorder(onRecorded: (draft: VoiceDraft) => void, onErro
       cleanup()
       setRecording(false)
       setElapsed(0)
+      const done = onDoneRef.current; onDoneRef.current = null
       if (cancel || !chunks.length) return
       const blob = new Blob(chunks, { type })
       const file = new File([blob], `note-vocale.${format.ext}`, { type })
-      onRecorded({ blob: file, duration, mime: type, url: URL.createObjectURL(file) })
+      const draft: VoiceDraft = { blob: file, duration, mime: type, url: URL.createObjectURL(file) }
+      if (done) done(draft); else onRecorded(draft)
     }
     recorderRef.current = recorder
     startedAtRef.current = Date.now()
@@ -95,5 +99,7 @@ export function useVoiceRecorder(onRecorded: (draft: VoiceDraft) => void, onErro
     }, 200)
   }
 
-  return { recording, elapsed, start, send: () => stopRecorder(false), cancel: () => stopRecorder(true), maxSeconds: MAX_VOICE_SECONDS }
+  /** Arrête l'enregistrement et appelle `onDone(draft)` pour envoyer directement (sinon aperçu). */
+  const send = (onDone?: (draft: VoiceDraft) => void) => { onDoneRef.current = onDone || null; stopRecorder(false) }
+  return { recording, elapsed, start, send, cancel: () => { onDoneRef.current = null; stopRecorder(true) }, maxSeconds: MAX_VOICE_SECONDS }
 }

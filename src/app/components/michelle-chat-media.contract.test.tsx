@@ -200,3 +200,21 @@ describe('Note vocale : bulle audio, pas de transcription dans le chat', () => {
     expect(server).toContain('transcript: corrected || result.transcript')
   })
 })
+
+describe('Note vocale : envoi direct en un seul appui', () => {
+  const page = read('src/app/page.tsx')
+  const recorder = read('src/app/components/voice-recorder.ts')
+
+  it('le bouton Envoyer pendant l’enregistrement lance l’envoi (pas un aperçu)', () => {
+    expect(recorder).toContain('const send = (onDone?: (draft: VoiceDraft) => void) => { onDoneRef.current = onDone || null; stopRecorder(false) }')
+    expect(recorder).toContain('if (done) done(draft); else onRecorded(draft)')
+    expect(page).toContain('const sendRecordingDirectly = () => { if (voice.recording) voice.send(draft => { void sendVoice(draft) }) }')
+    expect(page).toContain('onClick={sendRecordingDirectly}')
+    expect(page).not.toContain('onClick={() => voice.send()}')
+  })
+
+  it('sendVoice accepte un brouillon direct', () => {
+    expect(page).toContain('async function sendVoice(direct?: VoiceDraft)')
+    expect(page).toContain('const draft = direct || voiceDraft')
+  })
+})
