@@ -30,9 +30,18 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(media).toContain('src={url}')
   })
 
+  it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {
+    expect(workspace).toContain('function mediaPreviewLabel(')
+    expect(workspace).toContain('{item.last_message || mediaPreviewLabel(item.last_kind)}')
+    expect(workspace).not.toContain('`[${item.last_kind}]`')
+    expect(workspace).toContain("case 'image': return '📷 Photo'")
+    expect(workspace).toContain("case 'template': return 'Message automatisé'")
+  })
+
   it('stocke les métadonnées média à la réception et les complète sur l’écho d’envoi', () => {
     expect(schema).toContain('media_json TEXT NOT NULL DEFAULT')
     expect(domain).toContain('mediaJson: mediaMeta ? JSON.stringify(mediaMeta) : \'\'')
+    expect(domain).toContain('async function findWaxumMediaMeta(')
     expect(store).toContain('SET media_json = ?, media_mime = CASE WHEN media_mime = \'\'')
     expect(store).toContain('async getMessageById(')
   })

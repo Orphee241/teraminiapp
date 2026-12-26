@@ -47,6 +47,24 @@ const KIND_ICON: Record<string, typeof MessageCircle> = {
   image: ImageIcon, audio: Mic, document: FileText, video: Video, poll: BarChart3, location: MapPin,
 }
 
+/** Aperçu lisible du dernier message quand il n'a pas de texte (média, template, événement). */
+function mediaPreviewLabel(kind: string) {
+  switch (String(kind || '').toLowerCase()) {
+    case 'image': return '📷 Photo'
+    case 'video': return '🎥 Vidéo'
+    case 'audio': return '🎤 Message vocal'
+    case 'document': return '📄 Document'
+    case 'sticker': return 'Sticker'
+    case 'location': return '📍 Position'
+    case 'template': return 'Message automatisé'
+    case 'text': return 'Message vide'
+    case 'revoke': return 'Message supprimé'
+    case 'reaction': return 'Réaction'
+    case 'poll': return 'Sondage'
+    default: return 'Message'
+  }
+}
+
 /** Libellé lisible d'une conversation : nom du contact, sinon numéro sans suffixe technique. */
 function displayName(item: Pick<Conversation, 'title' | 'remote_jid'>) {
   const title = (item.title || '').trim()
@@ -850,7 +868,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                     <ContactAvatar initData={initData} sessionId={sessionId} jid={item.remote_jid} label={name} />
                     <span className="tw-conversation-copy">
                       <strong>{name}</strong>
-                      <small>{item.last_message || `[${item.last_kind}]`}</small>
+                      <small>{item.last_message || mediaPreviewLabel(item.last_kind)}</small>
                     </span>
                     {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
                     <time>{formatDateTime(item.last_at)}</time>
@@ -910,7 +928,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                             {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} />}
                             {item.has_media && item.kind === 'audio' && <TerawhatsAudio messageId={item.id} initData={initData} seconds={item.media_seconds} />}
                             {item.has_media && item.kind === 'document' && <TerawhatsDocument messageId={item.id} initData={initData} name={item.media_name} />}
-                            {item.kind !== 'text' && !item.has_media && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
+                            {item.kind !== 'text' && !item.has_media && <span className="tw-bubble-kind"><Icon size={13} /> {item.media_name ? `${mediaPreviewLabel(item.kind)} · ${item.media_name}` : `${mediaPreviewLabel(item.kind)} (non disponible)`}</span>}
                             {item.body && <span className="tw-bubble-text">{item.body}</span>}
                           </>
                         )}
