@@ -128,3 +128,10 @@ describe('Aperçu plein écran et lisibilité du chat', () => {
     expect(css).toContain('.chat-composer input { font-size:16px; }')
   })
 })
+
+describe('Bouton fermer de l’aperçu plein écran', () => {
+  const css = read('src/app/globals.css')
+  it('reste sous le bouton natif Telegram (marge supplémentaire)', () => {
+    expect(css).toContain('.image-viewer-close { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px);')
+  })
+})
