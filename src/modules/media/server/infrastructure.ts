@@ -8,7 +8,7 @@ export async function uploadObject(userId: string, file: File) {
   const client = s3()
   const targetBucket = bucket()
   if (!client) throw new Error('media_storage_unconfigured')
-  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'application/pdf'])
+  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/wav', 'application/pdf'])
   if (!allowed.has(file.type)) throw new Error('media_type_forbidden')
   if (file.size > 15 * 1024 * 1024) throw new Error('media_too_large')
   const bytes = Buffer.from(await file.arrayBuffer())
