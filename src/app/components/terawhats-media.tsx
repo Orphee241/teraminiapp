@@ -148,7 +148,7 @@ function MediaViewer({ kind, url, name, onClose }: { kind: 'image' | 'video'; ur
     <div className="tw-viewer" role="dialog" aria-modal="true" aria-label={kind === 'video' ? 'Vidéo' : 'Image'} onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className="tw-viewer-top">
         {kind === 'video' && <a className="tw-viewer-btn tw-viewer-download" href={url} download={name || 'video'} aria-label="Télécharger la vidéo" onClick={event => event.stopPropagation()}><Download size={19} /></a>}
-        <button type="button" className="tw-viewer-close" onClick={onClose} aria-label="Fermer"><X size={24} /></button>
+        <button type="button" className="tw-viewer-close" onClick={onClose} aria-label="Fermer"><X size={22} /></button>
       </div>
       {kind === 'image' ? (
         // eslint-disable-next-line @next/next/no-img-element
