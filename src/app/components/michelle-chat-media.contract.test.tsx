@@ -218,3 +218,22 @@ describe('Note vocale : envoi direct en un seul appui', () => {
     expect(page).toContain('const draft = direct || voiceDraft')
   })
 })
+
+describe('Lecture audio des notes vocales', () => {
+  const preview = read('src/app/api/media/preview/route.ts')
+  const page = read('src/app/page.tsx')
+
+  it('le proxy média répond aux requêtes Range (206) pour la lecture et la recherche', () => {
+    expect(preview).toContain("request.headers.get('range')")
+    expect(preview).toContain("'accept-ranges': 'bytes'")
+    expect(preview).toContain('status: 206')
+    expect(preview).toContain('content-range')
+  })
+
+  it('le lecteur gère un webm sans durée (Infinity) et signale les erreurs de lecture', () => {
+    expect(page).toContain('durationchange')
+    expect(page).toContain('Number.isFinite(audio.duration)')
+    expect(page).toContain("'[michelle] audio_play_failed'")
+    expect(page).toContain('const shownTotal = total || duration || 0')
+  })
+})

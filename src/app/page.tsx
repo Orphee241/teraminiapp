@@ -103,17 +103,27 @@ function VoicePlayer({ src, initData, duration, label }: { src: string; initData
   }, [src, initData])
   const toggle = () => {
     const audio = audioRef.current; if (!audio) return
-    if (audio.paused) { void audio.play().catch(() => setFailed(true)) } else { audio.pause() }
+    if (audio.paused) { void audio.play().catch(error => { console.error('[michelle] audio_play_failed', error); setFailed(true) }) } else { audio.pause() }
+  }
+  /** Webm enregistré par MediaRecorder : duration = Infinity tant que le fichier n'est pas indexé.
+   *  On utilise alors la durée connue (métadonnée) pour la barre et la recherche. */
+  const effectiveDuration = () => {
+    const audio = audioRef.current
+    const value = audio && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : total
+    return value && Number.isFinite(value) ? value : 0
   }
   const seek = (event: React.MouseEvent<HTMLDivElement>) => {
-    const audio = audioRef.current; if (!audio || !audio.duration) return
+    const audio = audioRef.current; const limit = effectiveDuration(); if (!audio || !limit) return
     const rect = event.currentTarget.getBoundingClientRect()
-    audio.currentTime = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * audio.duration
+    audio.currentTime = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * limit
   }
+  /** Débloque le badge de durée quand le navigateur met du temps à indexer le webm. */
+  useEffect(() => { const audio = audioRef.current; if (!audio) return; const sync = () => { if (Number.isFinite(audio.duration) && audio.duration > 0) setTotal(audio.duration) }; audio.addEventListener('durationchange', sync); return () => audio.removeEventListener('durationchange', sync) }, [resolved])
   if (failed) return <span className="voice-player-failed" role="status">Note vocale indisponible</span>
   if (!resolved) return <span className="voice-player-loading" aria-label="Chargement de la note vocale" role="status" />
-  const progress = total ? Math.min(100, (current / total) * 100) : 0
-  return <div className="voice-player"><audio ref={audioRef} src={resolved} preload="metadata" onLoadedMetadata={event => { if (event.currentTarget.duration && Number.isFinite(event.currentTarget.duration)) setTotal(event.currentTarget.duration) }} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0) }} /><button type="button" className="voice-play" onClick={toggle} aria-label={playing ? 'Mettre en pause' : 'Lire la note vocale'}>{playing ? <Pause size={18} /> : <Play size={18} />}</button><div className="voice-track" onClick={seek} role="slider" aria-label={label || 'Note vocale'} aria-valuemin={0} aria-valuemax={Math.round(total || 0)} aria-valuenow={Math.round(current)}><span className="voice-wave" aria-hidden="true" style={{ '--voice-progress': `${progress}%` } as React.CSSProperties} /><span className="voice-progress" style={{ width: `${progress}%` }} /></div><span className="voice-duration">{formatVoiceTime(playing || current > 0 ? (total - current) : (total || 0))}</span></div>
+  const shownTotal = total || duration || 0
+  const progress = shownTotal ? Math.min(100, (current / shownTotal) * 100) : 0
+  return <div className="voice-player"><audio ref={audioRef} src={resolved} preload="metadata" onLoadedMetadata={event => { if (event.currentTarget.duration && Number.isFinite(event.currentTarget.duration)) setTotal(event.currentTarget.duration) }} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0) }} /><button type="button" className="voice-play" onClick={toggle} aria-label={playing ? 'Mettre en pause' : 'Lire la note vocale'}>{playing ? <Pause size={18} /> : <Play size={18} />}</button><div className="voice-track" onClick={seek} role="slider" aria-label={label || 'Note vocale'} aria-valuemin={0} aria-valuemax={Math.round(total || 0)} aria-valuenow={Math.round(current)}><span className="voice-wave" aria-hidden="true" style={{ '--voice-progress': `${progress}%` } as React.CSSProperties} /><span className="voice-progress" style={{ width: `${progress}%` }} /></div><span className="voice-duration">{formatVoiceTime(playing || current > 0 ? Math.max(0, shownTotal - current) : shownTotal)}</span></div>
 }
 function cleanMichelleText(text: string) { return text.replace(/\*\*/g, '').replace(/\*/g, '') }
 const formatLibreville = (value: Date | string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: LIBREVILLE_TIME_ZONE }).format(typeof value === 'string' ? new Date(value) : value)
