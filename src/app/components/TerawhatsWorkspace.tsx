@@ -11,7 +11,7 @@ import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
-import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument } from './terawhats-media'
+import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
@@ -798,6 +798,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   const visiblePickerItems = pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value))
 
   return (
+    <TerawhatsMediaViewerHost>
     <div className="tw-shell">
       <div className="tw-header">
         <h2 className="tw-title">Terawhats</h2>
@@ -925,7 +926,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                         ) : (
                           <>
                             {item.has_media && item.kind === 'image' && <TerawhatsImage messageId={item.id} initData={initData} />}
-                            {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} />}
+                            {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} seconds={item.media_seconds} />}
                             {item.has_media && item.kind === 'audio' && <TerawhatsAudio messageId={item.id} initData={initData} seconds={item.media_seconds} />}
                             {item.has_media && item.kind === 'document' && <TerawhatsDocument messageId={item.id} initData={initData} name={item.media_name} />}
                             {item.kind !== 'text' && !item.has_media && <span className="tw-bubble-kind"><Icon size={13} /> {item.media_name ? `${mediaPreviewLabel(item.kind)} · ${item.media_name}` : `${mediaPreviewLabel(item.kind)} (non disponible)`}</span>}
@@ -1099,5 +1100,6 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
 
       {toast && <div className={`toast notification-surface ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}><span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Fermer"><X size={16} /></button></div>}
     </div>
+    </TerawhatsMediaViewerHost>
   )
 }

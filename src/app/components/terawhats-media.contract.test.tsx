@@ -25,9 +25,22 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(workspace).toContain("item.has_media && item.kind === 'image' && <TerawhatsImage")
     expect(workspace).toContain("item.has_media && item.kind === 'video' && <TerawhatsVideo")
     expect(workspace).toContain("item.has_media && item.kind === 'audio' && <TerawhatsAudio")
-    expect(media).toContain('<video className="tw-media-video"')
+    expect(media).toContain('className="tw-video-thumb"')
+    expect(media).toContain('className="tw-video-play"')
     expect(media).toContain('className="tw-audio-player"')
     expect(media).toContain('src={url}')
+  })
+
+  it('image et vidéo s’ouvrent directement en plein écran (fermeture, lecture auto, mute)', () => {
+    expect(media).toContain('function MediaViewer(')
+    expect(media).toContain('className="tw-viewer"')
+    expect(media).toContain('aria-modal="true"')
+    expect(media).toContain("openViewer({ kind: 'image'")
+    expect(media).toContain("openViewer({ kind: 'video'")
+    expect(media).toContain('void video.play()')
+    expect(media).toContain('aria-label="Fermer"')
+    expect(media).toContain('event.key === \'Escape\'')
+    expect(workspace).toContain('<TerawhatsMediaViewerHost>')
   })
 
   it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {
