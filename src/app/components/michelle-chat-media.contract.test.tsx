@@ -135,3 +135,12 @@ describe('Bouton fermer de l’aperçu plein écran', () => {
     expect(css).toContain('.image-viewer-close { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px);')
   })
 })
+
+describe('Pied de bulle du chat', () => {
+  const css = read('src/app/globals.css')
+  it('heure et spinner en flux, séparés du texte de légende', () => {
+    expect(css).toContain('.chat-bubble { display:flex; flex-direction:column; align-items:flex-start; }')
+    expect(css).toContain('.chat-bubble time { position:static; display:inline-flex; align-items:center; gap:5px; margin:4px 0 0;')
+    expect(css).toContain('.chat-bubble > span:first-child { width:100%; padding-bottom:2px; }')
+  })
+})

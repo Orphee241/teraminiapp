@@ -1210,6 +1210,14 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .image-viewer img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; border-radius:6px; box-shadow:0 16px 60px rgba(0,0,0,.6); }
 .image-viewer-close { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px); right:12px; display:grid; place-items:center; width:40px; height:40px; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:50%; background:rgba(20,22,28,.82); cursor:pointer; }
 
+
+/* Pied de bulle en flux : l'heure et le spinner ne se superposent plus au texte */
+.chat-bubble { display:flex; flex-direction:column; align-items:flex-start; }
+.chat-bubble.user { align-items:flex-end; }
+.chat-bubble > span:first-child { width:100%; padding-bottom:2px; }
+.chat-bubble time { position:static; display:inline-flex; align-items:center; gap:5px; margin:4px 0 0; font-size:10px; line-height:1; color:#9aa3b1; }
+.chat-bubble.failed { padding-bottom:22px; }
+
 /* Tailles de lecture alignées sur WhatsApp/Telegram (~15,5px mobile) */
 .chat-bubble { font-size:15.5px; line-height:1.45; }
 .chat-bubble time { font-size:10px; }
