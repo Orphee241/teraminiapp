@@ -47,19 +47,24 @@ const PAYMENT_DEADLINE_MS = 30_000
 const LIBREVILLE_TIME_ZONE = 'Africa/Libreville'
 const paymentStatusLabel = (status: string) => { const value = status.toUpperCase(); if (value === 'COMPLETED' || value === 'SUCCESS') return 'Succès'; if (['FAILED', 'FAILURE', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(value)) return 'Échec'; if (['PENDING', 'PROCESSING', 'ACCEPTED'].includes(value)) return 'En cours'; return status }
 /** Aperçu d'image du chat : la route /api/media/preview exige l'en-tête Telegram, qu'une balise img ne peut pas envoyer.
- *  On récupère donc l'URL signée (redirection suivie) avec l'en-tête d'auth, puis on l'affiche. */
+ *  On récupère l'image en blob via fetch (même origine), puis on l'affiche via une URL objet.
+ *  Le fetch est mis en cache par clé pour ne pas recommencer à chaque rendu / ouverture de Michelle. */
+const chatPreviewCache = new Map<string, string>()
 function ChatAttachment({ src, alt, initData }: { src: string; alt: string; initData: string }) {
-  const [resolved, setResolved] = useState('')
+  const [resolved, setResolved] = useState(() => src.startsWith('/api/media/preview') ? chatPreviewCache.get(src) || '' : src)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    let cancelled = false
     if (!src.startsWith('/api/media/preview')) { setResolved(src); setFailed(false); return }
-    setResolved(''); setFailed(false)
-    fetch(src, { headers: initData ? { 'x-telegram-init-data': initData } : {}, cache: 'no-store' })
-      .then(response => { if (!response.ok) throw new Error('preview'); return response.url })
-      .then(url => { if (!cancelled) setResolved(url) })
+    const cached = chatPreviewCache.get(src)
+    if (cached) { setResolved(cached); setFailed(false); return }
+    let cancelled = false
+    const controller = new AbortController()
+    setFailed(false)
+    fetch(src, { headers: initData ? { 'x-telegram-init-data': initData } : {}, cache: 'no-store', signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error('preview'); return response.blob() })
+      .then(blob => { const url = URL.createObjectURL(blob); chatPreviewCache.set(src, url); if (!cancelled) setResolved(url) })
       .catch(() => { if (!cancelled) setFailed(true) })
-    return () => { cancelled = true }
+    return () => { cancelled = true; controller.abort() }
   }, [src, initData])
   if (failed) return <span className="chat-attachment-failed" role="status">Aperçu indisponible</span>
   if (!resolved) return <span className="chat-attachment-loading" aria-label="Chargement de l’aperçu" role="status" />
@@ -600,21 +605,25 @@ export default function HomePage() {
       setChatBusy(true)
       // Le média s'affiche IMMÉDIATEMENT dans la conversation, avec son aperçu local.
       setChatMessages(previous => [...previous, { localId, role: 'user', text: file.name, sentAt: now, attachmentUrl: localPreview || undefined, sending: true }])
-      if (isImage) startTyping()
       try {
         const form = new FormData(); form.append('file', file); form.append('text', file.name)
         const headers: Record<string, string> = { 'x-telegram-init-data': initData }
         if (activeConversationId) headers['x-conversation-id'] = activeConversationId
         const response = await fetch('/api/media', { method: 'POST', headers, body: form })
         const data = await response.json()
-        if (!response.ok) { removeMessage(localId); stopTyping(); notify(data.error || 'Envoi du média impossible.'); return }
+        if (!response.ok) { removeMessage(localId); notify(data.error || 'Envoi du média impossible.'); return }
         const conversationId = data.message?.conversation_id || activeConversationId || ''
         touchConversation(conversationId, data.message?.conversation_title || 'Nouvelle conversation', data.message.sent_at)
-        updateMessage(localId, { id: data.message.id, sentAt: data.message.sent_at, text: data.message.text || file.name, attachmentUrl: data.media?.key && isImage ? `/api/media/preview?key=${encodeURIComponent(data.media.key)}` : (localPreview || undefined), sending: false })
-        if (data.reply) {
-          stopTyping()
-          setChatMessages(previous => [...previous, { role: 'assistant', text: data.reply, sentAt: new Date().toISOString() }])
-        } else { stopTyping() }
+        // Envoyé : l'image reste affichée (aperçu local), l'attente d'envoi disparaît.
+        updateMessage(localId, { id: data.message.id, sentAt: data.message.sent_at, text: data.message.text || file.name, attachmentUrl: localPreview || undefined, sending: false })
+        if (!isImage) return
+        // Image : Michelle lit l'image maintenant — « Michelle écrit… » n'apparaît que pendant cette attente.
+        startTyping()
+        const image = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '')); reader.onerror = () => reject(new Error('lecture')); reader.readAsDataURL(file) })
+        const vision = await fetch('/api/media/vision', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData }, body: JSON.stringify({ image, name: file.name, conversation_id: conversationId, message_id: data.message.id }) })
+        const visionData = await vision.json().catch(() => ({}))
+        stopTyping()
+        if (visionData?.reply) setChatMessages(previous => [...previous, { role: 'assistant', text: visionData.reply, sentAt: new Date().toISOString() }])
       } catch { stopTyping(); removeMessage(localId); notify('Envoi du média impossible.') } finally { stopTyping(); setChatBusy(false) }
     })
   }

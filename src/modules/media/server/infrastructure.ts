@@ -19,10 +19,13 @@ export async function uploadObject(userId: string, file: File) {
 }
 const ownedKey = (userId: string, key: string) => { const clean = String(key || ''); return clean.startsWith(`teraminiapp/${userId}/`) && !clean.includes('..') && clean.length <= 400 ? clean : '' }
 
-/** URL signée fraîche (5 min) pour un média appartenant à l'utilisateur — la clé objet est seule persistée. */
+/** Télécharge un média appartenant à l'utilisateur et renvoie ses octets (proxy même-origine : B2 n'envoie pas d'en-têtes CORS). */
 export async function openOwnedMedia(userId: string, key: string) {
   const target = ownedKey(userId, key)
   const client = s3()
   if (!target || !client) throw new Error('media_not_found')
-  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket(), Key: target }), { expiresIn: 300 })
+  const object = await client.send(new GetObjectCommand({ Bucket: bucket(), Key: target }))
+  const bytes = await object.Body?.transformToByteArray()
+  if (!bytes || !bytes.length) throw new Error('media_not_found')
+  return { bytes: Buffer.from(bytes), contentType: object.ContentType || 'application/octet-stream', length: object.ContentLength || bytes.length }
 }
