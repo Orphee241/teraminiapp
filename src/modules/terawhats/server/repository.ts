@@ -131,5 +131,26 @@ export const terawhats = {
     const suffix = params.toString()
     return call(ctx, 'GET', `/messages${suffix ? `?${suffix}` : ''}`) as Promise<{ messages: any[] }>
   },
+  messageMedia: async (ctx: TerawhatsContext, id: string, range?: string): Promise<{ status: number; headers: Headers; body: ReadableStream<Uint8Array> | null }> => {
+    const config = baseUrl()
+    if (!config) throw new TerawhatsUnavailable()
+    let response: Response
+    try {
+      response = await fetch(`${config.base}/api/messages/media?id=${encodeURIComponent(id)}`, {
+        headers: {
+          authorization: `Bearer ${config.key}`,
+          'x-terawhats-context': signTerawhatsContext(ctx, config.contextSecret),
+          ...(range ? { range } : {}),
+        },
+        cache: 'no-store', signal: requestTimeout(90_000),
+      })
+    } catch { throw new TerawhatsUnavailable() }
+    if (!response.ok) {
+      let message = 'Média indisponible.'
+      try { const payload = await response.json(); if (typeof payload?.error === 'string') message = payload.error } catch { /* corps non JSON */ }
+      throw new TerawhatsRequestError(response.status, message)
+    }
+    return { status: response.status, headers: response.headers, body: response.body }
+  },
   stats: (ctx: TerawhatsContext) => call(ctx, 'GET', '/stats') as Promise<{ stats: Record<string, number> }>,
 }

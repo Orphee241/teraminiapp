@@ -939,8 +939,8 @@ select, textarea) {
 .tw-row.in { justify-content:flex-start; }
 .tw-bubble { position:relative; width:fit-content; max-width:84%; min-width:66px; display:flex; flex-direction:column; gap:4px; padding:11px 13px; border:0; border-radius:16px 16px 16px 5px; background:#1c222d; color:#e8ecf3; font-family:var(--font-oswald); font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
 .tw-bubble.out { border-radius:16px 16px 5px 16px; background:#a8234a; }
-.tw-bubble-text { display:block; padding-bottom:10px; }
-.tw-bubble footer { position:absolute; right:10px; bottom:5px; display:flex; align-items:center; gap:4px; color:#9aa3b1; font-size:8.5px; line-height:1; margin:0; pointer-events:none; }
+.tw-bubble-text { display:block; }
+.tw-bubble footer { position:static; align-self:flex-end; display:flex; align-items:center; gap:4px; color:#9aa3b1; font-size:9.5px; line-height:1; margin:2px 0 0; pointer-events:none; }
 .tw-bubble footer .tw-ticks { pointer-events:auto; }
 .tw-bubble footer time { letter-spacing:0; }
 .tw-bubble-delete { position:absolute; top:4px; right:4px; border:0; border-radius:50%; background:rgba(0,0,0,.35); color:#cbd2dd; cursor:pointer; padding:3px; display:grid; place-items:center; opacity:0; transition:opacity .15s; }
@@ -1246,3 +1246,17 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .voice-progress { position:absolute; left:0; bottom:0; height:2px; background:#25d366; border-radius:2px; pointer-events:none; }
 .voice-duration { flex:none; font-family:var(--font-oswald); font-size:12px; color:#9aa3b1; font-variant-numeric:tabular-nums; }
 .voice-player-failed, .voice-player-loading { display:inline-block; padding:10px 0; font-size:13px; color:#9aa3b1; }
+
+/* Médias WhatsApp dans les bulles Terawhats : image, vidéo, lecteur audio, document */
+.tw-media-image { display:block; max-width:240px; max-height:320px; width:auto; height:auto; border-radius:10px; object-fit:cover; cursor:zoom-in; }
+.tw-media-video { display:block; max-width:240px; max-height:320px; border-radius:10px; background:#000; }
+.tw-media-loading { display:inline-block; width:180px; height:120px; border-radius:10px; background:linear-gradient(90deg, rgba(154,163,177,.18) 25%, rgba(154,163,177,.32) 50%, rgba(154,163,177,.18) 75%); background-size:200% 100%; animation:tw-media-shop 1.2s linear infinite; }
+@keyframes tw-media-shop { 0% { background-position:100% 0 } 100% { background-position:-100% 0 } }
+.tw-media-failed { display:inline-block; padding:8px 0; font-size:12px; color:#9aa3b1; }
+.tw-media-document { display:inline-flex; align-items:center; gap:6px; color:#e8ecf3; text-decoration:underline; font-size:13px; }
+.tw-audio-player { display:flex; align-items:center; gap:9px; min-width:190px; max-width:100%; padding:2px 0; }
+.tw-audio-play { display:grid; place-items:center; flex:none; width:32px; height:32px; border:0; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; cursor:pointer; }
+.tw-bubble.out .tw-audio-play { background:rgba(255,255,255,.22); }
+.tw-audio-track { position:relative; flex:1; min-width:0; height:4px; border-radius:4px; background:rgba(154,163,177,.35); cursor:pointer; }
+.tw-audio-progress { position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:#25d366; pointer-events:none; }
+.tw-audio-time { flex:none; font-size:11px; color:#9aa3b1; font-variant-numeric:tabular-nums; }

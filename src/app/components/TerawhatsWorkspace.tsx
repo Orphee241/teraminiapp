@@ -11,6 +11,7 @@ import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
+import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
@@ -22,7 +23,7 @@ type Props = { initData: string; onClose: () => void; openSection?: string; onBa
 type Session = { id: string; name?: string; phone_number?: string; status?: string; is_logged_in?: boolean }
 type Bot = { id: string; name?: string; username?: string; bot_id?: string; enabled?: boolean }
 type Conversation = { remote_jid: string; channel: string; title: string; last_message: string; last_kind: string; last_direction: string; last_at: string; message_count: number; unread?: number }
-type Message = { id: string; message_id?: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; sender_name: string; status: string; edited?: boolean; created_at: string }
+type Message = { id: string; message_id?: string; channel: string; direction: string; remote_jid: string; kind: string; body: string; media_name: string; media_mime: string; has_media?: boolean; media_seconds?: number; sender_name: string; status: string; edited?: boolean; created_at: string }
 type Contact = { jid: string; phone: string; name: string }
 type Group = { jid?: string; id?: string; subject?: string; name?: string }
 type Toast = { message: string; kind: 'success' | 'error' }
@@ -59,11 +60,21 @@ function displayName(item: Pick<Conversation, 'title' | 'remote_jid'>) {
   return digits ? `+${digits}` : 'Numéro inconnu'
 }
 
+/** Heure seule (liste de conversations) : la date figure dans la colonne à part. */
 function formatTime(value: string) {
   if (!value) return ''
   const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z')
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+/** Date + heure d'un message, comme WhatsApp : « 26/12/2026 14:32 » (aujourd'hui garde le format complet
+ *  pour que l'utilisateur sache toujours quand le message a été envoyé). */
+function formatDateTime(value: string) {
+  if (!value) return ''
+  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z')
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date).replace(',', '')
 }
 
 /** Dernière connexion : "il y a X min" puis "1 jour", "3 jours", "une semaine", et date au-delà. */
@@ -842,7 +853,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                       <small>{item.last_message || `[${item.last_kind}]`}</small>
                     </span>
                     {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
-                    <time>{formatTime(item.last_at)}</time>
+                    <time>{formatDateTime(item.last_at)}</time>
                   </button>
                   <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>
                   {menuId === `${item.channel}:${item.remote_jid}` && (
@@ -895,11 +906,15 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                           </button>
                         ) : (
                           <>
-                            {item.kind !== 'text' && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
+                            {item.has_media && item.kind === 'image' && <TerawhatsImage messageId={item.id} initData={initData} />}
+                            {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} />}
+                            {item.has_media && item.kind === 'audio' && <TerawhatsAudio messageId={item.id} initData={initData} seconds={item.media_seconds} />}
+                            {item.has_media && item.kind === 'document' && <TerawhatsDocument messageId={item.id} initData={initData} name={item.media_name} />}
+                            {item.kind !== 'text' && !item.has_media && <span className="tw-bubble-kind"><Icon size={13} /> {item.kind}{item.media_name ? ` · ${item.media_name}` : ''}</span>}
                             {item.body && <span className="tw-bubble-text">{item.body}</span>}
                           </>
                         )}
-                        <footer><time>{formatTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}</footer>
+                        <footer><time>{formatDateTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}</footer>
                         <button type="button" className="tw-bubble-delete" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button>
                       </div>
                     </div>
