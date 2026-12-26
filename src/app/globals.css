@@ -1202,3 +1202,18 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-campaign-recipient-copy small { font-size:11px; color:var(--muted); }
 .tw-campaign-recipient-msg { margin:2px 0 0; font-size:11.5px; color:#aeb6c4; line-height:1.35; word-break:break-word; }
 .tw-campaign-recipient-error { font-size:11px; color:#ffb3b3; font-style:normal; word-break:break-word; }
+
+/* Aperçu plein écran des images du chat Michelle */
+.chat-attachment-button { display:block; width:100%; padding:0; border:0; background:transparent; cursor:zoom-in; text-align:left; }
+.chat-attachment-button .chat-attachment-preview { margin-bottom:8px; }
+.image-viewer { position:fixed; inset:0; z-index:4000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.94); }
+.image-viewer img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; border-radius:6px; box-shadow:0 16px 60px rgba(0,0,0,.6); }
+.image-viewer-close { position:absolute; top:calc(12px + var(--telegram-top-inset)); right:12px; display:grid; place-items:center; width:40px; height:40px; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:50%; background:rgba(20,22,28,.82); cursor:pointer; }
+
+/* Tailles de lecture alignées sur WhatsApp/Telegram (~15,5px mobile) */
+.chat-bubble { font-size:15.5px; line-height:1.45; }
+.chat-bubble time { font-size:10px; }
+.chat-composer input { font-size:16px; }
+.chat-note { font-size:12px; }
+.chat-document-link { font-size:13.5px; }
+.typing { font-size:15px; }

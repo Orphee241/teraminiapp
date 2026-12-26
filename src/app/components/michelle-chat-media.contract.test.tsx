@@ -46,7 +46,7 @@ describe('Michelle chat media (image → vision → texte)', () => {
     expect(previewRoute).not.toContain('NextResponse.redirect')
     expect(previewRoute).toContain("'content-type': media.contentType")
     expect(previewRoute).toContain('media.bytes')
-    expect(page).toContain('<ChatAttachment src={item.attachmentUrl} alt={item.text} initData={initData} />')
+    expect(page).toContain('<ChatAttachment src={item.attachmentUrl} alt={item.text} initData={initData} onOpen={url => setImageViewer({ url, alt: item.text })} />')
     expect(css).toContain('.chat-attachment-loading')
     expect(css).toContain('.chat-attachment-failed')
   })
@@ -107,5 +107,24 @@ describe('Suppression définitive d’un message', () => {
 
   it('retire la bulle immédiatement côté interface', () => {
     expect(page).toContain("removeMessage(target.id || ''); setDeleteMessageTarget(null)")
+  })
+})
+
+describe('Aperçu plein écran et lisibilité du chat', () => {
+  const page = read('src/app/page.tsx')
+  const css = read('src/app/globals.css')
+
+  it('un clic sur une image l’ouvre en plein écran, Échap ou clic extérieur ferme', () => {
+    expect(page).toContain('function ImageViewer')
+    expect(page).toContain('onOpen={url => setImageViewer({ url, alt: item.text })}')
+    expect(page).toContain("if (event.key === 'Escape') onClose()")
+    expect(page).toContain('image-viewer')
+    expect(css).toContain('.image-viewer')
+    expect(css).toContain('.image-viewer img')
+  })
+
+  it('tailles de lecture alignées sur WhatsApp/Telegram', () => {
+    expect(css).toContain('.chat-bubble { font-size:15.5px;')
+    expect(css).toContain('.chat-composer input { font-size:16px; }')
   })
 })
