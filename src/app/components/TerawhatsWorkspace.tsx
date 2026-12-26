@@ -11,7 +11,7 @@ import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
-import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost } from './terawhats-media'
+import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, preloadTerawhatsMedia } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
@@ -198,6 +198,10 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInput = React.useRef<HTMLInputElement | null>(null)
   const messagesRef = React.useRef<HTMLDivElement | null>(null)
+  // Défilement des messages : on revient exactement là où l'utilisateur était (position par
+  // conversation), on ne saute vers le bas que s'il était déjà en bas comme WhatsApp.
+  const scrollState = React.useRef<{ key: string; top: number; atBottom: boolean; saved: boolean }>({ key: '', top: 0, atBottom: true, saved: true })
+  const lastThreadKey = React.useRef('')
 
   const connectedSessions = React.useMemo(() => sessions.filter((item) => item.is_logged_in || item.status === 'logged_in' || item.status === 'connected'), [sessions])
   const noWhatsApp = connectedSessions.length === 0
@@ -319,20 +323,33 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   const refreshPresenceRef = React.useRef<(() => Promise<void>) | null>(null)
 
   const openConversation = React.useCallback(async (item: Conversation) => {
+    // Mémorise la position de lecture de la conversation quittée (retour = même endroit exact).
+    const leaving = messagesRef.current
+    if (leaving && active && (active.channel !== item.channel || active.remote_jid !== item.remote_jid)) {
+      const leavingKey = `${active.channel}:${active.remote_jid}`
+      scrollState.current = { key: leavingKey, top: leaving.scrollTop, atBottom: leaving.scrollHeight - leaving.scrollTop - leaving.clientHeight < 60, saved: true }
+    }
     setActive(item)
     activeByChannel.current[item.channel === 'telegram' ? 'telegram' : 'whatsapp'] = item
     const target = targetOf(item)
     setSelectedTargets(target ? [target] : [])
     // Cache memoire : la conversation deja chargee s'affiche immediatement, sans relire la base.
     const cachedThread = getCachedThread<Message>(scope, item.channel, item.remote_jid)
+    const preload = (list: Message[]) => {
+      // Précharge en arrière-plan : les médias s'affichent instantanément et restent en cache.
+      const mediaIds = list.filter((entry) => entry.has_media).map((entry) => entry.id)
+      if (mediaIds.length) void preloadTerawhatsMedia(mediaIds, initData)
+    }
     if (cachedThread) {
       setMessages(cachedThread)
+      preload(cachedThread)
     } else {
       try {
         const data = await api('thread', { channel: item.channel, remote_jid: item.remote_jid })
         const list = Array.isArray(data?.messages) ? (data.messages as Message[]) : []
         setCachedThread(scope, item.channel, item.remote_jid, list)
         setMessages(list)
+        preload(list)
       } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Messages indisponibles.', 'error') }
     }
     // Ouverture = lecture : le badge de non-lus disparaît (côté serveur aussi).
@@ -340,7 +357,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
     setConversations(clearUnread)
     updateCachedConversations<Conversation>(scope, item.channel === 'telegram' ? 'telegram' : 'whatsapp', clearUnread)
     if ((item.unread || 0) > 0) { try { await post({ action: 'conversation.read', channel: item.channel, remote_jid: item.remote_jid }) } catch { /* best effort */ } }
-  }, [api, post, scope, showToast])
+  }, [active, api, initData, post, scope, showToast])
   // Rechargement Telegram : on rouvre la conversation qui était ouverte.
   const restoreRef = React.useRef(false)
   React.useEffect(() => {
@@ -496,7 +513,44 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
     void refreshPresenceRef.current?.()
   }, [active, api, channel, initData, scope, sessionId, showToast])
 
-  React.useEffect(() => { const node = messagesRef.current; if (node) node.scrollTop = node.scrollHeight }, [messages, active])
+  // Sortie et retour dans l'écran (ou fermeture de la visionneuse) : on remet la position exacte.
+  React.useLayoutEffect(() => {
+    const node = messagesRef.current
+    if (!node || !active) return
+    const key = `${active.channel}:${active.remote_jid}`
+    if (scrollState.current.key === key && scrollState.current.saved) node.scrollTop = scrollState.current.top
+  })
+
+  React.useEffect(() => {
+    const node = messagesRef.current
+    if (!node) return
+    const key = active ? `${active.channel}:${active.remote_jid}` : ''
+    if (key !== lastThreadKey.current) {
+      // Nouvelle conversation : on restaure la position mémorisée, sinon on arrive en bas.
+      lastThreadKey.current = key
+      if (scrollState.current.key === key && scrollState.current.saved) {
+        node.scrollTop = scrollState.current.top
+      } else {
+        node.scrollTop = node.scrollHeight
+        scrollState.current = { key, top: node.scrollHeight, atBottom: true, saved: true }
+      }
+      return
+    }
+    // Même conversation : les messages ont changé. Si l'utilisateur était en bas, on suit le
+    // flux ; s'il lisait en haut, on ne bouge pas d'un pixel (pas de remontée intempestive).
+    if (scrollState.current.atBottom) {
+      const stick = () => { node.scrollTop = node.scrollHeight; scrollState.current.top = node.scrollHeight; scrollState.current.atBottom = true }
+      stick()
+      window.requestAnimationFrame(stick)
+    }
+  }, [messages, active])
+
+  const onMessagesScroll = React.useCallback(() => {
+    const node = messagesRef.current
+    if (!node || !active) return
+    const key = `${active.channel}:${active.remote_jid}`
+    scrollState.current = { key, top: node.scrollTop, atBottom: node.scrollHeight - node.scrollTop - node.clientHeight < 60, saved: true }
+  }, [active])
 
   const loadContacts = React.useCallback(async () => {
     if (channel !== 'whatsapp' || !sessionId) return
@@ -912,7 +966,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                   </div>
                 </div>
               )}
-              <div className="tw-messages" ref={messagesRef}>
+              <div className="tw-messages" ref={messagesRef} onScroll={onMessagesScroll}>
                 {messages.map((item) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (

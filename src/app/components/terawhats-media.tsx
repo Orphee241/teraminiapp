@@ -3,45 +3,108 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Download, X, Volume2, VolumeX } from 'lucide-react'
 
-/** Cache module des médias WhatsApp déjà chargés (blob URL) — évite de re-télécharger à chaque rendu. */
+/* ── Cache des médias WhatsApp ───────────────────────────────────────────────────────────────
+ * Un média est téléchargé une seule fois puis réutilisé partout :
+ *  - mémoire (Map de blob URL) pour la session en cours : zéro latence ;
+ *  - Cache Storage (Cache API) pour survivre aux changements de page et au rechargement :
+ *    un média déjà vu s'affiche immédiatement, sans redemander au serveur. */
+
+const MEDIA_CACHE_NAME = 'terawhats-media-v1'
 const mediaBlobCache = new Map<string, string>()
 export function resetTerawhatsMediaCache() { mediaBlobCache.clear() }
+
+function mediaCacheKey(messageId: string) { return `/terawhats-media-cache/${encodeURIComponent(messageId)}` }
+
+async function openMediaCache(): Promise<Cache | null> {
+  try {
+    if (typeof caches === 'undefined') return null
+    return await caches.open(MEDIA_CACHE_NAME)
+  } catch { return null }
+}
+
+/** Met le blob en cache mémoire et renvoie la blob URL correspondante. */
+function attachBlobToMemory(messageId: string, blob: Blob) {
+  const existing = mediaBlobCache.get(messageId)
+  if (existing) return existing
+  const blobUrl = URL.createObjectURL(blob)
+  mediaBlobCache.set(messageId, blobUrl)
+  return blobUrl
+}
+
+/** Télécharge un média une seule fois : cache mémoire → Cache Storage → réseau (puis stockage). */
+async function loadMediaBlob(messageId: string, initData: string, signal?: AbortSignal): Promise<Blob> {
+  const cachedUrl = mediaBlobCache.get(messageId)
+  if (cachedUrl) {
+    try { return await (await fetch(cachedUrl, { signal })).blob() } catch { /* blob révoqué : recharger */ }
+  }
+  const cache = await openMediaCache()
+  const key = mediaCacheKey(messageId)
+  if (cache) {
+    const hit = await cache.match(key).catch(() => undefined)
+    if (hit) { const blob = await hit.blob(); attachBlobToMemory(messageId, blob); return blob }
+  }
+  const response = await fetch(`/api/services/terawhats/media?id=${encodeURIComponent(messageId)}`, {
+    headers: initData ? { 'x-telegram-init-data': initData } : {},
+    cache: 'no-store', signal,
+  })
+  if (!response.ok) throw new Error('media')
+  const blob = await response.blob()
+  attachBlobToMemory(messageId, blob)
+  if (cache) await cache.put(key, new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } })).catch(() => undefined)
+  return blob
+}
+
+/** Précharge en arrière-plan les médias d'une conversation (3 à la fois) : chacun est téléchargé
+ *  une seule fois puis servi instantanément depuis le cache, même après avoir quitté l'écran. */
+export async function preloadTerawhatsMedia(messageIds: string[], initData: string, concurrency = 3) {
+  const pending = Array.from(new Set(messageIds.filter((id) => id && !mediaBlobCache.has(id))))
+  if (pending.length === 0) return
+  const cache = await openMediaCache()
+  let index = 0
+  const worker = async () => {
+    while (index < pending.length) {
+      const id = pending[index++]
+      if (mediaBlobCache.has(id)) continue
+      try {
+        if (cache) {
+          const hit = await cache.match(mediaCacheKey(id)).catch(() => undefined)
+          if (hit) { attachBlobToMemory(id, await hit.blob()); continue }
+        }
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 60_000)
+        try { await loadMediaBlob(id, initData, controller.signal) } finally { clearTimeout(timer) }
+      } catch { /* média indisponible : nouvelle tentative à l'ouverture */ }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, () => worker()))
+}
+
+/** Charge un média depuis le cache et renvoie une blob URL stable. */
+function useTerawhatsMedia(messageId: string, initData: string) {
+  const [url, setUrl] = useState(() => mediaBlobCache.get(messageId) || '')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const cached = mediaBlobCache.get(messageId)
+    if (cached) { setUrl(cached); setFailed(false); return }
+    let cancelled = false
+    const controller = new AbortController()
+    loadMediaBlob(messageId, initData, controller.signal)
+      .then(blob => { if (!cancelled) { setUrl(attachBlobToMemory(messageId, blob)); setFailed(false) } })
+      .catch(() => { if (!cancelled) setFailed(true) })
+    return () => { cancelled = true; controller.abort() }
+  }, [messageId, initData])
+  return { url, failed }
+}
 
 function formatSeconds(seconds: number) {
   const safe = Math.max(0, Math.floor(seconds || 0))
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
 }
 
-/** Charge un média via fetch authentifié (x-telegram-init-data) et renvoie une blob URL. */
-function useTerawhatsMedia(messageId: string, initData: string) {
-  const key = `${messageId}`
-  const [url, setUrl] = useState(() => mediaBlobCache.get(key) || '')
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const cached = mediaBlobCache.get(key)
-    if (cached) { setUrl(cached); return }
-    let cancelled = false
-    const controller = new AbortController()
-    fetch(`/api/services/terawhats/media?id=${encodeURIComponent(messageId)}`, {
-      headers: initData ? { 'x-telegram-init-data': initData } : {},
-      cache: 'no-store', signal: controller.signal,
-    })
-      .then(response => { if (!response.ok) throw new Error('media'); return response.blob() })
-      .then(blob => {
-        const blobUrl = URL.createObjectURL(blob)
-        mediaBlobCache.set(key, blobUrl)
-        if (!cancelled) setUrl(blobUrl)
-      })
-      .catch(() => { if (!cancelled) setFailed(true) })
-    return () => { cancelled = true; controller.abort() }
-  }, [key, initData])
-  return { url, failed }
-}
-
 /* ── Visionneuse plein écran (image ou vidéo), façon WhatsApp ─────────────────────────────── */
 
-/** Plein écran média : fond noir, image centrée (tap pour masquer les contrôles), vidéo avec
- *  lecture automatique, barre de progression, muet, téléchargement et fermeture. */
+/** Plein écran média : fond noir, image centrée, vidéo avec lecture automatique, barre de
+ *  progression et son ; la croix en haut à droite indique clairement comment fermer. */
 function MediaViewer({ kind, url, name, onClose }: { kind: 'image' | 'video'; url: string; name?: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -84,7 +147,8 @@ function MediaViewer({ kind, url, name, onClose }: { kind: 'image' | 'video'; ur
   return (
     <div className="tw-viewer" role="dialog" aria-modal="true" aria-label={kind === 'video' ? 'Vidéo' : 'Image'} onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className="tw-viewer-top">
-        <button type="button" className="tw-viewer-btn" onClick={onClose} aria-label="Fermer"><X size={22} /></button>
+        {kind === 'video' && <a className="tw-viewer-btn tw-viewer-download" href={url} download={name || 'video'} aria-label="Télécharger la vidéo" onClick={event => event.stopPropagation()}><Download size={19} /></a>}
+        <button type="button" className="tw-viewer-close" onClick={onClose} aria-label="Fermer"><X size={24} /></button>
       </div>
       {kind === 'image' ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -134,7 +198,7 @@ export function TerawhatsImage({ messageId, initData }: { messageId: string; ini
   if (!url) return <span className="tw-media-loading" aria-label="Chargement de l’image" role="status" />
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className="tw-media-image" src={url} alt="Image WhatsApp" loading="lazy" onClick={event => { event.stopPropagation(); openViewer({ kind: 'image', url, name: 'Image WhatsApp' }) }} />
+    <img className="tw-media-image" src={url} alt="Image WhatsApp" onClick={event => { event.stopPropagation(); openViewer({ kind: 'image', url, name: 'Image WhatsApp' }) }} />
   )
 }
 

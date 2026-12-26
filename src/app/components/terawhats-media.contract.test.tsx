@@ -13,6 +13,7 @@ describe('Terawhats — dates et médias WhatsApp', () => {
   const server = read('../terawhats/src/server.js')
   const store = read('../terawhats/src/store.js')
   const schema = read('../terawhats/src/schema.sql')
+  const css = read('src/app/globals.css')
 
   it('affiche la date avec l’heure des messages et des conversations', () => {
     expect(workspace).toContain('function formatDateTime(')
@@ -41,6 +42,24 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(media).toContain('aria-label="Fermer"')
     expect(media).toContain('event.key === \'Escape\'')
     expect(workspace).toContain('<TerawhatsMediaViewerHost>')
+    expect(media).toContain('className="tw-viewer-close"')
+    expect(css).toContain('.tw-viewer-close')
+  })
+
+  it('police des messages 15,5 px comme WhatsApp et position de lecture restauree au retour', () => {
+    expect(css).toContain('font-size:15.5px; line-height:1.4')
+    expect(workspace).toContain('const scrollState = React.useRef')
+    expect(workspace).toContain('onMessagesScroll')
+    expect(workspace).toContain('onScroll={onMessagesScroll}')
+    expect(workspace).toContain('scrollState.current.top')
+  })
+
+  it('cache des medias : memoire + Cache API + prechargement de la conversation', () => {
+    expect(media).toContain("const MEDIA_CACHE_NAME = 'terawhats-media-v1'")
+    expect(media).toContain('caches.open(MEDIA_CACHE_NAME)')
+    expect(media).toContain('export async function preloadTerawhatsMedia')
+    expect(media).toContain('cache.match(key)')
+    expect(workspace).toContain('preloadTerawhatsMedia')
   })
 
   it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {
