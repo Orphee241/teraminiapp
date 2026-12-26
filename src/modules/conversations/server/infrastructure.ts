@@ -147,5 +147,5 @@ export async function editMessage(userId: string, id: string, text: string) {
 
 export async function deleteMessage(userId: string, id: string) {
   await ensureConversationSchema()
-  return query("UPDATE miniapp_messages SET text='[Message supprimé]', attachment_json=NULL, deleted_at=?1 WHERE id=?2 AND deleted_at IS NULL AND conversation_id IN (SELECT id FROM miniapp_conversations WHERE external_user_id=?3 AND application='terainterface-miniapp' AND tenant='terainterface')", [new Date().toISOString(), id, userId])
+  return query("DELETE FROM miniapp_messages WHERE id=?1 AND conversation_id IN (SELECT id FROM miniapp_conversations WHERE external_user_id=?2 AND application='terainterface-miniapp' AND tenant='terainterface')", [id, userId])
 }

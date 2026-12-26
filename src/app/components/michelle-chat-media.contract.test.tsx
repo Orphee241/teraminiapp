@@ -93,3 +93,19 @@ describe('Michelle chat UX (envoi immédiat, appui long, Michelle écrit)', () =
     expect(page).not.toContain('message-actions')
   })
 })
+
+describe('Suppression définitive d’un message', () => {
+  const page = read('src/app/page.tsx')
+  const infra = read('src/modules/conversations/server/infrastructure.ts')
+
+  it('supprime réellement la ligne (plus de « [Message supprimé] »)', () => {
+    expect(infra).toContain('export async function deleteMessage')
+    expect(infra).toContain('DELETE FROM miniapp_messages WHERE id=?1')
+    expect(infra).not.toContain('SET text=\'[Message supprimé]\'')
+    expect(page).not.toContain('[Message supprimé]')
+  })
+
+  it('retire la bulle immédiatement côté interface', () => {
+    expect(page).toContain("removeMessage(target.id || ''); setDeleteMessageTarget(null)")
+  })
+})
