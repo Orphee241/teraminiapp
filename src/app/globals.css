@@ -1225,3 +1225,15 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .chat-note { font-size:12px; }
 .chat-document-link { font-size:13.5px; }
 .typing { font-size:15px; }
+
+/* Note vocale type Telegram : panneau d'enregistrement et aperçu */
+.voice-recorder { display:flex; align-items:center; gap:10px; padding:6px 0 0; border-top:1px solid var(--line); }
+.voice-recorder button { display:grid; place-items:center; width:40px; height:40px; flex:none; border:0; border-radius:50%; color:#fff; cursor:pointer; }
+.voice-cancel { background:#1c222d; }
+.voice-send { background:var(--pink); transform:rotate(90deg); }
+.voice-dot { width:10px; height:10px; flex:none; border-radius:50%; background:#ff3b5c; animation:voice-pulse 1s infinite; }
+@keyframes voice-pulse { 0%,100% { opacity:1; } 50% { opacity:.25; } }
+.voice-timer { font-family:var(--font-oswald); font-size:16px; color:#e8ecf3; min-width:44px; }
+.voice-hint { flex:1; font-size:13px; color:#9aa3b1; }
+.voice-preview .voice-audio { flex:1; min-width:0; height:40px; }
+.voice-preview .voice-send { transform:none; }

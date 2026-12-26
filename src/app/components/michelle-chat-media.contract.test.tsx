@@ -144,3 +144,31 @@ describe('Pied de bulle du chat', () => {
     expect(css).toContain('.chat-bubble > span:first-child { width:100%; padding-bottom:2px; }')
   })
 })
+
+describe('Notes vocales', () => {
+  const page = read('src/app/page.tsx')
+  const route = read('src/app/api/media/voice/route.ts')
+  const recorder = read('src/app/components/voice-recorder.ts')
+  const css = read('src/app/globals.css')
+
+  it('le micro démarre l’enregistrement (MediaRecorder, 90 s max)', () => {
+    expect(recorder).toContain('new MediaRecorder(stream')
+    expect(recorder).toContain('MAX_VOICE_SECONDS = 90')
+    expect(page).toContain('aria-label="Enregistrer une note vocale"')
+    expect(page).toContain('voice-recorder')
+    expect(page).not.toContain('Note vocale bientôt disponible')
+  })
+
+  it('envoi : B2 + transcription d’abord, « Michelle écrit… » seulement après', () => {
+    expect(route).toContain('uploadObject(userId, file)')
+    expect(route).toContain('/v1/transcribe')
+    expect(route).toContain("String(form.get('defer') || '') === '1'")
+    expect(page).toContain("form.append('defer', '1')")
+    const sendVoice = page.slice(page.indexOf('async function sendVoice'), page.indexOf('async function sendVoice') + 4000)
+    expect(sendVoice.indexOf('startTyping()')).toBeGreaterThan(sendVoice.indexOf("/api/media/voice', { method: 'POST', headers, body: form"))
+  })
+
+  it('phrase inutile sous le champ supprimée', () => {
+    expect(page).not.toContain('Les médias et notes vocales seront ajoutés')
+  })
+})
