@@ -245,7 +245,6 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
       {!loading && tab === 'assistant' && (
         <div className="tw-ai-panel">
           <div className="tw-ai-status">
-            <span className="tw-ai-badge">Assistant IA</span>
             <span className={`tw-ai-state${draft.enabled ? ' on' : ''}`}>{draft.enabled ? 'Assistant actif' : 'Assistant en pause'}</span>
             <button type="button" className={`primary-button tw-ai-toggle${draft.enabled ? ' danger' : ''}`} onClick={() => void toggleEnabled()} disabled={saving}>{draft.enabled ? 'Mettre en pause' : 'Activer l’assistant'}</button>
           </div>
@@ -272,9 +271,9 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
           </div>
           <div className="tw-panel tw-ai-test">
             <div className="tw-panel-head"><strong>Essayer l’assistant</strong></div>
-            <div className="tw-composer-row">
-              <input className="tw-input" value={testMessage} onChange={(event) => setTestMessage(event.target.value)} placeholder="Poser une question comme un client…" aria-label="Message de test" />
-              <button type="button" className="primary-button" onClick={() => void test()} disabled={testing || !testMessage.trim()}>{testing ? 'Réponse…' : 'Tester'}</button>
+            <div className="tw-ai-test-form">
+              <input className="tw-input tw-ai-test-input" value={testMessage} onChange={(event) => setTestMessage(event.target.value)} placeholder="Poser une question comme un client…" aria-label="Message de test" />
+              <button type="button" className="primary-button tw-ai-test-send" onClick={() => void test()} disabled={testing || !testMessage.trim()}>{testing ? 'Réponse…' : 'Tester'}</button>
             </div>
             {testAnswer && <p className="tw-ai-answer">{testAnswer}</p>}
           </div>
