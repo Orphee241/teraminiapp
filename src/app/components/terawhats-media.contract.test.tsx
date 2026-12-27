@@ -77,12 +77,26 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(css).toContain('font-size:15.5px; font-weight:600')
   })
 
+  it('barres de recherche en 15,5 px et bouton retour 44 px / icone 22', () => {
+    expect(css).toContain('.tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:15.5px;')
+    expect(css).toContain('.tw-chat-back { display:none; width:44px; height:44px; min-width:44px;')
+    expect(workspace).toContain('<ArrowLeft size={22} />')
+  })
+
+  it('position de lecture par ancre de message (scroll-anchor) appliquee au retour', () => {
+    expect(workspace).toContain("import { applyAnchorToElement, readAnchorFromElement")
+    expect(workspace).toContain('data-message-id={item.id}')
+    expect(workspace).toContain('readAnchorFromElement(node)')
+    expect(workspace).toContain('applyAnchorToElement(node, saved)')
+    expect(workspace).toContain('rememberScrollPosition(messagesRef.current, active)')
+  })
+
   it('position de lecture memorisee a la sortie (bouton retour et bouton Telegram)', () => {
     expect(workspace).toContain('const leaveActive = React.useCallback')
     expect(workspace).toContain('const pendingScroll = React.useRef')
     expect(workspace).toContain('if (active) { leaveActive(); return true }')
     expect(workspace).toContain('onClick={leaveActive}')
-    expect(workspace).toContain('pendingScroll.current = scrollState.current.key === savedKey')
+    expect(workspace).toContain('pendingScroll.current = hasSaved ? { key: savedKey')
   })
 
   it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {

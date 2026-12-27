@@ -11,6 +11,7 @@ import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
+import { applyAnchorToElement, readAnchorFromElement, type ScrollAnchor } from '../../lib/scroll-anchor'
 import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, preloadTerawhatsMedia } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
@@ -201,6 +202,8 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   // Défilement des messages : on revient exactement là où l'utilisateur était (position par
   // conversation), on ne saute vers le bas que s'il était déjà en bas comme WhatsApp.
   const scrollState = React.useRef<{ key: string; top: number; atBottom: boolean; saved: boolean }>({ key: '', top: 0, atBottom: true, saved: true })
+  // Position de lecture par conversation (message d'ancrage + decalage) : resiste au rechargement du fil.
+  const savedScrollByConversation = React.useRef<Map<string, { messageId: string; offset: number; atBottom: boolean }>>(new Map())
   const lastThreadKey = React.useRef('')
   // Position à restaurer (offset mesuré pendant le chargement d'une conversation) une fois les messages affichés.
   const pendingScroll = React.useRef<{ key: string; top: number; atBottom?: boolean } | null>(null)
@@ -338,9 +341,8 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
     // Cache memoire : la conversation deja chargee s'affiche immediatement, sans relire la base.
     // Position mémorisée pour cette conversation : appliquée dès que les messages arrivent.
     const savedKey = `${item.channel}:${item.remote_jid}`
-    pendingScroll.current = scrollState.current.key === savedKey && scrollState.current.saved
-      ? { key: savedKey, top: scrollState.current.top, atBottom: scrollState.current.atBottom }
-      : null
+    const hasSaved = savedScrollByConversation.current.has(savedKey) || (scrollState.current.key === savedKey && scrollState.current.saved)
+    pendingScroll.current = hasSaved ? { key: savedKey, top: scrollState.current.key === savedKey ? scrollState.current.top : 0, atBottom: false } : null
     const cachedThread = getCachedThread<Message>(scope, item.channel, item.remote_jid)
     const preload = (list: Message[]) => {
       // Précharge en arrière-plan : les médias s'affichent instantanément et restent en cache.
@@ -520,18 +522,39 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
     void refreshPresenceRef.current?.()
   }, [active, api, channel, initData, scope, sessionId, showToast])
 
+  /** Fige l'endroit de lecture (message visible en haut + decalage) pour la conversation courante. */
+  const rememberScrollPosition = React.useCallback((node: HTMLDivElement | null, conversation: Conversation | null) => {
+    if (!node || !conversation) return
+    const key = `${conversation.channel}:${conversation.remote_jid}`
+    const anchor = readAnchorFromElement(node)
+    if (!anchor) return
+    const atBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 60
+    savedScrollByConversation.current.set(key, { ...anchor, atBottom })
+    scrollState.current = { key, top: node.scrollTop, atBottom, saved: true }
+  }, [])
+
+  /** Applique la position memoire d'une conversation (ancre si possible, sinon offset). */
+  const restoreScrollPosition = React.useCallback((node: HTMLDivElement | null, conversation: Conversation | null) => {
+    if (!node || !conversation) return false
+    const key = `${conversation.channel}:${conversation.remote_jid}`
+    const saved = savedScrollByConversation.current.get(key)
+    if (!saved) return false
+    if (applyAnchorToElement(node, saved)) { scrollState.current = { key, top: node.scrollTop, atBottom: saved.atBottom, saved: true }; return true }
+    // L'ancre a disparu (message supprimé) : on retombe sur l'offset mémorisé si on connaît la conversation.
+    if (scrollState.current.key === key && scrollState.current.saved) { node.scrollTop = Math.max(0, scrollState.current.top || 0); return true }
+    return false
+  }, [])
+
   // Position exacte restauree : a chaque rendu, l'endroit memorise de la conversation est re-applique
   // si le navigateur a deplace le conteneur (montage des bulles, images qui arrivent, etc.).
   React.useLayoutEffect(() => {
     const node = messagesRef.current
     if (!node || !active) return
     const key = `${active.channel}:${active.remote_jid}`
-    const target = pendingScroll.current && pendingScroll.current.key === key ? pendingScroll.current
-      : scrollState.current.key === key && scrollState.current.saved ? scrollState.current : null
-    if (!target) return
-    node.scrollTop = target.top
+    // Une seule restauration par affichage de conversation : l'ancre est appliquee puis on rend la main.
+    if (!pendingScroll.current || pendingScroll.current.key !== key) return
+    restoreScrollPosition(node, active)
     pendingScroll.current = null
-    scrollState.current = { key, top: target.top, atBottom: target.atBottom ?? scrollState.current.atBottom, saved: true }
   })
 
   React.useEffect(() => {
@@ -539,45 +562,40 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
     if (!node) return
     const key = active ? `${active.channel}:${active.remote_jid}` : ''
     if (key !== lastThreadKey.current) {
-      // Nouvelle conversation : on restaure la position memorisee, sinon on arrive en bas.
+      // Nouvelle conversation : la position memorisee est restauree si elle existe, sinon on arrive en bas.
       lastThreadKey.current = key
-      const saved = pendingScroll.current && pendingScroll.current.key === key ? pendingScroll.current
-        : scrollState.current.key === key && scrollState.current.saved ? scrollState.current : null
-      if (saved) {
-        node.scrollTop = saved.top
-        pendingScroll.current = null
-        scrollState.current = { key, top: saved.top, atBottom: saved.atBottom ?? false, saved: true }
-      } else {
+      const restored = active ? restoreScrollPosition(node, active) : false
+      pendingScroll.current = null
+      if (!restored) {
         node.scrollTop = node.scrollHeight
-        scrollState.current = { key, top: node.scrollHeight, atBottom: true, saved: true }
+        rememberScrollPosition(node, active)
+      } else if (active) {
+        rememberScrollPosition(node, active)
       }
       return
     }
     // Meme conversation : les messages ont change. Si l'utilisateur etait en bas, on suit le
     // flux ; s'il lisait en haut, on ne bouge pas d'un pixel (pas de remontee intempestive).
-    if (scrollState.current.atBottom) {
-      const stick = () => { node.scrollTop = node.scrollHeight; scrollState.current.top = node.scrollHeight; scrollState.current.atBottom = true }
+    if (scrollState.current.atBottom && !pendingScroll.current) {
+      const stick = () => { node.scrollTop = node.scrollHeight; rememberScrollPosition(node, active) }
       stick()
       window.requestAnimationFrame(stick)
     }
-  }, [messages, active])
+  }, [messages, active, rememberScrollPosition, restoreScrollPosition])
+
+  // Sauvegarde continue : si l'ecran est demonte (changement d'onglet, retour), on retrouve l'endroit.
+  React.useEffect(() => () => { rememberScrollPosition(messagesRef.current, active) }, [active, rememberScrollPosition])
 
   // Retour (bouton Telegram / bouton retour de l'ecran) : on memorise la position ou l'on etait.
   const leaveActive = React.useCallback(() => {
-    const node = messagesRef.current
-    if (node && active) {
-      const key = `${active.channel}:${active.remote_jid}`
-      scrollState.current = { key, top: node.scrollTop, atBottom: node.scrollHeight - node.scrollTop - node.clientHeight < 60, saved: true }
-    }
+    rememberScrollPosition(messagesRef.current, active)
     setActive(null)
-  }, [active])
+  }, [active, rememberScrollPosition])
 
   const onMessagesScroll = React.useCallback(() => {
-    const node = messagesRef.current
-    if (!node || !active) return
-    const key = `${active.channel}:${active.remote_jid}`
-    scrollState.current = { key, top: node.scrollTop, atBottom: node.scrollHeight - node.scrollTop - node.clientHeight < 60, saved: true }
-  }, [active])
+    if (!active) return
+    rememberScrollPosition(messagesRef.current, active)
+  }, [active, rememberScrollPosition])
 
   const loadContacts = React.useCallback(async () => {
     if (channel !== 'whatsapp' || !sessionId) return
@@ -971,7 +989,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
           {active ? (
             <>
               <header className="tw-chat-header">
-                <button type="button" className="secondary-button tw-chat-back" onClick={leaveActive}><ArrowLeft size={16} /></button>
+                <button type="button" className="secondary-button tw-chat-back" onClick={leaveActive}><ArrowLeft size={22} /></button>
                 <ContactAvatar initData={initData} sessionId={sessionId} jid={active.remote_jid} label={displayName(active)} small />
                 <div className="tw-chat-id">
                   <strong>{displayName(active)}</strong>
@@ -997,7 +1015,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                 {messages.map((item) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
                   return (
-                    <div key={item.id} className={`tw-row ${item.direction === 'out' ? 'out' : 'in'}`}>
+                    <div key={item.id} data-message-id={item.id} className={`tw-row ${item.direction === 'out' ? 'out' : 'in'}`}>
                       <div className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
                         {item.kind === 'location' ? (
                           <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>

@@ -908,7 +908,7 @@ select, textarea) {
 .tw-search { display:flex; align-items:center; gap:8px; flex:1; min-width:0; padding:0 10px; border:1px solid var(--line); border-radius:5px; background:#10131b; }
 .tw-search:focus-within { border-color:rgba(82,214,139,.45); }
 .tw-search input::placeholder { color:var(--muted); }
-.tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:13px; outline:none; }
+.tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:15.5px; outline:none; }
 .tw-new { padding:0 12px; height:38px; }
 .tw-warning { margin:8px 10px 0; padding:8px 10px; color:#f4b8c8; border:1px solid rgba(212,46,91,.45); border-radius:5px; background:#21121a; font-size:12px; line-height:1.4; }
 .tw-conversations { flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin; }
@@ -932,7 +932,7 @@ select, textarea) {
 .tw-chat-header div { display:flex; flex-direction:column; min-width:0; }
 .tw-chat-header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
 .tw-chat-header small { color:var(--muted); font-size:11px; }
-.tw-chat-back { display:none; padding:6px 10px; }
+.tw-chat-back { display:none; width:44px; height:44px; min-width:44px; padding:0; align-items:center; justify-content:center; }
 .tw-messages { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; scrollbar-width:thin; }
 .tw-row { display:flex; width:100%; }
 .tw-row.out { justify-content:flex-end; }
@@ -1178,7 +1178,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-campaign-target button.active { color:#fff; background:rgba(212,46,91,.16); border-color:rgba(212,46,91,.65); }
 .tw-campaign-target button:focus-visible { outline:none; border-color:#D42E5B; }
 .tw-campaign-search { height:34px; padding:0 9px; }
-.tw-campaign-search input { height:32px; font-size:12px; }
+.tw-campaign-search input { height:34px; font-size:15.5px; }
 .tw-campaign-actions { align-items:center; }
 .tw-campaign-actions .primary-button,
 .tw-campaign-actions .secondary-button,

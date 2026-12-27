@@ -186,7 +186,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
         {selected ? (
           <>
             <header className="tw-chat-header">
-              <button type="button" className="secondary-button tw-chat-back" onClick={() => { setSelected(null); setInfo(null) }}><ArrowLeft size={16} /></button>
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => { setSelected(null); setInfo(null) }}><ArrowLeft size={22} /></button>
               <span className="tw-avatar small">{groupNameOf(selected).slice(0, 1).toUpperCase()}</span>
               <div className="tw-chat-id">
                 <strong>{groupNameOf(selected)}</strong>
@@ -354,7 +354,7 @@ export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBack
         {composing ? (
           <>
             <header className="tw-chat-header">
-              <button type="button" className="secondary-button tw-chat-back" onClick={() => setComposing(false)}><ArrowLeft size={16} /></button>
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setComposing(false)}><ArrowLeft size={22} /></button>
               <div className="tw-chat-id"><strong>Nouveau statut</strong><small>Visible pendant 24 h</small></div>
             </header>
             <div className="tw-messages">
@@ -379,7 +379,7 @@ export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBack
         ) : selected ? (
           <>
             <header className="tw-chat-header">
-              <button type="button" className="secondary-button tw-chat-back" onClick={() => setSelected(null)}><ArrowLeft size={16} /></button>
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setSelected(null)}><ArrowLeft size={22} /></button>
               <span className="tw-avatar small">{(selected.author_name || '?').slice(0, 1).toUpperCase()}</span>
               <div className="tw-chat-id"><strong>{selected.author_name || 'Contact'}</strong><small>{selected.count} statut{selected.count > 1 ? 's' : ''}</small></div>
             </header>
@@ -669,7 +669,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
         {composing ? (
           <>
             <header className="tw-chat-header">
-              <button type="button" className="secondary-button tw-chat-back" onClick={() => setComposing(false)}><ArrowLeft size={16} /></button>
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setComposing(false)}><ArrowLeft size={22} /></button>
               <div className="tw-chat-id"><strong>Nouvelle campagne</strong><small>{targetCount} destinataire{targetCount > 1 ? 's' : ''}</small></div>
             </header>
             <div className="tw-messages">
@@ -705,7 +705,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
         ) : selected ? (
           <>
             <header className="tw-chat-header">
-              <button type="button" className="secondary-button tw-chat-back" onClick={() => setSelected(null)}><ArrowLeft size={16} /></button>
+              <button type="button" className="secondary-button tw-chat-back" onClick={() => setSelected(null)}><ArrowLeft size={22} /></button>
               <div className="tw-chat-id">
                 <strong>Campagne</strong>
                 <small>{campaignLabel(selected.status)}</small>
