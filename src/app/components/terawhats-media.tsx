@@ -112,7 +112,7 @@ function formatSeconds(seconds: number) {
 
 /** Plein écran média : fond noir, image centrée, vidéo avec lecture automatique, barre de
  *  progression et son ; la croix en haut à droite indique clairement comment fermer. */
-function MediaViewer({ kind, url, name, extension, onClose }: { kind: 'image' | 'video'; url: string; name?: string; extension?: string; onClose: () => void }) {
+function MediaViewer({ kind, url, name, extension, contactName, contactPhone, onClose }: { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -173,6 +173,12 @@ function MediaViewer({ kind, url, name, extension, onClose }: { kind: 'image' | 
         <button type="button" className="tw-viewer-btn tw-viewer-download" onClick={download} aria-label="Télécharger"><Download size={19} /></button>
         <button type="button" className="tw-viewer-close" onClick={onClose} aria-label="Fermer"><X size={22} /></button>
       </div>
+      {(contactName || contactPhone) && (
+        <div className="tw-viewer-contact">
+          {contactName && <strong>{contactName}</strong>}
+          {contactPhone && <small>{contactPhone}</small>}
+        </div>
+      )}
       {kind === 'image' ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="tw-viewer-image" src={url} alt={name || 'Image WhatsApp'} />
@@ -198,14 +204,14 @@ function MediaViewer({ kind, url, name, extension, onClose }: { kind: 'image' | 
 }
 
 // Contexte partagé pour que la visionneuse soit montée une seule fois par l'espace Terawhats.
-type ViewerState = { kind: 'image' | 'video'; url: string; name?: string; extension?: string } | null
+type ViewerState = { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string } | null
 const ViewerContext = React.createContext<(state: ViewerState) => void>(() => undefined)
 export function TerawhatsMediaViewerHost({ children }: { children?: React.ReactNode }) {
   const [viewer, setViewer] = useState<ViewerState>(null)
   return (
     <ViewerContext.Provider value={setViewer}>
       {children}
-      {viewer && <MediaViewer kind={viewer.kind} url={viewer.url} name={viewer.name} extension={viewer.extension} onClose={() => setViewer(null)} />}
+      {viewer && <MediaViewer kind={viewer.kind} url={viewer.url} name={viewer.name} extension={viewer.extension} contactName={viewer.contactName} contactPhone={viewer.contactPhone} onClose={() => setViewer(null)} />}
     </ViewerContext.Provider>
   )
 }
@@ -214,25 +220,25 @@ export function TerawhatsMediaViewerHost({ children }: { children?: React.ReactN
 const useOpenViewer = () => React.useContext(ViewerContext)
 
 /** Image WhatsApp dans une bulle : clic → plein écran directement. */
-export function TerawhatsImage({ messageId, initData }: { messageId: string; initData: string }) {
+export function TerawhatsImage({ messageId, initData, contactName, contactPhone }: { messageId: string; initData: string; contactName?: string; contactPhone?: string }) {
   const { url, mime, failed } = useTerawhatsMedia(messageId, initData)
   const openViewer = useOpenViewer()
   if (failed) return <span className="tw-media-failed">Image indisponible</span>
   if (!url) return <span className="tw-media-loading" aria-label="Chargement de l’image" role="status" />
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className="tw-media-image" src={url} alt="Image WhatsApp" onClick={event => { event.stopPropagation(); openViewer({ kind: 'image', url, name: 'Image WhatsApp', extension: extensionFromMime(mime) }) }} />
+    <img className="tw-media-image" src={url} alt="Image WhatsApp" onClick={event => { event.stopPropagation(); openViewer({ kind: 'image', url, name: 'Image WhatsApp', extension: extensionFromMime(mime), contactName, contactPhone }) }} />
   )
 }
 
 /** Vidéo WhatsApp : grande vignette avec bouton lecture central ; le clic ouvre la vidéo en plein écran. */
-export function TerawhatsVideo({ messageId, initData, seconds }: { messageId: string; initData: string; seconds?: number }) {
+export function TerawhatsVideo({ messageId, initData, seconds, contactName, contactPhone }: { messageId: string; initData: string; seconds?: number; contactName?: string; contactPhone?: string }) {
   const { url, mime, failed } = useTerawhatsMedia(messageId, initData)
   const openViewer = useOpenViewer()
   if (failed) return <span className="tw-media-failed">Vidéo indisponible</span>
   if (!url) return <span className="tw-media-loading tw-media-loading-video" aria-label="Chargement de la vidéo" role="status" />
   return (
-    <button type="button" className="tw-video-thumb" onClick={event => { event.stopPropagation(); openViewer({ kind: 'video', url, name: 'Vidéo', extension: extensionFromMime(mime) }) }} aria-label="Lire la vidéo en plein écran">
+    <button type="button" className="tw-video-thumb" onClick={event => { event.stopPropagation(); openViewer({ kind: 'video', url, name: 'Vidéo', extension: extensionFromMime(mime), contactName, contactPhone }) }} aria-label="Lire la vidéo en plein écran">
       <video className="tw-video-preview" src={url} playsInline muted preload="metadata" />
       <span className="tw-video-play" aria-hidden="true"><Play size={26} /></span>
       {seconds ? <span className="tw-video-duration">{formatSeconds(seconds)}</span> : null}

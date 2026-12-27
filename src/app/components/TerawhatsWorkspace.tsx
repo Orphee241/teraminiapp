@@ -80,6 +80,13 @@ function displayName(item: Pick<Conversation, 'title' | 'remote_jid'>) {
   return digits ? `+${digits}` : 'Numéro inconnu'
 }
 
+/** Numéro lisible d'un contact (+241…) ; vide pour un groupe. */
+function activePhoneLabel(item: Pick<Conversation, 'remote_jid'>) {
+  if (item.remote_jid.includes('@g.us')) return ''
+  const digits = item.remote_jid.split('@')[0].replace(/\D/g, '')
+  return digits ? `+${digits}` : ''
+}
+
 /** Dernière connexion : "il y a X min" puis "1 jour", "3 jours", "une semaine", et date au-delà. */
 function lastSeenLabel(raw: string): string {
   if (!raw) return ''
@@ -1021,8 +1028,8 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                           </button>
                         ) : (
                           <>
-                            {item.has_media && item.kind === 'image' && <TerawhatsImage messageId={item.id} initData={initData} />}
-                            {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} seconds={item.media_seconds} />}
+                            {item.has_media && item.kind === 'image' && <TerawhatsImage messageId={item.id} initData={initData} contactName={displayName(active)} contactPhone={activePhoneLabel(active)} />}
+                            {item.has_media && item.kind === 'video' && <TerawhatsVideo messageId={item.id} initData={initData} seconds={item.media_seconds} contactName={displayName(active)} contactPhone={activePhoneLabel(active)} />}
                             {item.has_media && item.kind === 'audio' && <TerawhatsAudio messageId={item.id} initData={initData} seconds={item.media_seconds} />}
                             {item.has_media && item.kind === 'document' && <TerawhatsDocument messageId={item.id} initData={initData} name={item.media_name} />}
                             {item.kind !== 'text' && !item.has_media && <span className="tw-bubble-kind"><Icon size={13} /> {item.media_name ? `${mediaPreviewLabel(item.kind)} · ${item.media_name}` : `${mediaPreviewLabel(item.kind)} (non disponible)`}</span>}

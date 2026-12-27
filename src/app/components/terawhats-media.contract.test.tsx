@@ -150,4 +150,14 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(mediaRoute).toContain('terawhats.messageMedia(guarded.ctx, id, range)')
     expect(mediaRoute).toContain("'content-range'")
   })
+
+  it('la visionneuse affiche les coordonnées du contact (nom + numéro) comme WhatsApp', () => {
+    const media = read('src/app/components/terawhats-media.tsx')
+    expect(media).toContain('contactName')
+    expect(media).toContain('contactPhone')
+    expect(media).toContain('className="tw-viewer-contact"')
+    expect(workspace).toContain('contactName={displayName(active)} contactPhone={activePhoneLabel(active)}')
+    expect(workspace).toContain('function activePhoneLabel(')
+    expect(css).toContain('.tw-viewer-contact')
+  })
 })
