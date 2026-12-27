@@ -10,6 +10,8 @@
 import React from 'react'
 import { Plus, Search, X, Trash2, Send, FileText, Upload, Clock, ShoppingBag, CalendarClock, BookOpen } from 'lucide-react'
 import type { TwSubProps } from './TerawhatsWhatsAppViews'
+import { TwLoading } from './TerawhatsLoading'
+import { cacheScope, getCachedSection, setCachedSection } from './terawhats-cache'
 
 type AiSettings = { enabled: number | boolean; personality: string; instructions: string; business: string; scope_jids: string }
 type KnowledgeDoc = { id: string; title: string; source: string; chunks: number; created_at: string }
@@ -34,10 +36,11 @@ function memberLabel(kind: string) {
   return RECORD_KINDS.find((item) => item.id === kind)?.label || 'Élément'
 }
 
-export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
+export function WhatsAppAutomations({ initData, sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
   const [tab, setTab] = React.useState<TabId>('assistant')
   const [configured, setConfigured] = React.useState(true)
-  const [loading, setLoading] = React.useState(true)
+  const [loading, setLoading] = React.useState<boolean>(() => !getCachedSection(scope, `ai:settings:${sessionId}`, 60_000))
   const [settings, setSettings] = React.useState<AiSettings>({ enabled: false, personality: '', instructions: '', business: '', scope_jids: '' })
   const [draft, setDraft] = React.useState<AiSettings>({ enabled: false, personality: '', instructions: '', business: '', scope_jids: '' })
   const [saving, setSaving] = React.useState(false)
@@ -76,6 +79,14 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
   const loadSettings = React.useCallback(async () => {
     if (!sessionId) return
     try {
+      const cached = getCachedSection<{ configured: boolean; settings: AiSettings }>(scope, `ai:settings:${sessionId}`, 60_000)
+      if (cached) {
+        setConfigured(cached.configured !== false)
+        setSettings(cached.settings)
+        if (!loadedOnce.current) { loadedOnce.current = true; setDraft(cached.settings) }
+        setLoading(false)
+        return
+      }
       const data = await api.get('ai', { session: sessionId })
       const next: AiSettings = {
         enabled: Number(data?.settings?.enabled || 0) === 1 || data?.settings?.enabled === true,
@@ -85,30 +96,46 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
         scope_jids: String(data?.settings?.scope_jids || ''),
       }
       setConfigured(data?.configured !== false)
+      setCachedSection(scope, `ai:settings:${sessionId}`, { configured: data?.configured !== false, settings: next })
       setSettings(next)
       // Ne jamais ecraser une saisie en cours : le brouillon n'est initialise qu'au premier chargement.
       if (!loadedOnce.current) { loadedOnce.current = true; setDraft(next) }
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Automatisations indisponibles.', 'error') }
     finally { setLoading(false) }
-  }, [api, sessionId, showToast])
+  }, [api, scope, sessionId, showToast])
 
   const loadKnowledge = React.useCallback(async () => {
     if (!sessionId) return
-    try { const data = await api.get('ai', { session: sessionId, section: 'knowledge' }); setDocs(Array.isArray(data?.documents) ? data.documents : []) }
-    catch { /* silencieux : onglet secondaire */ }
-  }, [api, sessionId])
+    const key = `ai:knowledge:${sessionId}`
+    if (getCachedSection<KnowledgeDoc[]>(scope, key, 5 * 60_000)) return
+    try {
+      const data = await api.get('ai', { session: sessionId, section: 'knowledge' })
+      const list = Array.isArray(data?.documents) ? data.documents : []
+      setDocs(list); setCachedSection(scope, key, list)
+    } catch { const cached = getCachedSection<KnowledgeDoc[]>(scope, key, 5 * 60_000); if (cached) setDocs(cached); /* silencieux : onglet secondaire */ }
+  }, [api, scope, sessionId])
 
   const loadRecords = React.useCallback(async () => {
     if (!sessionId) return
-    try { const data = await api.get('ai', { session: sessionId, section: 'records', kind: recordKind }); setRecords(Array.isArray(data?.records) ? data.records : []) }
-    catch { /* silencieux */ }
-  }, [api, sessionId, recordKind])
+    const key = `ai:records:${sessionId}:${recordKind}`
+    if (getCachedSection<AiRecord[]>(scope, key, 60_000)) return
+    try {
+      const data = await api.get('ai', { session: sessionId, section: 'records', kind: recordKind })
+      const list = Array.isArray(data?.records) ? data.records : []
+      setRecords(list); setCachedSection(scope, key, list)
+    } catch { const cached = getCachedSection<AiRecord[]>(scope, key, 60_000); if (cached) setRecords(cached) }
+  }, [api, scope, sessionId, recordKind])
 
   const loadSchedules = React.useCallback(async () => {
     if (!sessionId) return
-    try { const data = await api.get('ai', { session: sessionId, section: 'schedules' }); setSchedules(Array.isArray(data?.schedules) ? data.schedules : []) }
-    catch { /* silencieux */ }
-  }, [api, sessionId])
+    const key = `ai:schedules:${sessionId}`
+    if (getCachedSection<AiSchedule[]>(scope, key, 30_000)) return
+    try {
+      const data = await api.get('ai', { session: sessionId, section: 'schedules' })
+      const list = Array.isArray(data?.schedules) ? data.schedules : []
+      setSchedules(list); setCachedSection(scope, key, list)
+    } catch { const cached = getCachedSection<AiSchedule[]>(scope, key, 30_000); if (cached) setSchedules(cached) }
+  }, [api, scope, sessionId])
 
   React.useEffect(() => { void loadSettings() }, [loadSettings])
   React.useEffect(() => { if (tab === 'knowledge') void loadKnowledge() }, [tab, loadKnowledge])
@@ -240,7 +267,7 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
         })}
       </div>
 
-      {loading ? <p className="terawhats-empty">Chargement…</p> : null}
+      {loading ? <TwLoading label="Chargement des automatisations" /> : null}
 
       {!loading && tab === 'assistant' && (
         <div className="tw-ai-panel">

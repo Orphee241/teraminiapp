@@ -256,9 +256,9 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
   }, [initData])
 
   // Wrappers stables pour les sous-vues : identite constante tant que initData ne change pas.
-  // Sans cela, un `api={{ get: api, post }}` recree a chaque rendu relance le chargement
+  // Sans cela, l'objet `api` recree a chaque rendu relance le chargement
   // (et ecrase le texte que l'utilisateur est en train de saisir).
-  const automationApi = React.useMemo(() => ({ get: api, post }), [api, post])
+  const subApi = React.useMemo(() => ({ get: api, post }), [api, post])
   const automationPost = post
 
   const loadOverview = React.useCallback(async ({ force = false } = {}) => {
@@ -957,19 +957,19 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
       )}
 
       {channel === 'whatsapp' && whatsOption === 'groups' && (
-        <WhatsAppGroups initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} onOpenChat={(jid) => { setWhatsOption('conversations'); const target = conversations.find((item) => item.remote_jid === jid); if (target) void openConversation(target) }} />
+        <WhatsAppGroups initData={initData} sessionId={sessionId} api={subApi} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} onOpenChat={(jid) => { setWhatsOption('conversations'); const target = conversations.find((item) => item.remote_jid === jid); if (target) void openConversation(target) }} />
       )}
       {channel === 'whatsapp' && whatsOption === 'statuses' && (
-        <WhatsAppStatuses initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+        <WhatsAppStatuses initData={initData} sessionId={sessionId} api={subApi} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
       {channel === 'whatsapp' && whatsOption === 'channels' && (
-        <WhatsAppChannels initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} />
+        <WhatsAppChannels initData={initData} sessionId={sessionId} api={subApi} post={post} busy={busy !== ''} showToast={showToast} />
       )}
       {channel === 'whatsapp' && whatsOption === 'campaigns' && (
-        <WhatsAppCampaigns initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+        <WhatsAppCampaigns initData={initData} sessionId={sessionId} api={subApi} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
       {channel === 'whatsapp' && whatsOption === 'automations' && (
-        <WhatsAppAutomations initData={initData} sessionId={sessionId} api={automationApi} post={automationPost} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+        <WhatsAppAutomations initData={initData} sessionId={sessionId} api={subApi} post={automationPost} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
 
       {!(channel === 'whatsapp' && whatsOption !== 'conversations') && (

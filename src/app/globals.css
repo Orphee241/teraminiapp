@@ -1095,6 +1095,13 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 /* Chargement Terawhats : spinner rouge centré dans la zone du service (jamais de texte « Chargement »). */
 .tw-loading { display:grid; place-items:center; min-height:calc(100dvh - 190px); flex:1; }
 .tw-loading .secure-loading-spinner { --spinner-color:#d42e5b; }
+/* Spinner rouge centré (vertical + horizontal) des sous-onglets Terawhats. */
+.tw-section-loading { flex:1; display:flex; align-items:center; justify-content:center; width:100%; min-height:120px; padding:24px; }
+.tw-section-loading .secure-loading-spinner { --spinner-color:#d42e5b; }
+/* Petit spinner en ligne (en-tête de groupe) : jamais de texte « Chargement… ». */
+.tw-inline-spinner { display:inline-flex; align-items:center; }
+.tw-inline-spinner .secure-loading-spinner { --spinner-color:#d42e5b; width:14px; height:14px; border-width:2px; }
+.tw-conversations > .tw-section-loading { min-height:160px; }
 @media (min-width:801px) { .tw-loading { min-height:0; height:100%; } }
 
 /* Spinner rouge centré pour les panneaux d'administration des services. */

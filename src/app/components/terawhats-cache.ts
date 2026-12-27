@@ -79,3 +79,12 @@ export const setMiscCache = <T>(scope: string, name: string, data: T) =>
   write(miscCache, `${scope}:${name}`, data)
 export const invalidateMisc = (scope: string, name: string) =>
   miscCache.delete(`${scope}:${name}`)
+
+// ---- Cache des sous-onglets WhatsApp (groupes, statuts, canaux, campagnes, automatisations) ----
+// Memees regles que le reste : cles par utilisateur + session, TTL par nature, invalidation a l'ecriture.
+export const getCachedSection = <T>(scope: string, name: string, ttlMs = DEFAULT_TTL_MS) =>
+  read<T>(miscCache, `${scope}:section:${name}`, ttlMs)
+export const setCachedSection = <T>(scope: string, name: string, data: T) =>
+  write(miscCache, `${scope}:section:${name}`, data)
+export const invalidateSection = (scope: string, name: string) =>
+  miscCache.delete(`${scope}:section:${name}`)

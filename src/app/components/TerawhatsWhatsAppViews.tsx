@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { searchMatch } from '../../lib/search-match'
 import { ContactAvatar } from './terawhats-avatar'
+import { TwLoading } from './TerawhatsLoading'
+import { cacheScope, getCachedSection, setCachedSection } from './terawhats-cache'
 
 export type TwApi = {
   get: (view: string, params?: Record<string, string>) => Promise<any>
@@ -68,8 +70,10 @@ function StatusKindIcon({ kind }: { kind: string }) {
 
 /** Groupes WhatsApp : liste, création, détail, sujet, sortie, fil de discussion. */
 export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast, onBackHandlerChange, onOpenChat }: TwSubProps) {
-  const [groups, setGroups] = React.useState<Group[]>([])
-  const [loaded, setLoaded] = React.useState(false)
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
+  const cacheKey = `groups:${sessionId}`
+  const [groups, setGroups] = React.useState<Group[]>(() => getCachedSection<Group[]>(scope, cacheKey, 5 * 60_000) || [])
+  const [loaded, setLoaded] = React.useState<boolean>(() => Boolean(getCachedSection(scope, cacheKey, 5 * 60_000)))
   const [search, setSearch] = React.useState('')
   const [selected, setSelected] = React.useState<Group | null>(null)
   const [info, setInfo] = React.useState<Group | null>(null)
@@ -83,14 +87,17 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
   const [editingSubject, setEditingSubject] = React.useState(false)
   const [confirmLeave, setConfirmLeave] = React.useState(false)
 
-  const loadGroups = React.useCallback(async () => {
+  const loadGroups = React.useCallback(async ({ force = false } = {}) => {
     if (!sessionId) return
+    // Cache valide : on affiche sans recharger (evite les appels a chaque changement d'onglet).
+    if (!force && getCachedSection<Group[]>(scope, cacheKey, 5 * 60_000)) { setLoaded(true); return }
     try {
       const data = await api.get('groups', { session: sessionId })
-      setGroups(Array.isArray(data?.groups) ? data.groups : [])
+      const list = Array.isArray(data?.groups) ? data.groups : []
+      setGroups(list); setCachedSection(scope, cacheKey, list)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Groupes indisponibles.', 'error') }
     finally { setLoaded(true) }
-  }, [api, sessionId, showToast])
+  }, [api, cacheKey, scope, sessionId, showToast])
 
   React.useEffect(() => { void loadGroups() }, [loadGroups])
 
@@ -131,7 +138,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
       const data = await post({ action: 'group.create', id: sessionId, subject: newName, participants: picked })
       showToast('Groupe créé.')
       setCreating(false)
-      await loadGroups()
+      await loadGroups({ force: true })
       if (data?.group) await openGroup(data.group)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Création impossible.', 'error') }
   }, [busy, loadGroups, newName, openGroup, picked, post, sessionId, showToast])
@@ -142,10 +149,14 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
       await post({ action: 'group.subject', id: sessionId, group: groupIdOf(selected), subject: subjects })
       showToast('Nom du groupe modifié.')
       setEditingSubject(false)
-      setGroups((current) => current.map((item) => groupIdOf(item) === groupIdOf(selected) ? { ...item, subject: subjects, name: subjects } : item))
+      setGroups((current) => {
+        const next = current.map((item) => groupIdOf(item) === groupIdOf(selected) ? { ...item, subject: subjects, name: subjects } : item)
+        setCachedSection(scope, cacheKey, next)
+        return next
+      })
       setSelected((current) => current ? { ...current, subject: subjects, name: subjects } : current)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Modification impossible.', 'error') }
-  }, [busy, post, selected, sessionId, showToast, subjects])
+  }, [busy, cacheKey, post, scope, selected, sessionId, showToast, subjects])
 
   const leave = React.useCallback(async () => {
     if (!selected || busy) return
@@ -155,9 +166,13 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
       setConfirmLeave(false)
       const gid = groupIdOf(selected)
       setSelected(null); setInfo(null)
-      setGroups((current) => current.filter((item) => groupIdOf(item) !== gid))
+      setGroups((current) => {
+        const next = current.filter((item) => groupIdOf(item) !== gid)
+        setCachedSection(scope, cacheKey, next)
+        return next
+      })
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Sortie impossible.', 'error') }
-  }, [busy, post, selected, sessionId, showToast])
+  }, [busy, cacheKey, post, scope, selected, sessionId, showToast])
 
   const filtered = groups.filter((item) => searchMatch(search, groupNameOf(item), groupIdOf(item)))
   const visibleContacts = contacts.filter((item) => !contactQuery.trim() || searchMatch(contactQuery, item.name, item.phone, item.jid))
@@ -171,6 +186,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
           <button type="button" className="primary-button tw-new" onClick={() => void openCreate()} aria-label="Créer un groupe"><Plus size={16} /></button>
         </div>
         <div className="tw-conversations">
+          {!loaded && <TwLoading label="Chargement des groupes" />}
           {loaded && filtered.length === 0 && <p className="terawhats-empty">Aucun groupe.</p>}
           {filtered.map((item) => {
             const name = groupNameOf(item)
@@ -197,7 +213,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
               <span className="tw-avatar small">{groupNameOf(selected).slice(0, 1).toUpperCase()}</span>
               <div className="tw-chat-id">
                 <strong>{groupNameOf(selected)}</strong>
-                <small>{loadingInfo ? 'Chargement…' : membersLabel(memberCount(info?.participants ?? selected.participants))}</small>
+                <small>{loadingInfo ? <span className="tw-inline-spinner"><span className="secure-loading-spinner" aria-hidden="true" /></span> : membersLabel(memberCount(info?.participants ?? selected.participants))}</small>
               </div>
             </header>
             <div className="tw-messages">
@@ -273,23 +289,27 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
 }
 
 /** Statuts WhatsApp : statuts reçus groupés par auteur + publication d'un nouveau statut. */
-export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
-  const [authors, setAuthors] = React.useState<StatusAuthor[]>([])
-  const [loaded, setLoaded] = React.useState(false)
+export function WhatsAppStatuses({ initData, sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
+  const cacheKey = `statuses:${sessionId}`
+  const [authors, setAuthors] = React.useState<StatusAuthor[]>(() => getCachedSection<StatusAuthor[]>(scope, cacheKey, 60_000) || [])
+  const [loaded, setLoaded] = React.useState<boolean>(() => Boolean(getCachedSection(scope, cacheKey, 60_000)))
   const [selected, setSelected] = React.useState<StatusAuthor | null>(null)
   const [composing, setComposing] = React.useState(false)
   const [text, setText] = React.useState('')
   const [upload, setUpload] = React.useState<{ data: string; mimetype: string; filename: string; preview: string; kind: 'image' | 'video' } | null>(null)
   const fileRef = React.useRef<HTMLInputElement | null>(null)
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async ({ force = false } = {}) => {
     if (!sessionId) return
+    if (!force && getCachedSection<StatusAuthor[]>(scope, cacheKey, 60_000)) { setLoaded(true); return }
     try {
       const data = await api.get('statuses', { session: sessionId })
-      setAuthors(Array.isArray(data?.statuses) ? data.statuses : [])
+      const list = Array.isArray(data?.statuses) ? data.statuses : []
+      setAuthors(list); setCachedSection(scope, cacheKey, list)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Statuts indisponibles.', 'error') }
     finally { setLoaded(true) }
-  }, [api, sessionId, showToast])
+  }, [api, cacheKey, scope, sessionId, showToast])
 
   React.useEffect(() => { void load() }, [load])
 
@@ -329,7 +349,7 @@ export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBack
         : { action: 'status.post', id: sessionId, kind: 'text', text })
       showToast('Statut publié.')
       setComposing(false); setText(''); setUpload(null)
-      await load()
+      await load({ force: true })
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Publication impossible.', 'error') }
   }, [busy, load, post, sessionId, showToast, text, upload])
 
@@ -341,6 +361,7 @@ export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBack
           <button type="button" className="primary-button tw-new" onClick={() => { setSelected(null); setComposing(true); setText(''); setUpload(null) }} aria-label="Publier un statut"><Plus size={16} /></button>
         </div>
         <div className="tw-conversations">
+          {!loaded && <TwLoading label="Chargement des statuts" />}
           {loaded && authors.length === 0 && <p className="terawhats-empty">Aucun statut récent.</p>}
           {authors.map((item) => (
             <div key={item.author_jid} className={`tw-conversation${selected?.author_jid === item.author_jid ? ' active' : ''}`}>
@@ -414,10 +435,13 @@ export function WhatsAppStatuses({ sessionId, api, post, busy, showToast, onBack
 }
 
 /** Canaux (newsletters) WhatsApp : liste si Waxum l'expose, sinon édition vers un canal connu. */
-export function WhatsAppChannels({ sessionId, api, post, busy, showToast }: TwSubProps) {
-  const [supported, setSupported] = React.useState(true)
-  const [channels, setChannels] = React.useState<Channel[]>([])
-  const [loaded, setLoaded] = React.useState(false)
+export function WhatsAppChannels({ initData, sessionId, api, post, busy, showToast }: TwSubProps) {
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
+  const cacheKey = `channels:${sessionId}`
+  const cachedChannels = getCachedSection<{ supported: boolean; channels: Channel[] }>(scope, cacheKey, 5 * 60_000)
+  const [supported, setSupported] = React.useState(cachedChannels?.supported !== false)
+  const [channels, setChannels] = React.useState<Channel[]>(cachedChannels?.channels || [])
+  const [loaded, setLoaded] = React.useState<boolean>(() => Boolean(cachedChannels))
   const [channelId, setChannelId] = React.useState('')
   const [text, setText] = React.useState('')
 
@@ -428,13 +452,13 @@ export function WhatsAppChannels({ sessionId, api, post, busy, showToast }: TwSu
       try {
         const data = await api.get('channels', { session: sessionId })
         if (cancelled) return
-        setSupported(data?.supported !== false)
-        setChannels(Array.isArray(data?.channels) ? data.channels : [])
+        const next = { supported: data?.supported !== false, channels: Array.isArray(data?.channels) ? data.channels : [] }
+        setSupported(next.supported); setChannels(next.channels); setCachedSection(scope, cacheKey, next)
       } catch { /* signalé par le message de la section */ }
       finally { if (!cancelled) setLoaded(true) }
     })()
     return () => { cancelled = true }
-  }, [api, sessionId])
+  }, [api, cacheKey, scope, sessionId])
 
   const publish = React.useCallback(async () => {
     if (busy) return
@@ -453,6 +477,7 @@ export function WhatsAppChannels({ sessionId, api, post, busy, showToast }: TwSu
           <div className="tw-search"><Search size={15} /><input placeholder="Canaux" aria-label="Canaux" disabled /></div>
         </div>
         <div className="tw-conversations">
+          {!loaded && <TwLoading label="Chargement des canaux" />}
           {loaded && channels.length === 0 && (
             <p className="terawhats-empty">{supported ? 'Aucun canal.' : 'La liste des canaux n’est pas encore exposée.'}</p>
           )}
@@ -528,8 +553,11 @@ function campaignTone(status: string) {
 }
 
 export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showToast, onBackHandlerChange }: TwSubProps) {
-  const [campaigns, setCampaigns] = React.useState<Campaign[]>([])
-  const [loaded, setLoaded] = React.useState(false)
+  const scope = React.useMemo(() => cacheScope(initData), [initData])
+  const cacheKey = `broadcasts:${sessionId}`
+  const cachedCampaigns = getCachedSection<Campaign[]>(scope, cacheKey, 30_000)
+  const [campaigns, setCampaigns] = React.useState<Campaign[]>(cachedCampaigns || [])
+  const [loaded, setLoaded] = React.useState<boolean>(() => Boolean(cachedCampaigns))
   const [composing, setComposing] = React.useState(false)
   const [selected, setSelected] = React.useState<Campaign | null>(null)
   const [text, setText] = React.useState('')
@@ -545,21 +573,23 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
   const [recipientCounts, setRecipientCounts] = React.useState<{ sent: number; failed: number; pending: number } | null>(null)
   const [contactNames, setContactNames] = React.useState<Map<string, string>>(new Map())
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async ({ force = false } = {}) => {
     if (!sessionId) return
+    if (!force && getCachedSection<Campaign[]>(scope, cacheKey, 30_000)) { setLoaded(true); return }
     try {
       const data = await api.get('broadcasts', { limit: '20' })
-      setCampaigns(Array.isArray(data?.broadcasts) ? data.broadcasts : [])
+      const list = Array.isArray(data?.broadcasts) ? data.broadcasts : []
+      setCampaigns(list); setCachedSection(scope, cacheKey, list)
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Campagnes indisponibles.', 'error') }
     finally { setLoaded(true) }
-  }, [api, sessionId, showToast])
+  }, [api, cacheKey, scope, sessionId, showToast])
 
   React.useEffect(() => { void load() }, [load])
 
   // Rafraîchit pendant qu'une campagne tourne (sans clignotement).
   React.useEffect(() => {
     if (!campaigns.some((item) => ['pending', 'running'].includes(item.status))) return
-    const timer = window.setInterval(() => { void load() }, 5000)
+    const timer = window.setInterval(() => { void load({ force: true }) }, 5000)
     return () => window.clearInterval(timer)
   }, [campaigns, load])
 
@@ -619,7 +649,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
       const sent = Number(result?.sent || 0)
       showToast(failed > 0 ? `Campagne lancée (${sent} envoyé(s), ${failed} échec(s) signalé(s)).` : 'Campagne lancée.', 'success')
       setComposing(false)
-      await load()
+      await load({ force: true })
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Lancement impossible.', 'error') }
   }, [busy, contacts, load, mode, picked, post, sessionId, showToast, text])
 
@@ -628,7 +658,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
     try {
       await post({ action: 'broadcast.retry', broadcastId: item.id })
       showToast('Relance des destinataires en échec lancée.', 'success')
-      await load()
+      await load({ force: true })
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Relance impossible.', 'error') }
   }, [busy, load, post, showToast])
 
@@ -639,9 +669,13 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
       showToast('Campagne supprimée.')
       setConfirmDelete(null)
       setSelected((current) => current?.id === item.id ? null : current)
-      setCampaigns((current) => current.filter((entry) => entry.id !== item.id))
+      setCampaigns((current) => {
+        const next = current.filter((entry) => entry.id !== item.id)
+        setCachedSection(scope, cacheKey, next)
+        return next
+      })
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Suppression impossible.', 'error') }
-  }, [busy, post, showToast])
+  }, [busy, cacheKey, post, scope, showToast])
 
   const visibleContacts = contacts.filter((item) => !contactQuery.trim() || searchMatch(contactQuery, item.name, item.phone, item.jid))
   const togglePicked = (phone: string) => setPicked((current) => current.includes(phone) ? current.filter((entry) => entry !== phone) : [...current, phone])
@@ -655,6 +689,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
           <button type="button" className="primary-button tw-new" onClick={() => void openCompose()} aria-label="Nouvelle campagne"><Plus size={16} /></button>
         </div>
         <div className="tw-conversations">
+          {!loaded && <TwLoading label="Chargement des campagnes" />}
           {loaded && campaigns.length === 0 && <p className="terawhats-empty">Aucune campagne.</p>}
           {campaigns.map((item) => (
             <div key={item.id} className={`tw-conversation${selected?.id === item.id ? ' active' : ''}`}>
@@ -691,7 +726,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
                     <div className="tw-search tw-campaign-search"><Search size={14} /><input value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" /></div>
                     <p className="tw-picker-count" role="status">{picked.length} sélectionné{picked.length > 1 ? 's' : ''}</p>
                     <div className="tw-picker-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
-                      {loadingContacts && <p className="terawhats-empty">Chargement…</p>}
+                      {loadingContacts && <TwLoading label="Chargement des contacts" />}
                       {visibleContacts.map((item) => (
                         <button type="button" key={item.phone} className={`tw-picker-item${picked.includes(item.phone) ? ' active' : ''}`} onClick={() => togglePicked(item.phone)}>
                           <span className="tw-avatar small">{(item.name || item.phone).slice(0, 1).toUpperCase()}</span>
@@ -738,7 +773,7 @@ export function WhatsAppCampaigns({ initData, sessionId, api, post, busy, showTo
                       <strong>{recipientFilter === 'sent' ? 'Messages reçus' : 'Échecs'} · {recipients.length}{recipientCounts ? ` (${recipientFilter === 'sent' ? recipientCounts.sent : recipientCounts.failed})` : ''}</strong>
                       <button type="button" className="close-button" aria-label="Fermer la liste" onClick={() => setRecipientFilter('')}><X size={15} /></button>
                     </div>
-                    {loadingRecipients && <p className="terawhats-empty">Chargement…</p>}
+                    {loadingRecipients && <TwLoading label="Chargement des destinataires" />}
                     {!loadingRecipients && recipients.length === 0 && (
                       <p className="terawhats-empty">Aucun détail disponible pour cette campagne.</p>
                     )}
