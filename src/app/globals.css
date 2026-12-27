@@ -1122,7 +1122,7 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-ticks.read { color:#4bd0ff; }
 .tw-bubble.out .tw-ticks { color:rgba(232,236,243,.6); }
 .tw-bubble.out .tw-ticks.read { color:#7fe0ff; }
-.tw-chat-id { min-width:0; }
+.tw-chat-id { min-width:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .tw-online { display:inline-flex; align-items:center; gap:6px; }
 .tw-online-pill { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; background:#1f9d55; color:#fff; font-size:10px; font-weight:600; line-height:1.4; }
 .tw-typing { color:#4bd0ff; font-size:11px; }
@@ -1267,6 +1267,14 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .tw-viewer-top { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px); right:12px; z-index:2; display:flex; align-items:center; gap:8px; }
 .tw-viewer-close { display:grid; place-items:center; width:40px; height:40px; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:50%; background:rgba(20,22,28,.82); cursor:pointer; }
 .tw-viewer-btn { display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:50%; background:rgba(0,0,0,.55); color:#fff; cursor:pointer; }
+.tw-profile-view { position:fixed; inset:0; z-index:1001; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(0,0,0,.82); }
+.tw-profile-card { display:flex; flex-direction:column; align-items:center; gap:10px; max-width:92vw; text-align:center; }
+.tw-profile-photo { width:min(72vw,320px); height:min(72vw,320px); display:grid; place-items:center; overflow:hidden; border-radius:50%; background:#1c2330; border:1px solid rgba(255,255,255,.14); box-shadow:0 18px 50px rgba(0,0,0,.55); }
+.tw-profile-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+.tw-profile-initial { font-size:120px; font-weight:600; color:#dfe5ee; }
+.tw-profile-name { margin:6px 0 0; font-size:20px; font-weight:600; color:#fff; }
+.tw-profile-phone { margin:0; font-size:15px; color:#c9d2e0; }
+.tw-avatar.clickable { padding:0; border:0; cursor:pointer; font:inherit; }
 .tw-viewer-contact { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px); left:14px; z-index:2; max-width:calc(100vw - 130px); display:flex; flex-direction:column; gap:1px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.7); }
 .tw-viewer-contact strong { font-size:15px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tw-viewer-contact small { font-size:13px; color:#d5dbe6; }

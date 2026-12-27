@@ -22,8 +22,16 @@ export async function fetchAvatar(initData: string, sessionId: string, jid: stri
   } catch { return null }
 }
 
-/** Avatar : photo WhatsApp si disponible, sinon initiale. */
-export function ContactAvatar({ initData, sessionId, jid, label, small }: { initData: string; sessionId: string; jid: string; label: string; small?: boolean }) {
+/** Numéro lisible (+241…) d'un JID, vide pour un groupe. */
+export function phoneFromJid(jid: string) {
+  if (!jid || jid.includes('@g.us')) return ''
+  const digits = jid.split('@')[0].replace(/\D/g, '')
+  return digits ? `+${digits}` : ''
+}
+
+/** Avatar : photo WhatsApp si disponible, sinon initiale. Avec `onOpen`, il devient cliquable
+ *  (un clic ouvre l'aperçu agrandi de la photo avec les coordonnées du contact). */
+export function ContactAvatar({ initData, sessionId, jid, label, small, onOpen }: { initData: string; sessionId: string; jid: string; label: string; small?: boolean; onOpen?: () => void }) {
   const [url, setUrl] = React.useState<string | null>(() => avatarCache.get(`${sessionId}:${jid}`)?.url ?? null)
   React.useEffect(() => {
     if (!initData || !sessionId || !jid || jid.includes('@g.us')) { setUrl(null); return }
@@ -31,9 +39,15 @@ export function ContactAvatar({ initData, sessionId, jid, label, small }: { init
     void fetchAvatar(initData, sessionId, jid).then((value) => { if (!cancelled) setUrl(value) })
     return () => { cancelled = true }
   }, [initData, sessionId, jid])
-  return (
-    <span className={`tw-avatar${small ? ' small' : ''}${url ? ' has-photo' : ''}`}>
-      {url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setUrl(null)} /> : (label || '?').slice(0, 1).toUpperCase()}
-    </span>
-  )
+  const content = url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setUrl(null)} /> : (label || '?').slice(0, 1).toUpperCase()
+  const className = `tw-avatar${small ? ' small' : ''}${url ? ' has-photo' : ''}${onOpen ? ' clickable' : ''}`
+  if (onOpen) {
+    // span cliquable (et non <button>) : l'avatar de la liste est déjà dans un <button> parent.
+    return (
+      <span className={className} onClick={(event) => { event.stopPropagation(); onOpen() }} title={`Voir la photo de ${label}`}>
+        {content}
+      </span>
+    )
+  }
+  return <span className={className}>{content}</span>
 }

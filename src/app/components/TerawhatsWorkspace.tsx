@@ -13,7 +13,7 @@ import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns }
 import { ContactAvatar } from './terawhats-avatar'
 import { applyAnchorToElement, readAnchorFromElement, type ScrollAnchor } from '../../lib/scroll-anchor'
 import { formatDayLabel, formatDayOnly, formatListDay } from '../../lib/day-label'
-import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, preloadTerawhatsMedia } from './terawhats-media'
+import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, useOpenContactPreview, preloadTerawhatsMedia } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
   getCachedThread, setCachedThread, updateCachedThread, invalidateThread,
@@ -144,7 +144,11 @@ function locationHint(body: string): string {
   return mapUrl(body) ? 'Ouvrir la position' : 'Position non fournie'
 }
 
-export default function TerawhatsWorkspace({ initData, onClose, openSection, onBackHandlerChange }: Props) {
+export default function TerawhatsWorkspace(props: Props) {
+  return <TerawhatsMediaViewerHost><TerawhatsWorkspaceInner {...props} /></TerawhatsMediaViewerHost>
+}
+
+function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandlerChange }: Props) {
   const [sessions, setSessions] = React.useState<Session[]>([])
   const [bots, setBots] = React.useState<Bot[]>([])
   const savedTw = React.useMemo(() => (typeof window === 'undefined' ? null : readTeradocSession<{ channel?: 'whatsapp' | 'telegram'; remoteJid?: string; section?: string }>(initData, 'terawhats')), [initData])
@@ -175,6 +179,25 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   const [overviewLoaded, setOverviewLoaded] = React.useState(false)
   const [toast, setToast] = React.useState<Toast | null>(null)
   const [menuId, setMenuId] = React.useState<string | null>(null)
+  const openContactPreviewForJid = useOpenContactPreview()
+  const openContactPreview = React.useCallback(() => {
+    if (!active) return
+    const jid = active.remote_jid
+    const group = jid.includes('@g.us')
+    openContactPreviewForJid({
+      contactName: displayName(active),
+      contactPhone: group ? '' : activePhoneLabel(active),
+      jid, initData, sessionId,
+    })
+  }, [active, initData, sessionId, openContactPreviewForJid])
+  const openContactPreviewFor = React.useCallback((item: Conversation) => {
+    const group = item.remote_jid.includes('@g.us')
+    openContactPreviewForJid({
+      contactName: displayName(item),
+      contactPhone: group ? '' : activePhoneLabel(item),
+      jid: item.remote_jid, initData, sessionId,
+    })
+  }, [initData, sessionId, openContactPreviewForJid])
   const [search, setSearch] = React.useState('')
   const [composer, setComposer] = React.useState<'text' | 'poll'>('text')
   const [locating, setLocating] = React.useState(false)
@@ -891,7 +914,6 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
   const visiblePickerItems = pickerItems.filter((item) => searchMatch(pickerQuery, item.label, item.sub, item.value))
 
   return (
-    <TerawhatsMediaViewerHost>
     <div className="tw-shell">
       <div className="tw-header">
         <h2 className="tw-title">Terawhats</h2>
@@ -959,7 +981,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                 <div key={`${item.channel}:${item.remote_jid}`} className={`tw-conversation${active?.remote_jid === item.remote_jid ? ' active' : ''}${selectedConversations.includes(conversationKey(item)) ? ' selected' : ''}`} onContextMenu={(event) => { if (selecting) { event.preventDefault(); event.stopPropagation(); toggleConversation(item); return } openContextMenu(event, 'conversation', item) }} {...longPressHandlers('conversation', item)}>
                   <button type="button" className="tw-conversation-main" onClick={() => handleConversationClick(item)}>
                     {selecting && <span className={`tw-checkbox${selectedConversations.includes(conversationKey(item)) ? ' checked' : ''}`} aria-hidden="true">{selectedConversations.includes(conversationKey(item)) ? '✓' : ''}</span>}
-                    <ContactAvatar initData={initData} sessionId={sessionId} jid={item.remote_jid} label={name} />
+                    <ContactAvatar initData={initData} sessionId={sessionId} jid={item.remote_jid} label={name} onOpen={() => openContactPreviewFor(item)} />
                     <span className="tw-conversation-copy">
                       <span className="tw-conversation-top">
                         <strong>{name}</strong>
@@ -988,8 +1010,8 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
             <>
               <header className="tw-chat-header">
                 <button type="button" className="secondary-button tw-chat-back" onClick={leaveActive}><ArrowLeft size={22} /></button>
-                <ContactAvatar initData={initData} sessionId={sessionId} jid={active.remote_jid} label={displayName(active)} small />
-                <div className="tw-chat-id">
+                <ContactAvatar initData={initData} sessionId={sessionId} jid={active.remote_jid} label={displayName(active)} small onOpen={openContactPreview} />
+                <button type="button" className="tw-chat-id" onClick={openContactPreview} aria-label={`Voir les coordonnées de ${displayName(active)}`}>
                   <strong>{displayName(active)}</strong>
                   {presence.typing ? (
                     <small className="tw-typing" aria-live="polite">en train d’écrire<span className="tw-typing-dots" aria-hidden="true"><i /><i /><i /></span></small>
@@ -998,7 +1020,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                   ) : (
                     <small>{active.remote_jid.includes('@g.us') ? 'Groupe' : (lastSeenLabel(presence.lastSeen) ? `${lastSeenLabel(presence.lastSeen)} · +${active.remote_jid.split('@')[0].replace(/\D/g, '')}` : `+${active.remote_jid.split('@')[0].replace(/\D/g, '')}`)}</small>
                   )}
-                </div>
+                </button>
               </header>
               {messageSelecting && (
                 <div className="tw-selection-bar">
@@ -1204,6 +1226,5 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
 
       {toast && <div className={`toast notification-surface ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}><span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Fermer"><X size={16} /></button></div>}
     </div>
-    </TerawhatsMediaViewerHost>
   )
 }

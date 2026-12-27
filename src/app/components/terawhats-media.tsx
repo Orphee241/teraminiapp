@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Download, X, Volume2, VolumeX } from 'lucide-react'
+import { fetchAvatar } from './terawhats-avatar'
 
 /* ── Cache des médias WhatsApp ───────────────────────────────────────────────────────────────
  * Un média est téléchargé une seule fois puis réutilisé partout :
@@ -112,7 +113,7 @@ function formatSeconds(seconds: number) {
 
 /** Plein écran média : fond noir, image centrée, vidéo avec lecture automatique, barre de
  *  progression et son ; la croix en haut à droite indique clairement comment fermer. */
-function MediaViewer({ kind, url, name, extension, contactName, contactPhone, onClose }: { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string; onClose: () => void }) {
+function MediaViewer({ kind, url, name, extension, contactName, contactPhone, contactInitial, onClose }: { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string; contactInitial?: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -173,10 +174,26 @@ function MediaViewer({ kind, url, name, extension, contactName, contactPhone, on
         <button type="button" className="tw-viewer-btn tw-viewer-download" onClick={download} aria-label="Télécharger"><Download size={19} /></button>
         <button type="button" className="tw-viewer-close" onClick={onClose} aria-label="Fermer"><X size={22} /></button>
       </div>
-      {(contactName || contactPhone) && (
+      {(contactName || contactPhone) && !contactInitial && (
         <div className="tw-viewer-contact">
           {contactName && <strong>{contactName}</strong>}
           {contactPhone && <small>{contactPhone}</small>}
+        </div>
+      )}
+      {contactInitial !== undefined && (
+        <div className="tw-profile-view" role="dialog" aria-modal="true" aria-label={`Photo de ${contactName || 'contact'}`} onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+          <div className="tw-profile-card">
+            <div className="tw-profile-photo">
+              {contactInitial ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={url} alt={contactName || 'Photo de profil'} />
+              ) : (
+                <span className="tw-profile-initial">{(contactName || '?').slice(0, 1).toUpperCase()}</span>
+              )}
+            </div>
+            {contactName && <h3 className="tw-profile-name">{contactName}</h3>}
+            {contactPhone && <p className="tw-profile-phone">{contactPhone}</p>}
+          </div>
         </div>
       )}
       {kind === 'image' ? (
@@ -204,17 +221,35 @@ function MediaViewer({ kind, url, name, extension, contactName, contactPhone, on
 }
 
 // Contexte partagé pour que la visionneuse soit montée une seule fois par l'espace Terawhats.
-type ViewerState = { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string } | null
+type ViewerState = { kind: 'image' | 'video'; url: string; name?: string; extension?: string; contactName?: string; contactPhone?: string; contactPhoto?: boolean } | null
+// contactPhoto: true = url est la photo de profil du contact ; false = pas de photo (initiale affichée)
 const ViewerContext = React.createContext<(state: ViewerState) => void>(() => undefined)
 export function TerawhatsMediaViewerHost({ children }: { children?: React.ReactNode }) {
   const [viewer, setViewer] = useState<ViewerState>(null)
+  const openContact = React.useCallback((info: { contactName?: string; contactPhone?: string; avatarUrl?: string | null; initData?: string; sessionId?: string; jid?: string }) => {
+    // Aperçu du destinataire comme WhatsApp : photo (ou initiale) agrandie + nom + numéro.
+    const show = (url: string | null) => setViewer({ kind: 'image', url: url || '', contactName: info.contactName, contactPhone: info.contactPhone, contactPhoto: Boolean(url) })
+    if (info.avatarUrl) { show(info.avatarUrl); return }
+    if (info.jid && info.initData && info.sessionId && !info.jid.includes('@g.us')) {
+      void fetchAvatar(info.initData, info.sessionId, info.jid).then(show).catch(() => show(null))
+      return
+    }
+    show(null)
+  }, [])
   return (
     <ViewerContext.Provider value={setViewer}>
-      {children}
-      {viewer && <MediaViewer kind={viewer.kind} url={viewer.url} name={viewer.name} extension={viewer.extension} contactName={viewer.contactName} contactPhone={viewer.contactPhone} onClose={() => setViewer(null)} />}
+      <OpenContactContext.Provider value={openContact}>
+        {children}
+        {viewer && <MediaViewer kind={viewer.kind} url={viewer.url} name={viewer.name} extension={viewer.extension} contactName={viewer.contactName} contactPhone={viewer.contactPhone} contactInitial={viewer.contactPhoto !== undefined ? (viewer.contactPhoto ? 'photo' : '') : undefined} onClose={() => setViewer(null)} />}
+      </OpenContactContext.Provider>
     </ViewerContext.Provider>
   )
 }
+
+// Contexte « aperçu du contact » (photo agrandie + nom + numéro), utilisable partout dans l'espace.
+export type ContactPreviewInfo = { contactName?: string; contactPhone?: string; avatarUrl?: string | null; initData?: string; sessionId?: string; jid?: string }
+const OpenContactContext = React.createContext<(info: ContactPreviewInfo) => void>(() => undefined)
+export const useOpenContactPreview = () => React.useContext(OpenContactContext)
 
 /** Les composants média doivent être rendus à l'intérieur de <TerawhatsMediaViewerHost> pour ouvrir la visionneuse. */
 const useOpenViewer = () => React.useContext(ViewerContext)
