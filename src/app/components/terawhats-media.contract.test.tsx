@@ -15,17 +15,18 @@ describe('Terawhats — dates et médias WhatsApp', () => {
   const schema = read('../terawhats/src/schema.sql')
   const css = read('src/app/globals.css')
 
-  it('affiche « Aujourd’hui / Hier / Avant-hier à HH:MM » puis la date en dur, avec séparateur de jour', () => {
+  it('affiche l’heure seule aujourd’hui, « Hier / Avant-hier à HH:MM » puis la date en dur, avec séparateur de jour', () => {
     expect(workspace).toContain("import { formatDayLabel, formatDayOnly } from '../../lib/day-label'")
     expect(workspace).toContain('<time>{formatDayLabel(item.created_at)}')
     expect(workspace).toContain('<time>{formatDayLabel(item.last_at)}</time>')
     expect(workspace).toContain('className="tw-day"')
     expect(workspace).toContain('const showDay = Boolean(dayLabel) && dayLabel !== previousLabel')
     const dayLabel = read('src/lib/day-label.ts')
-    expect(dayLabel).toContain("return `Aujourd'hui à ${time}`")
+    expect(dayLabel).toContain('if (delta === 0) return time')
+    expect(dayLabel).not.toMatch(/return `Aujourd/)
     expect(dayLabel).toContain("return `Hier à ${time}`")
     expect(dayLabel).toContain("return `Avant-hier à ${time}`")
-    expect(dayLabel).toContain('return `${current.day} ${month} ${current.year} à ${time}`')
+    expect(dayLabel).toContain('return `${pad(current.day)}/${pad(current.month)}/${current.year} à ${time}`')
     expect(css).toContain('.tw-day { display:flex; justify-content:center;')
   })
 

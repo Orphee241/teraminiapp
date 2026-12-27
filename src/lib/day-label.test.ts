@@ -5,9 +5,9 @@ import { formatClockTime, formatDayLabel, formatDayOnly } from './day-label'
 const NOW = new Date('2026-12-27T15:00:00Z')
 
 describe('day-label — mention du jour + heure (heure de Libreville)', () => {
-  it('aujourd’hui → « Aujourd’hui à HH:MM »', () => {
-    expect(formatDayLabel('2026-12-27 13:09:31', NOW)).toBe("Aujourd'hui à 14:09")
-    expect(formatDayLabel('2026-12-27T13:09:31Z', NOW)).toBe("Aujourd'hui à 14:09")
+  it('aujourd’hui → heure seule (« HH:MM »)', () => {
+    expect(formatDayLabel('2026-12-27 13:09:31', NOW)).toBe('14:09')
+    expect(formatDayLabel('2026-12-27T13:09:31Z', NOW)).toBe('14:09')
   })
 
   it('hier → « Hier à HH:MM »', () => {
@@ -19,15 +19,15 @@ describe('day-label — mention du jour + heure (heure de Libreville)', () => {
     expect(formatDayLabel('2026-12-25 18:54:57', NOW)).toBe('Avant-hier à 19:54')
   })
 
-  it('au-delà → date en dur « 19 décembre 2026 à 19:05 »', () => {
-    expect(formatDayLabel('2026-12-19 18:05:00', NOW)).toBe('19 décembre 2026 à 19:05')
-    expect(formatDayLabel('2026-12-20 20:48:11', NOW)).toBe('20 décembre 2026 à 21:48')
-    expect(formatDayLabel('2026-01-05 08:00:00', NOW)).toBe('5 janvier 2026 à 09:00')
+  it('au-delà → date en dur « 19/12/2026 à 19:05 »', () => {
+    expect(formatDayLabel('2026-12-19 18:05:00', NOW)).toBe('19/12/2026 à 19:05')
+    expect(formatDayLabel('2026-12-20 20:48:11', NOW)).toBe('20/12/2026 à 21:48')
+    expect(formatDayLabel('2026-01-05 08:00:00', NOW)).toBe('05/01/2026 à 09:00')
   })
 
   it('le passage de minuit se fait en heure de Libreville, pas en UTC', () => {
-    // 23:30 UTC le 26 = 00:30 le 27 à Libreville → « Aujourd'hui ».
-    expect(formatDayLabel('2026-12-26 23:30:00', NOW)).toBe("Aujourd'hui à 00:30")
+    // 23:30 UTC le 26 = 00:30 le 27 à Libreville → heure seule.
+    expect(formatDayLabel('2026-12-26 23:30:00', NOW)).toBe('00:30')
     // 22:59 UTC le 26 = 23:59 le 26 à Libreville → « Hier ».
     expect(formatDayLabel('2026-12-26 22:59:00', NOW)).toBe('Hier à 23:59')
   })
@@ -39,9 +39,9 @@ describe('day-label — mention du jour + heure (heure de Libreville)', () => {
 
   it('variantes : heure seule et jour seul', () => {
     expect(formatClockTime('2026-12-19 18:05:00')).toBe('19:05')
-    expect(formatDayOnly('2026-12-27 13:09:31', NOW)).toBe("Aujourd'hui")
+    expect(formatDayOnly('2026-12-27 13:09:31', NOW)).toBe('')
     expect(formatDayOnly('2026-12-26 14:32:00', NOW)).toBe('Hier')
     expect(formatDayOnly('2026-12-25 18:54:57', NOW)).toBe('Avant-hier')
-    expect(formatDayOnly('2026-12-19 18:05:00', NOW)).toBe('19 décembre 2026')
+    expect(formatDayOnly('2026-12-19 18:05:00', NOW)).toBe('19/12/2026')
   })
 })

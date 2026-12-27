@@ -1,9 +1,9 @@
 /** Mention du jour + heure, comme WhatsApp/Telegram.
  *
- *  - aujourd'hui  → « Aujourd'hui à 14:32 »
+ *  - aujourd'hui  → « 14:32 » (heure seule)
  *  - hier         → « Hier à 14:32 »
  *  - avant-hier   → « Avant-hier à 14:32 »
- *  - sinon        → « 19 décembre 2026 à 19:05 »
+ *  - sinon        → « 19/12/2026 à 19:05 »
  *
  *  Jour calculé en heure de Libreville (Africa/Libreville, UTC+1) pour que « aujourd'hui » reste
  *  juste pour l'utilisateur même si l'appareil est dans un autre fuseau.
@@ -34,8 +34,8 @@ export function parseTimestamp(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-/** Libellé complet : « Aujourd'hui à 14:32 », « Hier à 14:32 », « Avant-hier à 14:32 »,
- *  « 19 décembre 2026 à 19:05 ». */
+/** Libellé complet : « 14:32 » pour aujourd'hui, « Hier à 14:32 », « Avant-hier à 14:32 »,
+ *  « 19/12/2026 à 19:05 ». */
 export function formatDayLabel(value: string, now: Date = new Date(), timeZone: string = DISPLAY_TIME_ZONE): string {
   const date = parseTimestamp(value)
   if (!date) return ''
@@ -43,11 +43,11 @@ export function formatDayLabel(value: string, now: Date = new Date(), timeZone: 
   const reference = partsInZone(now, timeZone)
   const delta = dayNumber(reference) - dayNumber(current)
   const time = `${pad(current.hour)}:${pad(current.minute)}`
-  if (delta === 0) return `Aujourd'hui à ${time}`
+  if (delta === 0) return time
   if (delta === 1) return `Hier à ${time}`
   if (delta === 2) return `Avant-hier à ${time}`
-  const month = new Intl.DateTimeFormat('fr-FR', { timeZone, month: 'long' }).format(date)
-  return `${current.day} ${month} ${current.year} à ${time}`
+  if (delta < 0) return time
+  return `${pad(current.day)}/${pad(current.month)}/${current.year} à ${time}`
 }
 
 /** Heure seule (« 14:32 ») pour les listes compactes. */
@@ -58,9 +58,17 @@ export function formatClockTime(value: string, timeZone: string = DISPLAY_TIME_Z
   return `${pad(parts.hour)}:${pad(parts.minute)}`
 }
 
-/** Libellé du jour seul (« Aujourd'hui », « Hier », « Avant-hier », « 19 décembre 2026 »),
+/** Libellé du jour seul (« Hier », « Avant-hier », « 19/12/2026 » ; vide aujourd'hui),
  *  pour un séparateur de date dans le fil de messages. */
 export function formatDayOnly(value: string, now: Date = new Date(), timeZone: string = DISPLAY_TIME_ZONE): string {
-  const label = formatDayLabel(value, now, timeZone)
-  return label.replace(/ à \d{2}:\d{2}$/, '')
+  const date = parseTimestamp(value)
+  if (!date) return ''
+  const current = partsInZone(date, timeZone)
+  const reference = partsInZone(now, timeZone)
+  const delta = dayNumber(reference) - dayNumber(current)
+  // Jour courant : le message n'affiche que l'heure, donc aucun séparateur.
+  if (delta <= 0) return ''
+  if (delta === 1) return 'Hier'
+  if (delta === 2) return 'Avant-hier'
+  return `${pad(current.day)}/${pad(current.month)}/${current.year}`
 }
