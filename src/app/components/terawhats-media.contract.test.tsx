@@ -62,6 +62,29 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(workspace).toContain('preloadTerawhatsMedia')
   })
 
+  it('bouton telecharger telecharge vraiment et le bouton fermer est colle a droite', () => {
+    expect(media).toContain('onClick={download}')
+    expect(media).toContain("link.download = filename")
+    expect(media).toContain('URL.createObjectURL(blob)')
+    expect(media).not.toContain('className="tw-viewer-btn tw-viewer-download" href={url}')
+    expect(css).toContain('.tw-viewer-top { position:absolute; top:calc(12px + var(--telegram-top-inset) + 44px); right:12px;')
+    expect(css).toContain('.tw-viewer-close { display:grid; place-items:center; width:40px; height:40px;')
+  })
+
+  it('sous-menus WhatsApp et apercus de conversation en 15,5 px', () => {
+    expect(css).toContain('.tw-subtabs button { flex:0 0 auto; padding:6px 12px; font-size:15.5px;')
+    expect(css).toContain('.tw-conversation-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:15.5px; }')
+    expect(css).toContain('font-size:15.5px; font-weight:600')
+  })
+
+  it('position de lecture memorisee a la sortie (bouton retour et bouton Telegram)', () => {
+    expect(workspace).toContain('const leaveActive = React.useCallback')
+    expect(workspace).toContain('const pendingScroll = React.useRef')
+    expect(workspace).toContain('if (active) { leaveActive(); return true }')
+    expect(workspace).toContain('onClick={leaveActive}')
+    expect(workspace).toContain('pendingScroll.current = scrollState.current.key === savedKey')
+  })
+
   it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {
     expect(workspace).toContain('function mediaPreviewLabel(')
     expect(workspace).toContain('{item.last_message || mediaPreviewLabel(item.last_kind)}')
