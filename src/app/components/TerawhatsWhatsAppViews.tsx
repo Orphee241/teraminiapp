@@ -30,7 +30,7 @@ export type TwSubProps = {
 
 type Contact = { jid: string; phone: string; name: string }
 type RecipientRow = { jid: string; phone: string; status: string; error: string; message_id: string; updated_at: string }
-type Group = { jid?: string; id?: string; subject?: string; name?: string; participants?: number; desc?: string }
+type Group = { jid?: string; id?: string; subject?: string; name?: string; participants?: number | unknown[]; desc?: string }
 type StatusItem = { id: string; kind: string; body: string; created_at: string; direction: string }
 type StatusAuthor = {
   id: string; author_jid: string; author_name: string; kind: string; body: string;
@@ -52,6 +52,13 @@ function formatTime(value: string) {
 
 function groupIdOf(item: Group) { return String(item.jid || item.id || '') }
 function groupNameOf(item: Group) { return String(item.subject || item.name || 'Groupe') }
+/** Nombre de membres : Waxum renvoie parfois un tableau de participants (jamais affiché brut). */
+function memberCount(value: number | unknown[] | null | undefined) {
+  if (Array.isArray(value)) return value.length
+  const count = Number(value ?? 0)
+  return Number.isFinite(count) ? count : 0
+}
+function membersLabel(count: number) { return `${count} membre${count > 1 ? 's' : ''}` }
 
 function StatusKindIcon({ kind }: { kind: string }) {
   if (kind === 'image') return <ImageIcon size={14} />
@@ -173,7 +180,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
                   <span className="tw-avatar">{name.slice(0, 1).toUpperCase()}</span>
                   <span className="tw-conversation-copy">
                     <strong>{name}</strong>
-                    <small>{item.participants ? `${item.participants} membre${Number(item.participants) > 1 ? 's' : ''}` : 'Groupe'}</small>
+                    <small>{memberCount(item.participants) ? membersLabel(memberCount(item.participants)) : 'Groupe'}</small>
                   </span>
                 </button>
               </div>
@@ -190,7 +197,7 @@ export function WhatsAppGroups({ initData, sessionId, api, post, busy, showToast
               <span className="tw-avatar small">{groupNameOf(selected).slice(0, 1).toUpperCase()}</span>
               <div className="tw-chat-id">
                 <strong>{groupNameOf(selected)}</strong>
-                <small>{loadingInfo ? 'Chargement…' : `${Number(info?.participants ?? selected.participants ?? 0) || 0} membre${Number(info?.participants ?? selected.participants ?? 0) > 1 ? 's' : ''}`}</small>
+                <small>{loadingInfo ? 'Chargement…' : membersLabel(memberCount(info?.participants ?? selected.participants))}</small>
               </div>
             </header>
             <div className="tw-messages">

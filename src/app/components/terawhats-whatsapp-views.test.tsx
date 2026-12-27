@@ -46,4 +46,14 @@ describe('Terawhats — sous-vues WhatsApp', () => {
       expect(views).toContain(`action: '${action}'`)
     }
   })
+
+  it('groupes : nombre de membres sain (jamais [object Object]) et boutons de panneau conformes a l identite', () => {
+    expect(views).toContain('function memberCount(')
+    expect(views).toContain('membersLabel(memberCount(info?.participants ?? selected.participants))')
+    expect(views).not.toContain('${item.participants} membre')
+    const css = readFileSync(resolve(__dirname, '../globals.css'), 'utf8')
+    expect(css).toContain('.tw-panel-actions .primary-button')
+    expect(css).toContain('.tw-panel-actions .secondary-button')
+    expect(css).toContain('.tw-panel-actions .danger-button')
+  })
 })
