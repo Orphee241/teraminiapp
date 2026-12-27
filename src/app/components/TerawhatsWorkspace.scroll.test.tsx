@@ -116,4 +116,13 @@ describe('Terawhats — retour dans une conversation au même endroit', () => {
     await waitFor(() => expect(document.querySelector('.tw-messages')).toBeTruthy())
     expect((document.querySelector('.tw-messages') as HTMLDivElement).scrollTop).toBe(2400)
   })
+
+  it('première ouverture d’une conversation : arrive directement sur le dernier message (en bas)', async () => {
+    render(<TerawhatsWorkspace initData="init-data" onClose={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Client test/ }))
+    await screen.findByText('Message 30')
+    const node = layoutMessages() as HTMLDivElement
+    waitFor(() => expect(node.scrollTop).toBe(2400)) // 30 bulles × 100 - 600 = bas du fil
+    expect(node.scrollTop).toBe(2400)
+  })
 })

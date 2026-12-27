@@ -356,7 +356,11 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
     // Position mémorisée pour cette conversation : appliquée dès que les messages arrivent.
     const savedKey = `${item.channel}:${item.remote_jid}`
     const hasSaved = savedScrollByConversation.current.has(savedKey) || (scrollState.current.key === savedKey && scrollState.current.saved)
-    pendingScroll.current = hasSaved ? { key: savedKey, top: scrollState.current.key === savedKey ? scrollState.current.top : 0, atBottom: false } : null
+    // Aucune position mémorisée (première ouverture) : on arrive directement en bas, sur le dernier
+    // message, comme dans la conversation avec Michelle.
+    pendingScroll.current = hasSaved
+      ? { key: savedKey, top: scrollState.current.key === savedKey ? scrollState.current.top : 0, atBottom: false }
+      : { key: savedKey, top: 0, atBottom: true }
     const cachedThread = getCachedThread<Message>(scope, item.channel, item.remote_jid)
     const preload = (list: Message[]) => {
       // Précharge en arrière-plan : les médias s'affichent instantanément et restent en cache.
@@ -567,7 +571,12 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
     const key = `${active.channel}:${active.remote_jid}`
     // Une seule restauration par affichage de conversation : l'ancre est appliquee puis on rend la main.
     if (!pendingScroll.current || pendingScroll.current.key !== key) return
-    restoreScrollPosition(node, active)
+    if (pendingScroll.current.atBottom) {
+      node.scrollTop = node.scrollHeight
+      scrollState.current = { key, top: node.scrollTop, atBottom: true, saved: true }
+    } else {
+      restoreScrollPosition(node, active)
+    }
     pendingScroll.current = null
   })
 
@@ -586,6 +595,13 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
       } else if (active) {
         rememberScrollPosition(node, active)
       }
+      return
+    }
+    // Messages d'une conversation qui vient d'être chargée : si elle n'a pas de position
+    // memorisee (premiere ouverture), on se cale sur le dernier message.
+    if (active && !scrollState.current.saved) {
+      node.scrollTop = node.scrollHeight
+      rememberScrollPosition(node, active)
       return
     }
     // Meme conversation : les messages ont change. Si l'utilisateur etait en bas, on suit le
