@@ -122,7 +122,8 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(workspace).toContain('const pendingScroll = React.useRef')
     expect(workspace).toContain('if (active) { leaveActive(); return true }')
     expect(workspace).toContain('onClick={leaveActive}')
-    expect(workspace).toContain('pendingScroll.current = hasSaved ? { key: savedKey')
+    expect(workspace).toContain('pendingScroll.current = hasSaved')
+    expect(workspace).toContain(': { key: savedKey, top: 0, atBottom: true }')
   })
 
   it('l’aperçu des conversations ne montre plus [image] / [template] / [text]', () => {

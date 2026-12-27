@@ -117,6 +117,15 @@ export async function GET(request: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.listStatuses(guarded.ctx, id))
     }
+    if (view === 'ai') {
+      const id = String(request.nextUrl.searchParams.get('session') || '')
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const section = String(request.nextUrl.searchParams.get('section') || '')
+      if (section === 'knowledge') return NextResponse.json(await terawhats.aiKnowledge(guarded.ctx, id))
+      if (section === 'records') return NextResponse.json(await terawhats.aiRecords(guarded.ctx, id, String(request.nextUrl.searchParams.get('kind') || '')))
+      if (section === 'schedules') return NextResponse.json(await terawhats.aiSchedules(guarded.ctx, id))
+      return NextResponse.json(await terawhats.aiAutomation(guarded.ctx, id))
+    }
     if (view === 'channels') {
       const id = String(request.nextUrl.searchParams.get('session') || '')
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
@@ -185,6 +194,51 @@ export async function POST(request: NextRequest) {
       const id = String(body.id || '').trim()
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
       return NextResponse.json(await terawhats.publishChannelMessage(guarded.ctx, id, { channelId: String(body.channelId || ''), text: String(body.text || '') }))
+    }
+    if (action === 'ai.save') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.saveAiAutomation(guarded.ctx, id, {
+        enabled: body.enabled === undefined ? undefined : Boolean(body.enabled),
+        personality: body.personality === undefined ? undefined : String(body.personality || ''),
+        instructions: body.instructions === undefined ? undefined : String(body.instructions || ''),
+        business: body.business === undefined ? undefined : String(body.business || ''),
+        scope_jids: body.scope_jids === undefined ? undefined : String(body.scope_jids || ''),
+      }))
+    }
+    if (action === 'ai.test') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.testAiAssistant(guarded.ctx, id, String(body.message || '')))
+    }
+    if (action === 'ai.knowledge.add') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      const payload: Record<string, unknown> = { title: String(body.title || ''), text: String(body.text || '') }
+      if (body.base64) { payload.base64 = String(body.base64); payload.filename = String(body.filename || 'document.pdf'); payload.mimetype = String(body.mimetype || 'application/pdf') }
+      return NextResponse.json(await terawhats.addAiKnowledge(guarded.ctx, id, payload))
+    }
+    if (action === 'ai.knowledge.delete') {
+      const id = String(body.id || '').trim()
+      const docId = String(body.docId || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !docId) return NextResponse.json({ error: 'Document invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.deleteAiKnowledge(guarded.ctx, id, docId))
+    }
+    if (action === 'ai.record.create') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.createAiRecord(guarded.ctx, id, { kind: String(body.kind || 'order'), data: body.data || {}, customer_name: String(body.customer_name || ''), remote_jid: String(body.remote_jid || '') }))
+    }
+    if (action === 'ai.schedule.create') {
+      const id = String(body.id || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return NextResponse.json({ error: 'Session invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.scheduleAiSend(guarded.ctx, id, { jid: String(body.jid || ''), text: String(body.text || ''), send_at: String(body.send_at || ''), kind: String(body.kind || 'scheduled') }))
+    }
+    if (action === 'ai.schedule.cancel') {
+      const id = String(body.id || '').trim()
+      const scheduleId = String(body.scheduleId || '').trim()
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !scheduleId) return NextResponse.json({ error: 'Planification invalide.' }, { status: 400 })
+      return NextResponse.json(await terawhats.cancelAiSchedule(guarded.ctx, id, scheduleId))
     }
     if (action === 'pacing') {
       const id = String(body.id || '').trim()

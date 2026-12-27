@@ -10,6 +10,7 @@ import { LONG_PRESS_MS } from '../../lib/gestures'
 import { searchMatch } from '../../lib/search-match'
 import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-session'
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
+import { WhatsAppAutomations } from './TerawhatsAutomations'
 import { ContactAvatar } from './terawhats-avatar'
 import { applyAnchorToElement, readAnchorFromElement, type ScrollAnchor } from '../../lib/scroll-anchor'
 import { formatDayLabel, formatDayOnly, formatListDay } from '../../lib/day-label'
@@ -42,6 +43,7 @@ const WHATSAPP_SECTIONS = [
   { id: 'statuses', label: 'Statuts' },
   { id: 'channels', label: 'Canaux' },
   { id: 'campaigns', label: 'Campagne' },
+  { id: 'automations', label: 'Automatisations' },
 ] as const
 type WhatsAppSection = typeof WHATSAPP_SECTIONS[number]['id']
 
@@ -959,6 +961,9 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
       )}
       {channel === 'whatsapp' && whatsOption === 'campaigns' && (
         <WhatsAppCampaigns initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+      )}
+      {channel === 'whatsapp' && whatsOption === 'automations' && (
+        <WhatsAppAutomations initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
 
       {!(channel === 'whatsapp' && whatsOption !== 'conversations') && (

@@ -1260,6 +1260,40 @@ html:has(.tw-shell), body:has(.tw-shell) { overflow:hidden; }
 .voice-duration { flex:none; font-family:var(--font-oswald); font-size:12px; color:#9aa3b1; font-variant-numeric:tabular-nums; }
 .voice-player-failed, .voice-player-loading { display:inline-block; padding:10px 0; font-size:13px; color:#9aa3b1; }
 
+/* Automatisations Terawhats (assistant IA) : même identité que les autres sous-vues */
+.tw-automations { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.tw-ai-tabs { flex:0 0 auto; padding:8px 10px; border-bottom:1px solid var(--line); }
+.tw-ai-tabs button { display:inline-flex; align-items:center; gap:6px; }
+.tw-ai-panel { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:10px; }
+.tw-ai-panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.tw-ai-panel-head strong { font-size:15.5px; }
+.tw-ai-status { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.tw-ai-badge { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border:1px solid var(--line); border-radius:5px; background:#10131b; color:#e9edf4; font-size:12px; }
+.tw-ai-state { padding:4px 9px; border-radius:5px; font-size:12px; color:var(--muted); border:1px solid var(--line); }
+.tw-ai-state.on { color:#52d68b; border-color:rgba(82,214,139,.45); background:#10271d; }
+.tw-ai-toggle { width:auto; margin:0 0 0 auto; min-height:38px; padding:9px 14px; font-size:12px; display:inline-flex; align-items:center; gap:7px; }
+.tw-ai-toggle.danger { background:#b51f43; color:#fff; }
+.tw-ai-field { display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted); }
+.tw-ai-textarea { height:auto; padding:10px 12px; resize:vertical; line-height:1.4; font-size:15.5px; }
+.tw-ai-actions { justify-content:flex-end; }
+.tw-ai-test { margin-top:4px; }
+.tw-ai-test .tw-composer-row { display:flex; gap:8px; align-items:center; }
+.tw-ai-test .tw-composer-row .tw-input { flex:1; min-width:0; height:40px; line-height:40px; }
+.tw-ai-answer { margin:0; padding:9px 11px; border:1px solid var(--line); border-radius:5px; background:#10131b; color:#e9edf4; font-size:15.5px; line-height:1.4; white-space:pre-wrap; }
+.tw-ai-warning { margin:0; padding:8px 11px; border:1px solid rgba(240,106,139,.45); border-radius:5px; background:#21121a; color:#f4b8c8; font-size:12px; }
+.tw-ai-hint { margin:0; color:var(--muted); font-size:12px; }
+.tw-ai-new { width:auto; margin:0; min-height:38px; padding:9px 14px; font-size:12px; display:inline-flex; align-items:center; gap:7px; }
+.tw-ai-target { margin:0; }
+.tw-ai-list { display:flex; flex-direction:column; gap:6px; }
+.tw-ai-row { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--line); border-radius:5px; background:#0c0f15; }
+.tw-ai-row-icon { flex:0 0 28px; width:28px; height:28px; display:grid; place-items:center; border-radius:5px; background:#1c2330; color:#dfe5ee; }
+.tw-ai-row-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.tw-ai-row-copy strong { font-size:15.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tw-ai-row-copy small { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+.tw-ai-cancel { width:auto; margin:0; min-height:32px; padding:6px 10px; font-size:12px; }
+.tw-automations .tw-dialog { gap:8px; }
+.tw-automations .tw-dialog .tw-input { height:40px; }
+
 /* Médias WhatsApp dans les bulles Terawhats : image, vidéo, lecteur audio, document */
 .tw-media-image { display:block; width:240px; max-width:100%; max-height:340px; height:auto; border-radius:10px; object-fit:cover; cursor:zoom-in; }
 .tw-media-video { display:block; max-width:240px; max-height:320px; border-radius:10px; background:#000; }
