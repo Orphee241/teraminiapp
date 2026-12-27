@@ -39,6 +39,11 @@ const failure = (error: unknown) => {
     return NextResponse.json({ error: safe }, { status })
   }
   if (error instanceof TerawhatsUnavailable) return NextResponse.json({ error: 'Service Terawhats momentanément indisponible.' }, { status: 503 })
+  const raw = String((error as Error)?.message || '').trim()
+  if (raw === 'request_json_invalid' || raw === 'request_body_invalid_or_too_large') {
+    return NextResponse.json({ error: 'Requête invalide ou trop volumineuse.' }, { status: 413 })
+  }
+  console.error('[terawhats] erreur serveur:', raw || error)
   return NextResponse.json({ error: 'Service Terawhats momentanément indisponible.' }, { status: 503 })
 }
 
@@ -141,7 +146,9 @@ export async function POST(request: NextRequest) {
   if ('response' in guarded) return guarded.response
   if (!terawhats.isConfigured()) return NextResponse.json({ error: 'Service Terawhats non configuré.' }, { status: 503 })
   try {
-    const body = await readBoundedJson(request, 1_500_000) as Record<string, unknown>
+    // Les imports de PDF de l'assistant IA peuvent peser quelques Mo (base64) : limite adaptee.
+    // Les autres actions gardent la limite serree.
+    const body = await readBoundedJson(request, 4_000_000) as Record<string, unknown>
     const action = String(body.action || '')
     if (action === 'message.send') {
       const id = String(body.id || '').trim()

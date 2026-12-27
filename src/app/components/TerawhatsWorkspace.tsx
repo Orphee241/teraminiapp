@@ -255,6 +255,12 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
     return payload
   }, [initData])
 
+  // Wrappers stables pour les sous-vues : identite constante tant que initData ne change pas.
+  // Sans cela, un `api={{ get: api, post }}` recree a chaque rendu relance le chargement
+  // (et ecrase le texte que l'utilisateur est en train de saisir).
+  const automationApi = React.useMemo(() => ({ get: api, post }), [api, post])
+  const automationPost = post
+
   const loadOverview = React.useCallback(async ({ force = false } = {}) => {
     const cached = !force ? getMiscCache<{ sessions: Session[]; bots: Bot[] }>(scope, 'overview', 60_000) : null
     if (cached) {
@@ -963,7 +969,7 @@ function TerawhatsWorkspaceInner({ initData, onClose, openSection, onBackHandler
         <WhatsAppCampaigns initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
       {channel === 'whatsapp' && whatsOption === 'automations' && (
-        <WhatsAppAutomations initData={initData} sessionId={sessionId} api={{ get: api, post }} post={post} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
+        <WhatsAppAutomations initData={initData} sessionId={sessionId} api={automationApi} post={automationPost} busy={busy !== ''} showToast={showToast} onBackHandlerChange={onBackHandlerChange} />
       )}
 
       {!(channel === 'whatsapp' && whatsOption !== 'conversations') && (

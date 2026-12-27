@@ -8,7 +8,7 @@
 // boutons d'identité (primary/secondary/danger), police 15,5 px et rayon 5 px.
 
 import React from 'react'
-import { Plus, Search, X, Trash2, Send, Sparkles, FileText, Upload, Clock, ShoppingBag, CalendarClock, BookOpen } from 'lucide-react'
+import { Plus, Search, X, Trash2, Send, FileText, Upload, Clock, ShoppingBag, CalendarClock, BookOpen } from 'lucide-react'
 import type { TwSubProps } from './TerawhatsWhatsAppViews'
 
 type AiSettings = { enabled: number | boolean; personality: string; instructions: string; business: string; scope_jids: string }
@@ -17,7 +17,7 @@ type AiRecord = { id: string; kind: string; title: string; details: string; amou
 type AiSchedule = { id: string; jid: string; text: string; kind: string; send_at: string; status: string; error: string }
 
 const TABS = [
-  { id: 'assistant', label: 'Assistant', icon: Sparkles },
+  { id: 'assistant', label: 'Assistant', icon: null },
   { id: 'knowledge', label: 'Connaissances', icon: BookOpen },
   { id: 'orders', label: 'Commandes & RDV', icon: ShoppingBag },
   { id: 'scheduled', label: 'Relances & envois', icon: Clock },
@@ -61,6 +61,7 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
   const [creatingSchedule, setCreatingSchedule] = React.useState(false)
   const [scheduleForm, setScheduleForm] = React.useState({ jid: '', text: '', sendAt: '' })
   const [confirmDelete, setConfirmDelete] = React.useState<KnowledgeDoc | null>(null)
+  const loadedOnce = React.useRef(false)
 
   React.useEffect(() => {
     onBackHandlerChange?.(() => {
@@ -84,7 +85,9 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
         scope_jids: String(data?.settings?.scope_jids || ''),
       }
       setConfigured(data?.configured !== false)
-      setSettings(next); setDraft(next)
+      setSettings(next)
+      // Ne jamais ecraser une saisie en cours : le brouillon n'est initialise qu'au premier chargement.
+      if (!loadedOnce.current) { loadedOnce.current = true; setDraft(next) }
     } catch (cause) { showToast(cause instanceof Error ? cause.message : 'Automatisations indisponibles.', 'error') }
     finally { setLoading(false) }
   }, [api, sessionId, showToast])
@@ -231,7 +234,7 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
           const Icon = item.icon
           return (
             <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => { setTab(item.id); setSearch('') }}>
-              <Icon size={15} /> {item.label}
+              {Icon ? <Icon size={15} /> : null} {item.label}
             </button>
           )
         })}
@@ -242,7 +245,7 @@ export function WhatsAppAutomations({ sessionId, api, post, busy, showToast, onB
       {!loading && tab === 'assistant' && (
         <div className="tw-ai-panel">
           <div className="tw-ai-status">
-            <span className="tw-ai-badge"><Sparkles size={14} /> DeepSeek-Flash</span>
+            <span className="tw-ai-badge">Assistant IA</span>
             <span className={`tw-ai-state${draft.enabled ? ' on' : ''}`}>{draft.enabled ? 'Assistant actif' : 'Assistant en pause'}</span>
             <button type="button" className={`primary-button tw-ai-toggle${draft.enabled ? ' danger' : ''}`} onClick={() => void toggleEnabled()} disabled={saving}>{draft.enabled ? 'Mettre en pause' : 'Activer l’assistant'}</button>
           </div>

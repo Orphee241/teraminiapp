@@ -73,4 +73,18 @@ describe('Terawhats — sous-vues WhatsApp', () => {
     expect(css).toContain('.tw-automations')
     expect(css).toContain('.tw-ai-panel')
   })
+
+  it('Automatisations : saisie non écrasée, coins arrondis 6 px, sans étoile ni mention DeepSeek, upload PDF sans faux 503', () => {
+    const automations = readFileSync(resolve(__dirname, 'TerawhatsAutomations.tsx'), 'utf8')
+    expect(automations).toContain('loadedOnce')
+    expect(automations).not.toContain('DeepSeek-Flash</')
+    expect(automations).not.toContain('Sparkles')
+    expect(automations).not.toContain('<Sparkles')
+    const css = readFileSync(resolve(__dirname, '../globals.css'), 'utf8')
+    expect(css).toContain('.tw-subtabs button { flex:0 0 auto; padding:6px 12px; font-size:15.5px; color:#aeb6c4; background:#10131b; border:1px solid var(--line); border-radius:6px;')
+    const route = readFileSync(resolve(__dirname, '../api/services/terawhats/route.ts'), 'utf8')
+    expect(route).toContain('request_json_invalid')
+    expect(route).toContain('4_000_000')
+    expect(workspace).toContain('automationApi')
+  })
 })
