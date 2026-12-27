@@ -887,7 +887,10 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
 
   if (loading) return <div className="tw-shell tw-loading" role="status" aria-live="polite" aria-busy="true"><span className="secure-loading-spinner" style={{ '--spinner-color': '#d42e5b' } as React.CSSProperties} aria-hidden="true" /></div>
 
-  const filteredConversations = conversations.filter((item) => searchMatch(search, displayName(item), item.remote_jid, item.last_message, item.title))
+  // `status@broadcast` est le chat technique qui regroupe les statuts WhatsApp : ce n'est pas une
+  // conversation, il a son propre ecran « Statuts » et ne doit jamais apparaitre ici.
+  const realConversations = conversations.filter((item) => item.remote_jid !== 'status@broadcast')
+  const filteredConversations = realConversations.filter((item) => searchMatch(search, displayName(item), item.remote_jid, item.last_message, item.title))
   const pickerItems = channel === 'whatsapp'
     ? [
         ...contacts.map((item) => ({ value: item.phone, label: item.name || `+${item.phone}`, sub: `+${item.phone}`, group: 'Contacts' })),

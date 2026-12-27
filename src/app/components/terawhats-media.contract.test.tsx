@@ -83,6 +83,14 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(workspace).toContain('<ArrowLeft size={22} />')
   })
 
+  it('les statuts WhatsApp (status@broadcast) ne sont jamais listes comme conversation', () => {
+    expect(workspace).toContain("const realConversations = conversations.filter((item) => item.remote_jid !== 'status@broadcast')")
+    expect(workspace).toContain('realConversations.filter((item) => searchMatch(')
+    // cote service : le chat technique est exclu de la liste des conversations
+    const domain = read('../terawhats/src/domain.js')
+    expect(domain).toContain("const withoutStatuses = rows.filter((row) => String(row.remote_jid || '') !== STATUS_CHAT)")
+  })
+
   it('position de lecture par ancre de message (scroll-anchor) appliquee au retour', () => {
     expect(workspace).toContain("import { applyAnchorToElement, readAnchorFromElement")
     expect(workspace).toContain('data-message-id={item.id}')
