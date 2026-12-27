@@ -16,9 +16,11 @@ describe('Terawhats — dates et médias WhatsApp', () => {
   const css = read('src/app/globals.css')
 
   it('affiche l’heure seule aujourd’hui, « Hier / Avant-hier à HH:MM » puis la date en dur, avec séparateur de jour', () => {
-    expect(workspace).toContain("import { formatDayLabel, formatDayOnly } from '../../lib/day-label'")
+    expect(workspace).toContain("import { formatDayLabel, formatDayOnly, formatListDay } from '../../lib/day-label'")
     expect(workspace).toContain('<time>{formatDayLabel(item.created_at)}')
-    expect(workspace).toContain('<time>{formatDayLabel(item.last_at)}</time>')
+    expect(workspace).toContain('<time>{formatListDay(item.last_at)}</time>')
+    expect(workspace).toContain('className="tw-conversation-top"')
+    expect(workspace).toContain('className="tw-conversation-bottom"')
     expect(workspace).toContain('className="tw-day"')
     expect(workspace).toContain('const showDay = Boolean(dayLabel) && dayLabel !== previousLabel')
     const dayLabel = read('src/lib/day-label.ts')

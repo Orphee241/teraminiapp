@@ -920,6 +920,11 @@ select, textarea) {
 .tw-avatar.has-photo { overflow:hidden; background:#1c2330; }
 .tw-avatar img { width:100%; height:100%; object-fit:cover; display:block; border-radius:50%; }
 .tw-conversation-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.tw-conversation-top, .tw-conversation-bottom { display:flex; align-items:center; gap:8px; min-width:0; }
+.tw-conversation-top strong { flex:1; min-width:0; }
+.tw-conversation-top time { flex:0 0 auto; margin-left:auto; color:var(--muted); font-size:12.5px; white-space:nowrap; text-align:right; }
+.tw-conversation-bottom small { flex:1; min-width:0; }
+.tw-conversation-bottom .tw-unread { margin-left:auto; align-self:center; }
 .tw-conversation-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15.5px; font-weight:600; }
 .tw-conversation-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:15.5px; }
 .tw-conversation-main time { flex:0 0 auto; color:var(--muted); font-size:12.5px; }

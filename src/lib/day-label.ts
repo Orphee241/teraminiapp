@@ -72,3 +72,17 @@ export function formatDayOnly(value: string, now: Date = new Date(), timeZone: s
   if (delta === 2) return 'Avant-hier'
   return `${pad(current.day)}/${pad(current.month)}/${current.year}`
 }
+
+/** Libellé compact pour la LISTE des conversations : heure seule aujourd'hui (« 14:32 »),
+ *  « Hier », « Avant-hier », puis la date en dur « 19/12/2026 » (sans heure). */
+export function formatListDay(value: string, now: Date = new Date(), timeZone: string = DISPLAY_TIME_ZONE): string {
+  const date = parseTimestamp(value)
+  if (!date) return ''
+  const current = partsInZone(date, timeZone)
+  const reference = partsInZone(now, timeZone)
+  const delta = dayNumber(reference) - dayNumber(current)
+  if (delta <= 0) return `${pad(current.hour)}:${pad(current.minute)}`
+  if (delta === 1) return 'Hier'
+  if (delta === 2) return 'Avant-hier'
+  return `${pad(current.day)}/${pad(current.month)}/${current.year}`
+}

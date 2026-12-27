@@ -12,7 +12,7 @@ import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-sessio
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
 import { applyAnchorToElement, readAnchorFromElement, type ScrollAnchor } from '../../lib/scroll-anchor'
-import { formatDayLabel, formatDayOnly } from '../../lib/day-label'
+import { formatDayLabel, formatDayOnly, formatListDay } from '../../lib/day-label'
 import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, preloadTerawhatsMedia } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
@@ -954,11 +954,15 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                     {selecting && <span className={`tw-checkbox${selectedConversations.includes(conversationKey(item)) ? ' checked' : ''}`} aria-hidden="true">{selectedConversations.includes(conversationKey(item)) ? '✓' : ''}</span>}
                     <ContactAvatar initData={initData} sessionId={sessionId} jid={item.remote_jid} label={name} />
                     <span className="tw-conversation-copy">
-                      <strong>{name}</strong>
-                      <small>{item.last_message || mediaPreviewLabel(item.last_kind)}</small>
+                      <span className="tw-conversation-top">
+                        <strong>{name}</strong>
+                        <time>{formatListDay(item.last_at)}</time>
+                      </span>
+                      <span className="tw-conversation-bottom">
+                        <small>{item.last_message || mediaPreviewLabel(item.last_kind)}</small>
+                        {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
+                      </span>
                     </span>
-                    {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
-                    <time>{formatDayLabel(item.last_at)}</time>
                   </button>
                   <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>
                   {menuId === `${item.channel}:${item.remote_jid}` && (

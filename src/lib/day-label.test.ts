@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClockTime, formatDayLabel, formatDayOnly } from './day-label'
+import { formatClockTime, formatDayLabel, formatDayOnly, formatListDay } from './day-label'
 
 // Référence : samedi 27 décembre 2026 vers 15h UTC (= 16h à Libreville).
 const NOW = new Date('2026-12-27T15:00:00Z')
@@ -43,5 +43,14 @@ describe('day-label — mention du jour + heure (heure de Libreville)', () => {
     expect(formatDayOnly('2026-12-26 14:32:00', NOW)).toBe('Hier')
     expect(formatDayOnly('2026-12-25 18:54:57', NOW)).toBe('Avant-hier')
     expect(formatDayOnly('2026-12-19 18:05:00', NOW)).toBe('19/12/2026')
+  })
+
+  it('liste des conversations : heure aujourd’hui, Hier/Date sans heure au-delà', () => {
+    expect(formatListDay('2026-12-27 13:09:31', NOW)).toBe('14:09')
+    expect(formatListDay('2026-12-26 14:32:00', NOW)).toBe('Hier')
+    expect(formatListDay('2026-12-25 18:54:57', NOW)).toBe('Avant-hier')
+    expect(formatListDay('2026-12-24 09:15:00', NOW)).toBe('24/12/2026')
+    expect(formatListDay('2026-12-19 18:05:00', NOW)).toBe('19/12/2026')
+    expect(formatListDay('', NOW)).toBe('')
   })
 })
