@@ -15,11 +15,18 @@ describe('Terawhats — dates et médias WhatsApp', () => {
   const schema = read('../terawhats/src/schema.sql')
   const css = read('src/app/globals.css')
 
-  it('affiche la date avec l’heure des messages et des conversations', () => {
-    expect(workspace).toContain('function formatDateTime(')
-    expect(workspace).toContain("year: 'numeric', hour: '2-digit', minute: '2-digit'")
-    expect(workspace).toContain('<time>{formatDateTime(item.created_at)}')
-    expect(workspace).toContain('<time>{formatDateTime(item.last_at)}</time>')
+  it('affiche « Aujourd’hui / Hier / Avant-hier à HH:MM » puis la date en dur, avec séparateur de jour', () => {
+    expect(workspace).toContain("import { formatDayLabel, formatDayOnly } from '../../lib/day-label'")
+    expect(workspace).toContain('<time>{formatDayLabel(item.created_at)}')
+    expect(workspace).toContain('<time>{formatDayLabel(item.last_at)}</time>')
+    expect(workspace).toContain('className="tw-day"')
+    expect(workspace).toContain('const showDay = Boolean(dayLabel) && dayLabel !== previousLabel')
+    const dayLabel = read('src/lib/day-label.ts')
+    expect(dayLabel).toContain("return `Aujourd'hui à ${time}`")
+    expect(dayLabel).toContain("return `Hier à ${time}`")
+    expect(dayLabel).toContain("return `Avant-hier à ${time}`")
+    expect(dayLabel).toContain('return `${current.day} ${month} ${current.year} à ${time}`')
+    expect(css).toContain('.tw-day { display:flex; justify-content:center;')
   })
 
   it('rend les images, vidéos et audios avec de vrais lecteurs (pas de badge « image »)', () => {
@@ -81,6 +88,14 @@ describe('Terawhats — dates et médias WhatsApp', () => {
     expect(css).toContain('.tw-search input { flex:1; min-width:0; height:38px; border:0; background:transparent; color:#f7f8fa; font:inherit; font-size:15.5px;')
     expect(css).toContain('.tw-chat-back { display:none; width:44px; height:44px; min-width:44px;')
     expect(workspace).toContain('<ArrowLeft size={22} />')
+  })
+
+  it('toutes les conversations (au-delà de 100) sont chargees, y compris celles du 20 décembre', () => {
+    // service : limites elargies pour ne plus masquer les anciennes conversations
+    expect(domain).toContain('const capped = Math.min(Math.max(Number(limit) || 200, 1), 500)')
+    expect(store).toContain('const capped = Math.min(Math.max(Number(limit) || 200, 1), 500)')
+    const repository = read('src/modules/terawhats/server/repository.ts')
+    expect(repository).toContain('params.limit || 500')
   })
 
   it('les statuts WhatsApp (status@broadcast) ne sont jamais listes comme conversation', () => {

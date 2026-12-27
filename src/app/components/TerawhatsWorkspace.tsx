@@ -12,6 +12,7 @@ import { readTeradocSession, saveTeradocSession } from '../../lib/teradoc-sessio
 import { WhatsAppGroups, WhatsAppStatuses, WhatsAppChannels, WhatsAppCampaigns } from './TerawhatsWhatsAppViews'
 import { ContactAvatar } from './terawhats-avatar'
 import { applyAnchorToElement, readAnchorFromElement, type ScrollAnchor } from '../../lib/scroll-anchor'
+import { formatDayLabel, formatDayOnly } from '../../lib/day-label'
 import { TerawhatsImage, TerawhatsVideo, TerawhatsAudio, TerawhatsDocument, TerawhatsMediaViewerHost, preloadTerawhatsMedia } from './terawhats-media'
 import {
   cacheScope, getCachedConversations, setCachedConversations, updateCachedConversations,
@@ -77,23 +78,6 @@ function displayName(item: Pick<Conversation, 'title' | 'remote_jid'>) {
   if (!isTechnical) return raw
   const digits = jid.split('@')[0].replace(/\D/g, '') || raw.replace(/@.*/, '').replace(/\D/g, '')
   return digits ? `+${digits}` : 'Numéro inconnu'
-}
-
-/** Heure seule (liste de conversations) : la date figure dans la colonne à part. */
-function formatTime(value: string) {
-  if (!value) return ''
-  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z')
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', hour: '2-digit', minute: '2-digit' }).format(date)
-}
-
-/** Date + heure d'un message, comme WhatsApp : « 26/12/2026 14:32 » (aujourd'hui garde le format complet
- *  pour que l'utilisateur sache toujours quand le message a été envoyé). */
-function formatDateTime(value: string) {
-  if (!value) return ''
-  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z')
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Libreville', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date).replace(',', '')
 }
 
 /** Dernière connexion : "il y a X min" puis "1 jour", "3 jours", "une semaine", et date au-delà. */
@@ -974,7 +958,7 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                       <small>{item.last_message || mediaPreviewLabel(item.last_kind)}</small>
                     </span>
                     {(item.unread || 0) > 0 && active?.remote_jid !== item.remote_jid && <span className="tw-unread" aria-label={`${item.unread} message${(item.unread || 0) > 1 ? 's' : ''} non lu${(item.unread || 0) > 1 ? 's' : ''}`}>{item.unread}</span>}
-                    <time>{formatDateTime(item.last_at)}</time>
+                    <time>{formatDayLabel(item.last_at)}</time>
                   </button>
                   <button type="button" className="tw-conversation-menu" aria-label="Options" onClick={() => setMenuId(menuId === `${item.channel}:${item.remote_jid}` ? null : `${item.channel}:${item.remote_jid}`)}>⋯</button>
                   {menuId === `${item.channel}:${item.remote_jid}` && (
@@ -1015,10 +999,16 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                 </div>
               )}
               <div className="tw-messages" ref={messagesRef} onScroll={onMessagesScroll}>
-                {messages.map((item) => {
+                {messages.map((item, index) => {
                   const Icon = KIND_ICON[item.kind] || MessageCircle
+                  // Séparateur de jour (comme WhatsApp) : affiché au premier message de chaque journée.
+                  const dayLabel = formatDayOnly(item.created_at)
+                  const previousLabel = index > 0 ? formatDayOnly(messages[index - 1].created_at) : ''
+                  const showDay = Boolean(dayLabel) && dayLabel !== previousLabel
                   return (
-                    <div key={item.id} data-message-id={item.id} className={`tw-row ${item.direction === 'out' ? 'out' : 'in'}`}>
+                    <React.Fragment key={item.id}>
+                    {showDay && <div className="tw-day"><span>{dayLabel}</span></div>}
+                    <div data-message-id={item.id} className={`tw-row ${item.direction === 'out' ? 'out' : 'in'}`}>
                       <div className={`tw-bubble ${item.direction === 'out' ? 'out' : 'in'}${selectedMessages.includes(item.id) ? ' selected' : ''}`} onClick={() => { if (messageSelecting) toggleMessage(item.id) }} onContextMenu={(event) => { if (messageSelecting) { event.preventDefault(); event.stopPropagation(); toggleMessage(item.id); return } openContextMenu(event, 'message', item) }} {...longPressHandlers('message', item)}>
                         {item.kind === 'location' ? (
                           <button type="button" className="tw-location" onClick={() => { const url = mapUrl(item.body); if (url) window.open(url, '_blank', 'noopener,noreferrer'); else showToast('Position indisponible pour ce message.', 'error') }}>
@@ -1035,10 +1025,11 @@ export default function TerawhatsWorkspace({ initData, onClose, openSection, onB
                             {item.body && <span className="tw-bubble-text">{item.body}</span>}
                           </>
                         )}
-                        <footer><time>{formatDateTime(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}</footer>
+                        <footer><time>{formatDayLabel(item.created_at)}{item.edited ? ' · modifié' : ''}</time>{item.direction === 'out' && <MessageTicks status={item.status} />}</footer>
                         <button type="button" className="tw-bubble-delete" aria-label="Supprimer le message" onClick={() => setDialog({ kind: 'delete-message', item })} disabled={busy !== ''}><X size={12} /></button>
                       </div>
                     </div>
+                    </React.Fragment>
                   )
                 })}
                 {messages.length === 0 && <p className="terawhats-empty">Aucun message.</p>}

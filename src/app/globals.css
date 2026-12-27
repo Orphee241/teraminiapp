@@ -943,6 +943,8 @@ select, textarea) {
 .tw-bubble footer { position:static; align-self:flex-end; display:flex; align-items:center; gap:4px; color:#9aa3b1; font-size:9.5px; line-height:1; margin:2px 0 0; pointer-events:none; }
 .tw-bubble footer .tw-ticks { pointer-events:auto; }
 .tw-bubble footer time { letter-spacing:0; }
+.tw-day { display:flex; justify-content:center; margin:6px 0 2px; }
+.tw-day span { padding:4px 12px; border-radius:5px; background:#161b25; border:1px solid var(--line); color:#aab3c2; font-family:var(--font-oswald); font-size:12px; }
 .tw-bubble-delete { position:absolute; top:4px; right:4px; border:0; border-radius:50%; background:rgba(0,0,0,.35); color:#cbd2dd; cursor:pointer; padding:3px; display:grid; place-items:center; opacity:0; transition:opacity .15s; }
 .tw-bubble:hover .tw-bubble-delete, .tw-bubble:focus-within .tw-bubble-delete { opacity:1; }
 @media (hover:none) { .tw-bubble-delete { display:none; } }
